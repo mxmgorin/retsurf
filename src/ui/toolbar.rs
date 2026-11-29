@@ -104,7 +104,7 @@ fn site_glyph(page_url: &str, editing: bool) -> (&'static str, egui::Color32) {
 /// An address as read at rest: the host without scheme or `www.`, then the rest
 /// of the URL. Anything that is not an http(s) URL reads as written, and the
 /// Home as nothing, so the field shows its hint.
-fn display_address(location: &str) -> (String, String) {
+pub(super) fn display_address(location: &str) -> (String, String) {
     if location == crate::browser::HOME_URL {
         return (String::new(), String::new());
     }

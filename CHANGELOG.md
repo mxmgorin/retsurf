@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings: the Gaming tab is Game Mode, after Controls, with Picture and Compatibility groups and a line on how to turn the mode on
 - Menu: Search or address leads, then four recent tabs, then Home and one Hub row in place of Tabs, Bookmarks, History and Downloads
 - Menu: Quit retsurf is Quit
+- Menu: the address row shows the page's address and stands in for its tab, which X closes; the tabs listed are the others
 - Auto-hide toolbar slides in and out (at once with `software_render`); at the top it moves the page down instead of covering it
 - Hub rows are two lines: the title over the address, visit time or download status, beside a larger site icon
 - Hub section bar and Menu show the tab count and download progress the way the toolbar does

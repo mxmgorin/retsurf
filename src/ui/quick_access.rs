@@ -213,9 +213,16 @@ fn add_rows(
             true => Tone::Danger,
             false => Tone::Plain,
         };
+        let address = (entry == Entry::Run(Action::Address))
+            .then(|| super::toolbar::display_address(panel.label(index)));
+        let (label, rest) = match &address {
+            Some((host, rest)) => (host.as_str(), rest.as_str()),
+            None => (panel.label(index), ""),
+        };
         let lead = Lead {
             icon,
-            label: panel.label(index),
+            label,
+            rest,
             dot: panel.own(index),
         };
         let (resp, step) = match selected && panel.stepper(index) {

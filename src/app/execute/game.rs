@@ -81,7 +81,8 @@ impl App {
         let tabs = self.browser.tabs();
         let recent_tabs: Vec<TabRow> = self
             .browser
-            .recent_tabs(MENU_TABS)
+            // The shown tab too, which the address row may stand in for.
+            .recent_tabs(MENU_TABS + 1)
             .into_iter()
             .map(|index| TabRow {
                 index,
@@ -94,6 +95,7 @@ impl App {
             site,
             launched: self.browser.launched().is_some(),
             page: &page,
+            address: &url,
             page_js: Some(page_js.as_str()).filter(|p| !p.is_empty()),
             page_font_size: Some(self.browser.page_font_size()).filter(|&size| size != 0),
             saved: !url.is_empty() && self.ui.hub.is_bookmarked(&url),
@@ -230,7 +232,12 @@ impl App {
     fn remove_quick_row(&mut self, out: &mut Vec<AppCommand>) {
         let panel = &self.ui.quick_access;
         let (row, at, own) = (panel.row(), panel.selected(), panel.own(panel.selected()));
-        if let Entry::Tab(index) = row {
+        let tab = match row {
+            Entry::Tab(index) => Some(index),
+            Entry::Run(Action::Address) => panel.shown_tab(),
+            _ => None,
+        };
+        if let Some(index) = tab {
             self.close_tab_at(index);
             self.open_strip(Strip::Menu);
             self.ui.quick_access.select(at);

@@ -524,6 +524,8 @@ pub struct Opening<'a> {
     pub launched: bool,
     /// The shown page's site, for the header.
     pub page: &'a str,
+    /// The shown page's address, for Menu's address row.
+    pub address: &'a str,
     /// The JS preset the page opened with, while one is known.
     pub page_js: Option<&'a str>,
     /// The font size the page opened with, while one is known.
@@ -554,6 +556,7 @@ impl Opening<'static> {
             site: None,
             launched: false,
             page: "",
+            address: "",
             page_js: None,
             page_font_size: None,
             saved: false,
@@ -610,7 +613,16 @@ impl QuickAccess {
     /// Show the rows of what `opening` names, highlighting the first.
     pub fn open(&mut self, opening: &Opening, config: &AppConfig) {
         let (strip, over) = (opening.strip, opening.over);
-        let tabs: Vec<usize> = opening.recent_tabs.iter().map(|tab| tab.index).collect();
+        // The address row stands for the shown tab, which then leaves the list.
+        let address = Entry::Run(Action::Address);
+        let stands_in = strip == Strip::Menu && address.applies(over, opening.launched);
+        let tabs: Vec<usize> = opening
+            .recent_tabs
+            .iter()
+            .skip(usize::from(stands_in))
+            .take(MENU_TABS)
+            .map(|tab| tab.index)
+            .collect();
         let mut groups = groups(strip, over, &tabs);
         for group in &mut groups {
             group.retain(|entry| entry.applies(over, opening.launched));
@@ -653,6 +665,10 @@ impl QuickAccess {
             self.set_label(Entry::Tab(tab.index), tab.title.to_string());
         }
         self.shown_tab = opening.recent_tabs.first().map(|tab| tab.index);
+        // Home's search field starts empty, so its row keeps the hint.
+        if over != Over::Home && !opening.address.is_empty() {
+            self.set_label(address, opening.address.to_string());
+        }
         if let Some(site) = site {
             self.bookmark = Some(OptionsBookmark {
                 id: site.id.to_string(),
@@ -810,6 +826,7 @@ impl QuickAccess {
     pub fn x_verb(&self) -> Option<&'static str> {
         match self.row() {
             Entry::Tab(_) => Some("close"),
+            Entry::Run(Action::Address) if self.shown_tab.is_some() => Some("close"),
             _ if self.own(self.selected) => Some("reset"),
             _ => None,
         }
@@ -1513,7 +1530,7 @@ mod tests {
         panel.open(&menu, &AppConfig::default());
         let tabs = entries_of(&panel)
             .iter()
-            .position(|row| *row == Entry::Tab(0));
+            .position(|row| *row == Entry::NewTab);
         let home = entries_of(&panel)
             .iter()
             .position(|row| *row == Entry::Run(Action::Home));
@@ -1524,51 +1541,63 @@ mod tests {
         assert!(breaks_of(&panel).is_empty());
     }
 
-    /// Menu lists the latest shown tabs, the one on screen first and
-    /// marked; A shows a tab, X closes it.
+    /// Menu's address row stands for the shown tab and the latest others follow;
+    /// A shows a tab, X closes it, the shown one on the address row. Without
+    /// that row the shown tab is listed.
     #[test]
     fn menu_lists_the_latest_tabs() {
-        let tabs = [
-            TabRow {
-                index: 2,
-                title: "Shown",
-            },
-            TabRow {
-                index: 0,
-                title: "Before",
-            },
-        ];
-        let mut panel = QuickAccess::new();
-        let menu = Opening {
+        let titles = ["Shown", "Before", "B", "C", "D", "E"];
+        let tabs: Vec<TabRow> = titles
+            .iter()
+            .enumerate()
+            .map(|(index, &title)| TabRow { index, title })
+            .collect();
+        assert!(tabs.len() > MENU_TABS + 1);
+        let menu = |over, launched| Opening {
+            address: "https://example.com/a",
+            launched,
             recent_tabs: &tabs,
-            ..Opening::bare(Strip::Menu, Over::Tab(TabMode::Page))
+            ..Opening::bare(Strip::Menu, over)
         };
-        panel.open(&menu, &AppConfig::default());
-        let at = |entry| entries_of(&panel).iter().position(|row| *row == entry);
-        let listed = |entry| at(entry).expect("Menu lists the tabs it was given");
-        let (shown, before) = (listed(Entry::Tab(2)), listed(Entry::Tab(0)));
-        assert_eq!(before, shown + 1);
-        assert_eq!(at(Entry::NewTab), Some(before + 1));
-        assert_eq!(at(Entry::Run(Action::Home)), Some(before + 2));
-        assert_eq!(at(Entry::Hub), Some(before + 3));
-        assert_eq!(panel.row(), Entry::Run(Action::Address));
-        assert_eq!(
-            (panel.label(shown), panel.label(before)),
-            ("Shown", "Before")
+        let listed = |panel: &QuickAccess| -> Vec<usize> {
+            let rows = entries_of(panel);
+            rows.iter()
+                .filter_map(|row| match row {
+                    Entry::Tab(index) => Some(*index),
+                    _ => None,
+                })
+                .collect()
+        };
+        let address = Entry::Run(Action::Address);
+        let mut panel = QuickAccess::new();
+        panel.open(
+            &menu(Over::Tab(TabMode::Page), false),
+            &AppConfig::default(),
         );
-        assert_eq!(panel.shown_tab(), Some(2));
+        assert_eq!(listed(&panel), (1..=MENU_TABS).collect::<Vec<_>>());
+        let at = |entry| entries_of(&panel).iter().position(|row| *row == entry);
+        let before = at(Entry::Tab(1)).expect("Menu lists the latest others");
+        assert_eq!(at(Entry::NewTab), Some(before + MENU_TABS));
+        assert_eq!(at(Entry::Run(Action::Home)), Some(before + MENU_TABS + 1));
+        assert_eq!(at(Entry::Hub), Some(before + MENU_TABS + 2));
+        assert_eq!(panel.row(), address);
+        assert_eq!(panel.label(0), "https://example.com/a");
+        assert_eq!(
+            (panel.press(), panel.x_verb()),
+            (Press::Type, Some("close"))
+        );
+        assert_eq!(panel.label(before), "Before");
+        assert_eq!(panel.shown_tab(), Some(0));
         panel.select(before);
         assert_eq!(
             (panel.press(), panel.x_verb()),
             (Press::Show, Some("close"))
         );
-        let launched = Opening {
-            launched: true,
-            ..menu
-        };
-        panel.open(&launched, &AppConfig::default());
-        let address = Entry::Run(Action::Address);
+        panel.open(&menu(Over::Home, false), &AppConfig::default());
+        assert_eq!(panel.label(0), address.label());
+        panel.open(&menu(Over::Tab(TabMode::Page), true), &AppConfig::default());
         assert!(!entries_of(&panel).contains(&address));
+        assert_eq!(listed(&panel), (0..MENU_TABS).collect::<Vec<_>>());
     }
 
     /// The header names the page's site, else the strip; Menu always

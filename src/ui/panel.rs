@@ -144,6 +144,8 @@ pub(super) struct Trail<'a> {
 pub(super) struct Lead<'a> {
     pub icon: RowIcon<'a>,
     pub label: &'a str,
+    /// Muted text run on from the label.
+    pub rest: &'a str,
     pub dot: bool,
 }
 
@@ -212,7 +214,7 @@ pub(super) fn marked_row(
         trail.value,
         trail.after.unwrap_or_default()
     ));
-    let label_w = text_w(lead.label.to_string()) + icon_column().x;
+    let label_w = text_w(format!("{}{}", lead.label, lead.rest)) + icon_column().x;
     let label_gives = (selected && trail_w <= width * (1.0 - LABEL_KEEP)) || label_w > trail_w;
     let value = value_text(trail.value);
     let mark = lead.mark();
@@ -306,7 +308,21 @@ pub(super) fn stepper_row(
 /// `lead`'s icon, label and dot, its label in `tone`'s colour and, when
 /// `shrink`, giving way to what follows; `icon_id` names the icon's box.
 fn lead_atoms<'a>(lead: Lead<'a>, tone: Tone, shrink: bool, icon_id: egui::Id) -> egui::Atoms<'a> {
-    let label = label_text(lead.label, tone);
+    // One job: the button sets a gap between atoms.
+    let label: egui::WidgetText = match lead.rest {
+        "" => label_text(lead.label, tone).into(),
+        rest => {
+            let format = |color| egui::TextFormat {
+                font_id: egui::FontId::proportional(ROW_FONT),
+                color,
+                ..Default::default()
+            };
+            let mut job = egui::text::LayoutJob::default();
+            job.append(lead.label, 0.0, format(tone_color(tone)));
+            job.append(rest, 0.0, format(palette().muted));
+            job.into()
+        }
+    };
     let mut atoms = egui::Atoms::default();
     let column = icon_column();
     atoms.push_right(match lead.icon {
