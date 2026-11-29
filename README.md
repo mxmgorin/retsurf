@@ -17,7 +17,9 @@
   <a href="https://github.com/mxmgorin/retsurf/discussions">Discussions</a>
 </p>
 
-retsurf is a console-like web browser built on [Servo](https://servo.org/), an independent web engine written in Rust. It is designed for gamepads and keyboards, with touch support, a virtual cursor and Vimium-style link hints, and launches sites as apps and games from Home. It also offers fullscreen mode, remappable controls, scaling and shaders for games. It runs on retro handhelds down to a 128 MB Miyoo Mini with no GPU, on Kindles, phones and desktops; see **[supported platforms](#install)**.
+retsurf is a gamepad-first web browser that takes the web beyond the desktop. It turns websites into full-screen apps and games, with keyboard and touchscreen support alongside a virtual cursor, Vimium-style link hints, remappable controls, scaling and shaders.
+
+Built on [Servo](https://servo.org/), an independent web engine written in Rust, it runs on retro handhelds, Kindles, phones and desktops — even on a 128 MB Miyoo Mini with no GPU. See [supported platforms](#install).
 
 > **Work in progress.** Early development — expect bugs. See [Limitations](#limitations).
 
@@ -44,7 +46,7 @@ More screenshots and device photos are on the [website](https://retsurf.app/).
 
 ## Features
 
-- **Console-like interface**<br>
+- **Gamepad-first interface**<br>
   Navigate the entire browser with a gamepad or keyboard. Use a virtual cursor, Vimium-style link hints, and an on-screen keyboard with grid and wheel layouts. Rebind browser actions with support for taps, holds, and button combinations.
 
 - **Home as a launcher**<br>
