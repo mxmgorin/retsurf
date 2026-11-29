@@ -24,19 +24,19 @@ Built on [Servo](https://servo.org/), an independent web engine written in Rust,
 > **Work in progress.** Early development — expect bugs. See [Limitations](#limitations).
 
 <p align="center">
-  <img src="resources/images/retsurf-devices.jpg" alt="retsurf on eight devices: an Anbernic RG Cube searching Google with the on-screen keyboard, a Kindle Paperwhite on servo.org, a Unihertz Titan 2 on the retsurf website, a Miyoo Flip on Wikipedia, a Miyoo Mini Flip and an Anbernic RG35XX SP on Home, a TrimUI Smart Pro S with Quick Access over the WebGL racer HexGL, and a Miyoo Mini Plus on get.webgl.org reporting WebGL support">
+  <img src="resources/images/retsurf-devices.webp" alt="retsurf on eight devices: an Anbernic RG Cube searching Google with the on-screen keyboard, a Kindle Paperwhite on servo.org, a Unihertz Titan 2 on the retsurf website, a Miyoo Flip on Wikipedia, a Miyoo Mini Flip and an Anbernic RG35XX SP on Home, a TrimUI Smart Pro S with Quick Access over the WebGL racer HexGL, and a Miyoo Mini Plus on get.webgl.org reporting WebGL support">
 </p>
 
 ## Screenshots
 
 <table>
   <tr>
-    <td width="50%"><img src="resources/images/retsurf-game-mode.png" alt="Quick Access over the WebGL racer HexGL at the start through the zfast CRT shader, the browser chrome hidden: reload, the on-screen keyboard and bookmark, then scaling, shader, cursor, JS engine, the input map in use, launch mode and exit"></td>
+    <td width="50%"><img src="resources/images/retsurf-game-mode.png" alt="Quick Access over the WebGL racer HexGL at the start through the zfast CRT shader, the browser chrome hidden: reload, the on-screen keyboard and bookmark, then scaling, shader, shader resolution, cursor, JS engine, the input map in use and exit"></td>
     <td width="50%"><img src="resources/images/retsurf-hints.png" alt="Vimium-style link hints over a Wikipedia article, each link labeled with the gamepad buttons that open it"></td>
   </tr>
   <tr>
     <td width="50%"><img src="resources/images/retsurf-start-page.png" alt="Home: the retsurf banner over filters, a grid of bookmarks marked as sites, apps or games, and the search field and button hints at the bottom"></td>
-    <td width="50%"><img src="resources/images/retsurf-quick-access.png" alt="Quick Access at the right edge over Hacker News, headed by its bookmark: reload, enter Game Mode and bookmark, then user agent, the ad blocker switch, the reader view switch, page theme and launch mode, with button hints below"></td>
+    <td width="50%"><img src="resources/images/retsurf-quick-access.png" alt="Quick Access at the right edge over Hacker News, headed by its bookmark: reload and bookmark, then user agent, the ad blocker switch, the reader view switch, theme, zoom, font size and launch mode, and last enter Game Mode, with button hints below"></td>
   </tr>
 </table>
 
