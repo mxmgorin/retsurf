@@ -125,7 +125,7 @@ the same file names under the rolling
 
 On the Miyoo Mini firmwares, spruceOS included, the app shows up in the Apps menu, and **MENU quits** it. On spruceOS's aarch64 handhelds and CrossMix-OS it is under Apps too, and **Select + Start** quits it.
 
-On Kindle, start it from KUAL (**Retsurf > Start Retsurf**) or from KOReader (**Tools > Retsurf browser**), and quit with **Quit retsurf** in the menu at the top left; it returns to where it was started.
+On Kindle, start it from KUAL (**Retsurf > Start Retsurf**) or from KOReader (**Tools > Retsurf browser**), and quit with **Quit** in the menu at the top left; it returns to where it was started.
 
 Devices people have run it on are collected in [Tested devices](https://github.com/mxmgorin/retsurf/discussions/78).
 

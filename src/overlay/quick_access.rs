@@ -267,7 +267,7 @@ impl Entry {
             Entry::Exit => "Exit game mode",
             Entry::Leave => "Close",
             Entry::ResetSite => "Reset site settings",
-            Entry::Quit => "Quit retsurf",
+            Entry::Quit => "Quit",
             Entry::Options(OptionsRow::LaunchAs) => "Launch as",
             Entry::Options(OptionsRow::Reader) => "Reader view",
             Entry::Options(OptionsRow::Rename) => "Rename...",
