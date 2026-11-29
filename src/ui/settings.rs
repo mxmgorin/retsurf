@@ -495,7 +495,7 @@ fn add_engines(
 fn section_icon(section: SettingsSection) -> &'static str {
     match section {
         SettingsSection::Browser => bold::GLOBE,
-        SettingsSection::Gaming => bold::GAME_CONTROLLER,
+        SettingsSection::GameMode => bold::GAME_CONTROLLER,
         SettingsSection::Interface => bold::LAYOUT,
         SettingsSection::Controls => bold::JOYSTICK,
         SettingsSection::Content => bold::SHIELD_CHECK,
@@ -601,6 +601,9 @@ pub(super) fn add_settings(
             .filter(|(_, f)| f.section == active && f.shown())
             .collect();
         let multi_cat = rows.iter().any(|(_, f)| f.cat != rows[0].1.cat);
+        if let Some(intro) = active.intro() {
+            ui.label(egui::RichText::new(intro).color(dim).size(13.0));
+        }
 
         let full_w = screen.width() - SIDES;
         let num_w = full_w - 2.0 * STEP_W - 8.0;

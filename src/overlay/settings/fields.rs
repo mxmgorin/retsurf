@@ -517,15 +517,6 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Browser,  "Experimental", "Async clipboard",       flag!(experimental.async_clipboard), false),
     f(S::Browser,  "Experimental", "Permissions",           flag!(experimental.permissions), false),
 
-    f(S::Gaming, "Game Mode",   "Input map",              Kind::Door { door: Door::InputMaps }, false),
-    f(S::Gaming, "Game Mode",   "Scaling",                choice!(game_mode.view.scaling: Scaling), false).quick(Modes::Game),
-    f(S::Gaming, "Game Mode",   "Shader",                 SHADER, false).shaders().quick(Modes::Game),
-    f(S::Gaming, "Game Mode",   "Shader resolution",      choice!(game_mode.view.shader_resolution: ShaderResolution), false).quick(Modes::Game),
-    f(S::Gaming, "Game Mode",   "Texture limit",          choice!(game_mode.view.texture_limit: TextureLimit), false),
-    f(S::Gaming, "Game Mode",   "Texture filter",         choice!(game_mode.view.texture_filter: TextureFilter), false),
-    f(S::Gaming, "Game Mode",   "Cursor",                 flag!(game_mode.view.cursor), false).quick(Modes::Game),
-    f(S::Gaming, "Game Mode",   "Game patches",           flag!(game_mode.patches), false),
-
     f(S::Interface, "Interface",  "Theme",                  choice!(interface.theme: UiTheme), false),
     f(S::Interface, "Interface",  "Interface scale",        float!(interface.scale as f32, bounds::SCALE, bounds::SCALE_STEP, 2), false),
     f(S::Interface, "Interface",  "Toolbar position",       choice!(interface.toolbar_position: ToolbarPosition), false),
@@ -569,6 +560,18 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Controls, "Navigation",  "Stick threshold",        float!(controls.nav_threshold as f32, bounds::NAV_THRESHOLD, 0.05, 2), false),
     f(S::Controls, "Navigation",  "Repeat delay (ms)",      int!(controls.nav_initial_delay_ms as u64, bounds::NAV_INITIAL_DELAY_MS, 50), false),
     f(S::Controls, "Navigation",  "Repeat rate (ms)",       int!(controls.nav_repeat_ms as u64, bounds::NAV_REPEAT_MS, 10), false),
+
+    // No sub-header: the door belongs to no group.
+    f(S::GameMode, "",            "Input map",              Kind::Door { door: Door::InputMaps }, false),
+
+    f(S::GameMode, "Picture",     "Scaling",                choice!(game_mode.view.scaling: Scaling), false).quick(Modes::Game),
+    f(S::GameMode, "Picture",     "Shader",                 SHADER, false).shaders().quick(Modes::Game),
+    f(S::GameMode, "Picture",     "Shader resolution",      choice!(game_mode.view.shader_resolution: ShaderResolution), false).quick(Modes::Game),
+    f(S::GameMode, "Picture",     "Cursor",                 flag!(game_mode.view.cursor), false).quick(Modes::Game),
+
+    f(S::GameMode, "Compatibility", "Texture limit",        choice!(game_mode.view.texture_limit: TextureLimit), false),
+    f(S::GameMode, "Compatibility", "Texture filter",       choice!(game_mode.view.texture_filter: TextureFilter), false),
+    f(S::GameMode, "Compatibility", "Game patches",         flag!(game_mode.patches), false),
 
     f(S::Content,  "History",     "Record history",         flag!(history.enabled), false),
     f(S::Content,  "History",     "Max entries",            int!(history.max_entries as usize, bounds::HISTORY_MAX, 5), false),

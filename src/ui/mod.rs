@@ -307,7 +307,7 @@ pub struct AppUi {
     pub input_maps: InputMaps,
     /// Its map editor, opened from a map.
     pub map_edit: MapEdit,
-    /// The live map's name, for the Gaming section's row. Empty until Settings opens:
+    /// The live map's name, for the Game Mode section's row. Empty until Settings opens:
     /// naming it earlier would load every map for a row nobody has asked for.
     input_map_name: String,
     /// What the search glyphs offer and the empty fields name.

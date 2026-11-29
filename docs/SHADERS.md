@@ -1,7 +1,7 @@
 # Shaders
 
 Game Mode can draw the game through a shader: the Shader row in Quick Access and
-Settings > Gaming, or `[game_mode.view] shader` in `config.toml`. Menus and the
+Settings > Game Mode, or `[game_mode.view] shader` in `config.toml`. Menus and the
 on-screen keyboard stay unfiltered. GPU renderers only; on the software renderer the
 row is hidden.
 

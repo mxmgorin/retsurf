@@ -2,7 +2,7 @@
 
 `bindings.toml` maps gamepad and keyboard gestures to browser actions; input maps in
 `input_maps/` decide what reaches a web game in Game Mode. Both live in the data dir next to
-`config.toml` and are editable in Settings (Controls and Gaming sections).
+`config.toml` and are editable in Settings (Controls and Game Mode sections).
 
 ## Bindings (`bindings.toml`)
 
@@ -87,7 +87,7 @@ the file is deleted. Files are read at startup; a bad entry is logged and skippe
 
 ### In the app
 
-The **Input map** row (Quick Access in Game Mode, or Settings > Gaming) lists the maps.
+The **Input map** row (Quick Access in Game Mode, or Settings > Game Mode) lists the maps.
 **+ New map** creates an empty one (everything passes through), and **A** on a map offers *Use
 this map*, *Edit*, *Rename*, *Duplicate*, *Delete*, or *Reset to default* for an edited
 built-in.
