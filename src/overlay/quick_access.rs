@@ -15,7 +15,6 @@
 use crate::browser::TabMode;
 use crate::config::AppConfig;
 use crate::event::bindings::Action;
-use crate::overlay::hub::Section;
 use crate::overlay::settings::{self, Kind, Settings};
 
 /// Which strip is up.
@@ -135,8 +134,8 @@ pub enum Entry {
     Quick(usize),
     /// Run a bindable action, as its gesture would.
     Run(Action),
-    /// Open the Hub on a section.
-    List(Section),
+    /// Open the Hub on the section it last showed.
+    Hub,
     /// The input map the game runs.
     InputMap,
     /// Summon the on-screen keyboard; it types into the page.
@@ -171,8 +170,8 @@ enum Slot {
     Tabs,
 }
 
-/// The most open tabs Menu lists itself; its Tabs row lists them all.
-pub const MENU_TABS: usize = 3;
+/// The most open tabs Menu lists itself; the Hub lists them all.
+pub const MENU_TABS: usize = 4;
 
 /// A strip's table: runs of slots, a rule drawn between one and the next.
 type Layout = &'static [&'static [Slot]];
@@ -213,22 +212,14 @@ const REOPEN_HINT: &str = "Reopen: ";
 /// header without one.
 const HOME_HEAD: &str = "Home";
 
-/// Menu in the browser: where to go, so home leads, then the tabs, then
-/// the Hub and the way out of retsurf.
+/// Menu in the browser: where to go, so the address leads, then the tabs,
+/// then the places and the way out of retsurf.
 const MENU_BROWSER: Layout = &[
+    &[Slot::Row(Entry::Run(Action::Address))],
+    &[Slot::Tabs, Slot::Row(Entry::NewTab)],
     &[
         Slot::Row(Entry::Run(Action::Home)),
-        Slot::Row(Entry::Run(Action::Address)),
-    ],
-    &[
-        Slot::Tabs,
-        Slot::Row(Entry::NewTab),
-        Slot::Row(Entry::List(Section::Tabs)),
-    ],
-    &[
-        Slot::Row(Entry::List(Section::Bookmarks)),
-        Slot::Row(Entry::List(Section::History)),
-        Slot::Row(Entry::List(Section::Downloads)),
+        Slot::Row(Entry::Hub),
         Slot::Row(Entry::Settings),
         Slot::Row(Entry::Quit),
     ],
@@ -258,7 +249,7 @@ impl Entry {
             Entry::Run(Action::Reader) => "Reader view",
             Entry::Run(Action::Address) => "Search or address...",
             Entry::Run(action) => action.label(),
-            Entry::List(section) => section.label(),
+            Entry::Hub => "Hub",
             Entry::InputMap => "Input map",
             // Not "Keyboard": a map has a `[keyboard]` table of physical keys.
             Entry::Osk => "On-screen keyboard",
@@ -296,7 +287,7 @@ impl Entry {
 
     /// Whether A opens a screen of the row's own.
     pub fn opens(self) -> bool {
-        matches!(self, Entry::InputMap | Entry::List(_) | Entry::Settings)
+        matches!(self, Entry::InputMap | Entry::Hub | Entry::Settings)
     }
 
     /// Whether the row takes away what cannot be got back.
@@ -1071,14 +1062,13 @@ mod tests {
         assert!(has(&browser, "Theme") && !has(&game, "Theme"));
         // A game keeps its page, so only bookmarking it runs from its strip.
         assert!(!game.iter().any(|row| {
-            matches!(row, Entry::List(_))
-                || matches!(row, Entry::Run(action) if *action != Action::Bookmark)
+            *row == Entry::Hub || matches!(row, Entry::Run(action) if *action != Action::Bookmark)
         }));
         // Actions in Quick Access, places to go in Menu.
         let door = |row: &Entry| {
             matches!(
                 row,
-                Entry::List(_)
+                Entry::Hub
                     | Entry::Settings
                     | Entry::Quit
                     | Entry::Tab(_)
@@ -1524,10 +1514,10 @@ mod tests {
         let tabs = entries_of(&panel)
             .iter()
             .position(|row| *row == Entry::Tab(0));
-        let lists = entries_of(&panel)
+        let home = entries_of(&panel)
             .iter()
-            .position(|row| *row == Entry::List(Section::Bookmarks));
-        let rules = [tabs, lists].map(|at| (at.expect("a page's Menu row"), Break::Rule));
+            .position(|row| *row == Entry::Run(Action::Home));
+        let rules = [tabs, home].map(|at| (at.expect("a page's Menu row"), Break::Rule));
         assert_eq!(breaks_of(&panel), rules);
         let game = Opening::bare(Strip::Menu, Over::Tab(TabMode::Game));
         panel.open(&game, &AppConfig::default());
@@ -1559,8 +1549,9 @@ mod tests {
         let (shown, before) = (listed(Entry::Tab(2)), listed(Entry::Tab(0)));
         assert_eq!(before, shown + 1);
         assert_eq!(at(Entry::NewTab), Some(before + 1));
-        assert_eq!(at(Entry::List(Section::Tabs)), Some(before + 2));
-        assert!(at(Entry::Run(Action::Address)).is_some());
+        assert_eq!(at(Entry::Run(Action::Home)), Some(before + 2));
+        assert_eq!(at(Entry::Hub), Some(before + 3));
+        assert_eq!(panel.row(), Entry::Run(Action::Address));
         assert_eq!(
             (panel.label(shown), panel.label(before)),
             ("Shown", "Before")

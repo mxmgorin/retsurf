@@ -322,10 +322,9 @@ impl App {
                         .execute_command(&BrowserCommand::Reload, &self.config);
                 }
             }
-            Entry::List(section) => {
+            Entry::Hub => {
                 self.ui.quick_access.close();
                 self.open_hub();
-                self.ui.hub.set_section(section);
             }
             Entry::Quit => {
                 if self.ui.quick_access.confirm(Entry::Quit) {

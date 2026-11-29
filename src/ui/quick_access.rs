@@ -12,7 +12,6 @@ use crate::command::{AppCommand, QuickAccessAction};
 use crate::config::FaceLabels;
 use crate::data::session::TabInfo;
 use crate::event::bindings::Action;
-use crate::overlay::hub::Section;
 use crate::overlay::quick_access::{Break, Entry, OptionsRow, QuickAccess, Strip};
 use crate::overlay::settings::Settings;
 use crate::ui::brand;
@@ -190,8 +189,7 @@ fn add_rows(
             Entry::Run(Action::Bookmark) if panel.saved => {
                 Some(RowIcon::Fill(fill::BOOKMARK_SIMPLE))
             }
-            Entry::List(Section::Tabs) => Some(RowIcon::Mark(Mark::Tabs(tabs.len()))),
-            Entry::List(Section::Downloads) if downloads != Chip::Hidden => {
+            Entry::Hub if downloads != Chip::Hidden => {
                 Some(RowIcon::Mark(Mark::Downloads(downloads)))
             }
             _ => None,
@@ -385,10 +383,7 @@ fn glyph(entry: Entry) -> &'static str {
         Entry::Run(Action::Home) => bold::HOUSE,
         Entry::Run(Action::Address) => bold::MAGNIFYING_GLASS,
         Entry::Run(_) => NO_ICON,
-        Entry::List(Section::Tabs) => bold::TABS,
-        Entry::List(Section::Bookmarks) => bold::BOOKMARK_SIMPLE,
-        Entry::List(Section::History) => bold::CLOCK_COUNTER_CLOCKWISE,
-        Entry::List(Section::Downloads) => bold::DOWNLOAD_SIMPLE,
+        Entry::Hub => bold::SQUARES_FOUR,
         Entry::Options(OptionsRow::LaunchAs) => bold::APP_WINDOW,
         Entry::Options(OptionsRow::Reader) => bold::BOOK_OPEN,
         Entry::Options(OptionsRow::Rename) => bold::PENCIL_SIMPLE,
