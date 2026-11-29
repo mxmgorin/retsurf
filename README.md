@@ -23,6 +23,10 @@ Built on [Servo](https://servo.org/), an independent web engine written in Rust,
 
 > **Work in progress.** Early development — expect bugs. See [Limitations](#limitations).
 
+<p align="center">
+  <img src="resources/images/retsurf-devices.jpg" alt="retsurf on eight devices: an Anbernic RG Cube searching Google with the on-screen keyboard, a Kindle Paperwhite on servo.org, a Unihertz Titan 2 on the retsurf website, a Miyoo Flip on Wikipedia, a Miyoo Mini Flip and an Anbernic RG35XX SP on Home, a TrimUI Smart Pro S with Quick Access over the WebGL racer HexGL, and a Miyoo Mini Plus on get.webgl.org reporting WebGL support">
+</p>
+
 ## Screenshots
 
 <table>
