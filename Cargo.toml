@@ -128,7 +128,7 @@ keyboard-types = "0.8.1"
 inputbind = { git = "https://github.com/mxmgorin/inputbind", rev = "e33376b103bc49ea450eec54c251dfcdb251eb8b" }
 # Draws the chrome: egui over SDL2. `glow-backend` is the GPU half; the software
 # build adds `canvas-backend` through the `software` feature above.
-egui-sdl2 = { version = "0.12.0", default-features = false, features = ["glow-backend"] }
+egui-sdl2 = { version = "0.12.2", default-features = false, features = ["glow-backend"] }
 # Every chrome icon comes from this font: `bold` because lighter weights wash out at
 # the 15px the handhelds draw, `fill` for the solid halves of on/off pairs. From the
 # fork because upstream's newest release is still on egui 0.35, and two do not mix.
