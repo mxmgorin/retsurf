@@ -163,13 +163,24 @@ pub(in crate::ui) fn add_quick_access(
                     let horizon_h = HORIZON_GAP + SUN.height();
                     let horizon = list_h + under(footer_h) + under(horizon_h) <= room;
                     let below = under(footer_h) + if horizon { under(horizon_h) } else { 0.0 };
+                    // Beside a scroll bar every row gives it room, so the rows keep one edge.
+                    let row_w = match list_h + below > room {
+                        true => list_w - ui.spacing().scroll.allocated_width(),
+                        false => list_w,
+                    };
+                    let pinned = panel.pinned();
+                    add_rows(ui, row_w, 0..pinned, panel, view, commands);
+                    let parted = list.get(pinned).filter(|_| pinned > 0);
+                    if let Some(above) = parted.and_then(|row| row.above.as_ref()) {
+                        add_break(ui, row_w, above);
+                    }
+                    let scroll_h = room - (ui.cursor().top() - column.top()) - below;
                     // The area auto-sizes, so the list scrolls only under a set bound.
                     egui::ScrollArea::vertical()
                         .auto_shrink([false; 2])
-                        .max_height((room - below).max(0.0))
+                        .max_height(scroll_h.max(0.0))
                         .show(ui, |ui| {
-                            let row_w = ui.available_width();
-                            add_rows(ui, row_w, panel, view, commands)
+                            add_rows(ui, row_w, pinned..list.len(), panel, view, commands)
                         });
                     if button_hints {
                         let h = add_footer(ui, list_w, panel, face);
@@ -198,18 +209,20 @@ pub(in crate::ui) fn add_quick_access(
         });
 }
 
+/// The rows in `range`, each parted from the one above but the first.
 fn add_rows(
     ui: &mut egui::Ui,
     width: f32,
+    range: std::ops::Range<usize>,
     panel: &QuickAccess,
     view: &QuickAccessView,
     commands: &mut Vec<AppCommand>,
 ) {
-    for (index, row) in panel.rows()[..panel.rail_start()].iter().enumerate() {
-        match &row.above {
-            Some(Break::Rule) => panel::divider(ui, width),
-            Some(Break::Head(head)) => panel::head(ui, head),
-            None => {}
+    let first = range.start;
+    let rows = panel.rows().iter().enumerate();
+    for (index, row) in rows.take(range.end).skip(first) {
+        if let Some(above) = row.above.as_ref().filter(|_| index > first) {
+            add_break(ui, width, above);
         }
         let entry = row.entry;
         let selected = index == panel.selected();
@@ -251,7 +264,8 @@ fn add_rows(
         if let Some(on) = flag {
             panel::paint_switch(ui, resp.rect, on);
         }
-        if selected {
+        // A pinned row is in view already, outside the list that would scroll to it.
+        if selected && index >= panel.pinned() {
             center_selected(&resp);
         }
         if let Some(dx) = step {
@@ -259,6 +273,14 @@ fn add_rows(
         } else if resp.clicked() {
             commands.push(AppCommand::QuickAccess(QuickAccessAction::Click(index)));
         }
+    }
+}
+
+/// What parts a row from the one above it.
+fn add_break(ui: &mut egui::Ui, width: f32, above: &Break) {
+    match above {
+        Break::Rule => panel::divider(ui, width),
+        Break::Head(head) => panel::head(ui, head),
     }
 }
 

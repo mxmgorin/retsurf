@@ -610,6 +610,8 @@ pub struct QuickAccess {
     rows: Vec<Row>,
     /// Where the rail's rows start; past the last row on a strip without one.
     rail_from: usize,
+    /// How many rows at the list's top stay put while the rest scroll.
+    pinned: usize,
     /// The row focused on the other side of the rail, where crossing back lands.
     parked: usize,
     /// The global values a site's own stand in for, while one applies.
@@ -639,6 +641,7 @@ impl QuickAccess {
             strip: Strip::QuickAccess,
             rows: Vec::new(),
             rail_from: 0,
+            pinned: 0,
             parked: 0,
             global: None,
             selected: 0,
@@ -689,6 +692,11 @@ impl QuickAccess {
         if let Some(last) = groups.last_mut() {
             last.extend(ending_rows(strip, over, opening.launched));
         }
+        // Menu keeps its first run, the address, in reach above its tabs.
+        let pinned = match strip {
+            Strip::Menu => groups.first().map_or(0, Vec::len),
+            Strip::QuickAccess => 0,
+        };
         let mut rows = runs(groups);
         let rail_from = rows.len();
         let mut rail = rail_groups(strip, over);
@@ -697,6 +705,7 @@ impl QuickAccess {
         }
         rows.extend(runs(rail));
         self.show(strip, rows, rail_from);
+        self.pinned = pinned;
         self.title = header(strip, site, opening.page);
         self.global = site.map(|site| site.global.clone());
         self.set_overrides(site.map_or(0, |site| site.overrides));
@@ -745,6 +754,7 @@ impl QuickAccess {
         self.shown_tab = None;
         self.rows = rows;
         self.rail_from = rail_from;
+        self.pinned = 0;
         self.parked = rail_from;
     }
 
@@ -1013,6 +1023,11 @@ impl QuickAccess {
         self.rows
             .get(index)
             .is_some_and(|row| self.armed == Some(row.entry))
+    }
+
+    /// How many rows at the list's top stay put while the rest scroll.
+    pub fn pinned(&self) -> usize {
+        self.pinned
     }
 
     /// Whether the highlight is on the rail.
@@ -1642,9 +1657,9 @@ mod tests {
         assert!(breaks_of(&panel).is_empty());
     }
 
-    /// Menu's address row stands for the shown tab and every other follows, the
-    /// latest first; A shows a tab, X closes it, the shown one on the address
-    /// row. Without that row the shown tab is listed.
+    /// Menu pins its address row, which stands for the shown tab, over every
+    /// other tab, the latest first; A shows a tab, X closes it, the shown one on
+    /// the address row. Without that row the shown tab is listed and none pinned.
     #[test]
     fn menu_lists_every_tab() {
         let titles = ["Shown", "Before", "B", "C", "D", "E"];
@@ -1677,7 +1692,7 @@ mod tests {
         assert_eq!(listed(&panel), (1..tabs.len()).collect::<Vec<_>>());
         let at = |entry| entries_of(&panel).iter().position(|row| *row == entry);
         let before = at(Entry::Tab(1)).expect("Menu lists the latest others");
-        assert_eq!(before, 1);
+        assert_eq!((before, panel.pinned()), (1, 1));
         assert_eq!(panel.row(), address);
         assert_eq!(panel.label(0), "https://example.com/a");
         assert_eq!(
@@ -1696,6 +1711,8 @@ mod tests {
         panel.open(&menu(Over::Tab(TabMode::Page), true), &AppConfig::default());
         assert!(!entries_of(&panel).contains(&address));
         assert_eq!(listed(&panel), (0..tabs.len()).collect::<Vec<_>>());
+        assert_eq!((panel.pinned(), panel.label(0)), (0, "Shown"));
+        assert_eq!(open(TabMode::Page).pinned(), 0);
     }
 
     /// Menu's places sit on its rail: Right crosses onto it and Left back,
