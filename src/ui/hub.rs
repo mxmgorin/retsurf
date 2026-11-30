@@ -328,7 +328,7 @@ fn url_without_scheme(url: &str) -> &str {
 }
 
 /// A Hub section's icon, the same as the Menu row that opens it.
-fn section_icon(section: Section) -> &'static str {
+pub(super) fn section_icon(section: Section) -> &'static str {
     match section {
         Section::Tabs => bold::BROWSERS,
         Section::Bookmarks => bold::BOOKMARK_SIMPLE,
@@ -339,7 +339,7 @@ fn section_icon(section: Section) -> &'static str {
 
 /// A section's painted icon: the downloads' ring while it shows; `None` keeps
 /// the section's glyph.
-fn section_mark(downloads: Chip, section: Section) -> Option<Mark> {
+pub(super) fn section_mark(downloads: Chip, section: Section) -> Option<Mark> {
     match section {
         Section::Downloads => (downloads != Chip::Hidden).then_some(Mark::Downloads(downloads)),
         Section::Tabs | Section::Bookmarks | Section::History => None,

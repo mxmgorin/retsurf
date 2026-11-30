@@ -238,6 +238,45 @@ pub(super) fn marked_row(
     add_row_button(ui, width, button, mark, tone).response
 }
 
+/// A selectable button of `size` showing `icon` alone, in `tone`'s colour; a
+/// `fill` paints its background whether selected or not.
+pub(super) fn icon_button(
+    ui: &mut egui::Ui,
+    size: egui::Vec2,
+    selected: bool,
+    icon: RowIcon,
+    tone: Tone,
+    fill: Option<egui::Color32>,
+) -> egui::Response {
+    let mark = match icon {
+        RowIcon::Mark(mark) => Some(mark),
+        RowIcon::Glyph(_) | RowIcon::Fill(_) | RowIcon::Image(_) => None,
+    };
+    let atom: egui::Atom = match icon {
+        RowIcon::Glyph(glyph) => egui::RichText::new(glyph)
+            .color(tone_color(tone))
+            .size(ROW_FONT)
+            .into(),
+        RowIcon::Fill(glyph) => icon_fill(glyph)
+            .color(palette().accent)
+            .size(ROW_FONT)
+            .into(),
+        RowIcon::Image(image) => image,
+        RowIcon::Mark(mark) => egui::Atom::custom(mark_id(), mark.size(ROW_FONT)),
+    };
+    let mut button = egui::Button::selectable(selected, atom)
+        .corner_radius(ROW_RADIUS)
+        .min_size(size);
+    if let Some(fill) = fill {
+        button = button.fill(fill);
+    }
+    let resp = button.atom_ui(ui);
+    if let (Some(mark), Some(rect)) = (mark, resp.rect(mark_id())) {
+        mark.paint(ui.painter(), rect, ROW_FONT, tone_color(tone));
+    }
+    resp.response
+}
+
 /// The share of a [`stepper_row`]'s width its stepper takes: each side a
 /// target a thumb can hit.
 const STEPPER_SHARE: f32 = 0.5;
@@ -531,6 +570,16 @@ pub(super) fn divider(ui: &mut egui::Ui, width: f32) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, DIVIDER_LINE), egui::Sense::hover());
     ui.painter().rect_filled(rect, 0.0, palette().hairline);
     ui.add_space(ROW_GAP);
+}
+
+/// A [`divider`] stood upright: its line `height` tall, in a gutter
+/// [`DIVIDER_H`] wide from `top_left`.
+pub(super) fn upright_divider(ui: &egui::Ui, top_left: egui::Pos2, height: f32) {
+    let line = egui::Rect::from_min_size(
+        top_left + egui::vec2(ROW_GAP, 0.0),
+        egui::vec2(DIVIDER_LINE, height),
+    );
+    ui.painter().rect_filled(line, 0.0, palette().hairline);
 }
 
 /// A [`divider`]'s line.

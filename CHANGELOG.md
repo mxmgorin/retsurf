@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `hints` action is `link_hints`; a binding to the old name is skipped and the action gets its defaults
 - Settings > Controls: Stick threshold, Repeat delay and Repeat rate are in their own Navigation group
 - Settings: the Gaming tab is Game Mode, after Controls, with Picture and Compatibility groups and a line on how to turn the mode on
-- Menu: Search or address leads, then four recent tabs, then Home and one Hub row in place of Tabs, Bookmarks, History and Downloads
+- Menu: Search or address leads, then every open tab; New tab, Tabs, Bookmarks, History, Downloads, Home, Settings and Quit are icons on a rail along its right edge (Right / Left to cross), the focused one named in the footer; no header or clock
 - Menu opens from a sidebar icon, in the toolbar and on Home's search bar
 - Hub: the Tabs icon is a stack of browser windows
 - Menu and Quick Access show a scroll bar when their rows run past the screen

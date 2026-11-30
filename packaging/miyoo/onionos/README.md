@@ -28,7 +28,7 @@ Turn wifi on in Onion's settings first — the Plus keeps it off by default.
 | L2 + R2 | Reset the zoom | |
 | Start | Quick Access — reader view, Game Mode, bookmark, page theme | |
 | Start + L1 / R1 | Close the tab / open a new one | |
-| Select | Menu — address, tabs, home, Hub, settings, quit | Address bar |
+| Select | Menu — address, tabs, bookmarks, history, downloads, home, settings, quit | Address bar |
 | Select + L1 / R1 | Previous / next tab | |
 | Select + Start | Quit | |
 | MENU | Quit | (held with a pad it stays Onion's) |

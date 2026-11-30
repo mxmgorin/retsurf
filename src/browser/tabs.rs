@@ -20,13 +20,12 @@ impl AppBrowser {
         self.inner.active.get()
     }
 
-    /// Up to `n` open tabs by index, the latest shown first: the shown tab,
-    /// then the one before it.
-    pub fn recent_tabs(&self, n: usize) -> Vec<usize> {
+    /// The open tabs by index, the latest shown first: the shown tab, then the
+    /// one before it.
+    pub fn recent_tabs(&self) -> Vec<usize> {
         let tabs = self.inner.tabs.borrow();
         let mut order: Vec<usize> = (0..tabs.len()).collect();
         order.sort_by_key(|&i| std::cmp::Reverse(tabs[i].shown.get()));
-        order.truncate(n);
         order
     }
 

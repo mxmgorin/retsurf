@@ -17,9 +17,7 @@ use crate::overlay::game::map_edit::{
     Take, DIRECTIONS, NEW_LAYER_NAME, UNBOUND,
 };
 use crate::overlay::osk::OskCommand;
-use crate::overlay::quick_access::{
-    Entry, Opening, OptionsRow, Over, SiteHead, Strip, TabRow, MENU_TABS,
-};
+use crate::overlay::quick_access::{Entry, Opening, OptionsRow, Over, SiteHead, Strip, TabRow};
 use crate::overlay::settings::{self, Settings, SettingsSection};
 use inputbind::Pad;
 
@@ -81,8 +79,7 @@ impl App {
         let tabs = self.browser.tabs();
         let recent_tabs: Vec<TabRow> = self
             .browser
-            // The shown tab too, which the address row may stand in for.
-            .recent_tabs(MENU_TABS + 1)
+            .recent_tabs()
             .into_iter()
             .map(|index| TabRow {
                 index,
@@ -211,7 +208,7 @@ impl App {
                 Entry::InputMap => self.step_input_map(*dx, out),
                 Entry::Run(Action::Reader) => self.quick_access_activate(out),
                 Entry::Options(row) => self.step_options_row(row, *dx, out),
-                _ => {}
+                _ => self.ui.quick_access.cross(*dx),
             },
             QuickAccessAction::Click(index) => {
                 let panel = &mut self.ui.quick_access;
@@ -240,7 +237,9 @@ impl App {
         if let Some(index) = tab {
             self.close_tab_at(index);
             self.open_strip(Strip::Menu);
-            self.ui.quick_access.select(at);
+            let panel = &mut self.ui.quick_access;
+            // Past the list's end the index lands on the rail.
+            panel.select(at.min(panel.rail_start().saturating_sub(1)));
             return;
         }
         let Some(global) = self.global_config().filter(|_| own) else {
@@ -329,9 +328,10 @@ impl App {
                         .execute_command(&BrowserCommand::Reload, &self.config);
                 }
             }
-            Entry::Hub => {
+            Entry::List(section) => {
                 self.ui.quick_access.close();
                 self.open_hub();
+                self.ui.hub.set_section(section);
             }
             Entry::Quit => {
                 if self.ui.quick_access.confirm(Entry::Quit) {

@@ -26,6 +26,7 @@ Kinds of things, written in lowercase.
 | **indicator** | A count or progress beside what it counts |
 | **search picker** | The control that picks the search engine |
 | **strip** | Menu or Quick Access: a full-height column at a screen edge |
+| **rail** | A column of icon buttons beside a strip's rows |
 | **section** | One part of the Hub or Settings |
 | **tab** | A browser tab |
 | **tile** | A bookmark as Home shows it |

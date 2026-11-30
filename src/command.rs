@@ -136,7 +136,8 @@ pub enum QuickAccessAction {
     /// Focus row `index` and activate it; an unfocused stepper row is only
     /// focused.
     Click(usize),
-    /// Left/Right on the focused row: step its value.
+    /// Left/Right on the focused row: step its value, or cross between the
+    /// list and the rail.
     Adjust(i32),
     /// X on the focused row: take away what it holds, a site's own value or
     /// an open tab.
