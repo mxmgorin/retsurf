@@ -142,6 +142,8 @@ pub enum QuickAccessAction {
     /// X on the focused row: take away what it holds, a site's own value or
     /// an open tab.
     Remove,
+    /// X on row `index`, focused first.
+    RemoveAt(usize),
     /// What the keyboard submitted for the bookmark's options.
     Text(String),
 }

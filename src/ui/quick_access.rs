@@ -23,7 +23,7 @@ use crate::ui::hub;
 use crate::ui::keys::{self, BUTTON_HINT_FONT};
 use crate::ui::panel::{
     self, center_selected, Lead, RowIcon, Tone, Trail, DIVIDER_H, EPSILON, HEAD_FONT, HEAD_LEAD,
-    ROW_GAP, ROW_H,
+    ROW_GAP, ROW_H, ROW_RADIUS,
 };
 use crate::ui::theme::{self, palette, ROW_FONT};
 use egui_phosphor::{bold, fill};
@@ -35,6 +35,9 @@ const STRIP_W: f32 = 280.0;
 
 /// The most of the screen's width the strip may cover.
 const MAX_SHARE: f32 = 0.5;
+
+/// The room a tab row keeps for its close action: a square as tall as the row.
+const CLOSE_ROOM: f32 = ROW_H;
 
 /// A rail button: a square as tall as a row.
 const RAIL_BUTTON: egui::Vec2 = egui::vec2(ROW_H, ROW_H);
@@ -239,6 +242,10 @@ fn add_rows(
                     Entry::Tab(index) if panel.shown_tab() == Some(index) => Some(bold::CHECK),
                     _ => None,
                 },
+                room: match entry {
+                    Entry::Tab(_) => CLOSE_ROOM,
+                    _ => 0.0,
+                },
             },
         };
         let tone = tone(entry);
@@ -268,12 +275,34 @@ fn add_rows(
         if selected && index >= panel.pinned() {
             center_selected(&resp);
         }
-        if let Some(dx) = step {
+        let closed = matches!(entry, Entry::Tab(_)) && add_close(ui, resp.rect, selected).clicked();
+        if closed {
+            commands.push(AppCommand::QuickAccess(QuickAccessAction::RemoveAt(index)));
+        } else if let Some(dx) = step {
             commands.push(AppCommand::QuickAccess(QuickAccessAction::Adjust(dx)));
         } else if resp.clicked() {
             commands.push(AppCommand::QuickAccess(QuickAccessAction::Click(index)));
         }
     }
+}
+
+/// A tab row's close action in the room the row keeps at its trailing end: a
+/// bare cross, accent on the selected row, framed under the pointer.
+fn add_close(ui: &mut egui::Ui, row: egui::Rect, selected: bool) -> egui::Response {
+    let end = row.right() - ui.spacing().button_padding.x;
+    let slot = egui::Rect::from_center_size(
+        egui::pos2(end - CLOSE_ROOM / 2.0, row.center().y),
+        egui::vec2(CLOSE_ROOM, ROW_H),
+    );
+    let color = match selected {
+        true => palette().accent,
+        false => palette().dim,
+    };
+    let cross = egui::RichText::new(bold::X).size(ROW_FONT).color(color);
+    let button = egui::Button::new(cross)
+        .corner_radius(ROW_RADIUS)
+        .frame_when_inactive(false);
+    ui.put(slot, button)
 }
 
 /// What parts a row from the one above it.

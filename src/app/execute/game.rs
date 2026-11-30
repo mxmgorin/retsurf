@@ -219,6 +219,10 @@ impl App {
                 }
             }
             QuickAccessAction::Remove => self.remove_quick_row(out),
+            QuickAccessAction::RemoveAt(index) => {
+                self.ui.quick_access.select(*index);
+                self.remove_quick_row(out);
+            }
             QuickAccessAction::Text(text) => self.options_text(text),
         }
     }

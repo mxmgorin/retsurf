@@ -137,6 +137,8 @@ const DOT_SIZE: f32 = ROW_FONT / 2.0;
 pub(super) struct Trail<'a> {
     pub value: &'a str,
     pub after: Option<&'a str>,
+    /// Width kept clear past the glyph, for an action put over the row there.
+    pub room: f32,
 }
 
 /// What a [`marked_row`] shows at its leading edge: an icon, its label, and
@@ -213,7 +215,7 @@ pub(super) fn marked_row(
         "{}{}",
         trail.value,
         trail.after.unwrap_or_default()
-    ));
+    )) + trail.room;
     let label_w = text_w(format!("{}{}", lead.label, lead.rest)) + icon_column().x;
     let label_gives = (selected && trail_w <= width * (1.0 - LABEL_KEEP)) || label_w > trail_w;
     let value = value_text(trail.value);
@@ -231,6 +233,10 @@ pub(super) fn marked_row(
                 .color(palette().accent)
                 .size(ROW_FONT),
         );
+    }
+    if trail.room > 0.0 {
+        let room = egui::vec2(trail.room, ROW_FONT);
+        atoms.push_right(egui::Atom::custom(ui.next_auto_id().with("room"), room));
     }
     let button = egui::Button::selectable(selected, atoms)
         .corner_radius(ROW_RADIUS)
