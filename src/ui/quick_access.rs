@@ -351,13 +351,17 @@ fn row_icon<'a>(entry: Entry, panel: &QuickAccess, view: &QuickAccessView<'a>) -
         icons,
         ..
     } = *view;
-    let icon = match entry {
-        // Home is no site: its tab keeps the tab glyph.
-        Entry::Tab(at) => tabs
-            .get(at)
+    // Home is no site: its tab keeps the tab glyph.
+    let site = |at: usize| {
+        tabs.get(at)
             .filter(|tab| tab.url != HOME_URL)
             .and_then(|tab| hub::site_icon(icons, &tab.url))
-            .map(RowIcon::Image),
+            .map(RowIcon::Image)
+    };
+    let icon = match entry {
+        Entry::Tab(at) => site(at),
+        // The address row stands for the shown tab, so it wears that tab's icon.
+        Entry::Run(Action::Address) => panel.shown_tab().and_then(site),
         Entry::Run(Action::Bookmark) if panel.saved => Some(RowIcon::Fill(fill::BOOKMARK_SIMPLE)),
         Entry::List(section) => hub::section_mark(downloads, section).map(RowIcon::Mark),
         _ => None,
