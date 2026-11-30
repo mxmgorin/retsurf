@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Menu: Search or address leads, then four recent tabs, then Home and one Hub row in place of Tabs, Bookmarks, History and Downloads
 - Menu opens from a sidebar icon, in the toolbar and on Home's search bar
 - Hub: the Tabs icon is a stack of browser windows
+- Menu and Quick Access show a scroll bar when their rows run past the screen
 - Menu: Quit retsurf is Quit
 - Menu: the address row shows the page's address and stands in for its tab, which X closes; the tabs listed are the others
 - Auto-hide toolbar slides in and out (at once with `software_render`); at the top it moves the page down instead of covering it

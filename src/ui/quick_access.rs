@@ -139,11 +139,21 @@ pub(in crate::ui) fn add_quick_access(
                 let horizon_h = HORIZON_GAP + SUN.height();
                 let horizon = list_h + under(footer_h) + under(horizon_h) <= room;
                 let below = under(footer_h) + if horizon { under(horizon_h) } else { 0.0 };
-                // The area auto-sizes, so the list scrolls only under a set bound.
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false; 2])
-                    .max_height((room - below).max(0.0))
-                    .show(ui, |ui| add_rows(ui, width, panel, view, commands));
+                ui.scope(|ui| {
+                    // A bar that shows unhovered: a pad has no pointer to wake it.
+                    ui.spacing_mut().scroll = egui::style::ScrollStyle {
+                        foreground_color: true,
+                        ..egui::style::ScrollStyle::thin()
+                    };
+                    // The area auto-sizes, so the list scrolls only under a set bound.
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false; 2])
+                        .max_height((room - below).max(0.0))
+                        .show(ui, |ui| {
+                            let row_w = ui.available_width();
+                            add_rows(ui, row_w, panel, view, commands)
+                        });
+                });
                 if button_hints {
                     let h = add_footer(ui, width, panel, face);
                     if (h - footer_h).abs() > EPSILON {
