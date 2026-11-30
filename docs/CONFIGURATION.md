@@ -229,8 +229,9 @@ and deletes them.
 
 ## Interface scale
 
-The UI is sized to fit the screen, so it looks the same on a handheld and in a desktop
-window. `[interface] scale` makes it larger or smaller from there, and pages follow it.
+The UI is sized to the screen's short edge: larger on a larger screen, but slower than
+the screen grows, and a wider window keeps its size. `[interface] scale` makes it larger
+or smaller from there, and pages follow it.
 
 ## Software rendering
 

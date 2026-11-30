@@ -77,14 +77,17 @@ fn panel_points(content: egui::Vec2, zoom: f32) -> egui::Vec2 {
     (content * zoom).round()
 }
 
-/// The zoom a panel of `native` points wants: what the design fits into it, or
-/// `forced` where a launcher said so, taken `user` times over and snapped to a
-/// step the layout can settle on.
+/// The zoom a panel of `native` points wants: what the design fits into it,
+/// growing past it only with the root of the short edge, or `forced` where a
+/// launcher said so, taken `user` times over and snapped to a step.
 fn wanted_scale(native: egui::Vec2, forced: Option<f32>, user: f32) -> f32 {
+    let short = native.min_elem() / BASE_SIZE.min_elem();
     // Long edge to long edge: a turned screen is the same screen, so the chrome
     // keeps its size and the page gets the spare measure instead.
-    let fit =
-        (native.max_elem() / BASE_SIZE.max_elem()).min(native.min_elem() / BASE_SIZE.min_elem());
+    let fit = (native.max_elem() / BASE_SIZE.max_elem()).min(short);
+    // A larger panel is mostly a denser or a farther one, so the chrome need not
+    // keep its share of it.
+    let fit = fit.min(short.sqrt());
     let fit = if fit >= 1.0 && fit.fract() <= WHOLE_ZOOM_REACH {
         fit.floor()
     } else {
@@ -99,10 +102,12 @@ mod tests {
     use super::*;
     use crate::config::bounds::SCALE;
 
-    /// The panel the chrome was drawn for, the Miyoo Flip's, and a desktop window.
+    /// The panel the chrome was drawn for, the Miyoo Flip's, a desktop window and
+    /// a full-HD panel.
     const HANDHELD: egui::Vec2 = BASE_SIZE;
     const FLIP: egui::Vec2 = egui::vec2(752.0, 560.0);
     const DESKTOP: egui::Vec2 = egui::vec2(1280.0, 720.0);
+    const FULL_HD: egui::Vec2 = egui::vec2(1920.0, 1080.0);
     /// The same handheld held the other way up.
     const TURNED: egui::Vec2 = egui::vec2(BASE_SIZE.y, BASE_SIZE.x);
 
@@ -122,7 +127,27 @@ mod tests {
     #[test]
     fn the_design_lands_at_one_on_the_panel_it_was_drawn_for() {
         assert_scale(wanted_scale(HANDHELD, None, 1.0), 1.0);
-        assert_scale(wanted_scale(DESKTOP, None, 1.0), 1.5);
+    }
+
+    /// Past the design the chrome grows with the root of the short edge.
+    #[test]
+    fn a_larger_panel_grows_the_chrome_slower_than_itself() {
+        assert_scale(wanted_scale(DESKTOP, None, 1.0), 1.0);
+        assert_scale(wanted_scale(FULL_HD, None, 1.0), 1.5);
+    }
+
+    /// The short edge sets the zoom, so the width a window gains goes to the page.
+    #[test]
+    fn a_wider_window_keeps_its_chrome() {
+        let tall = FULL_HD.y;
+        let zoom = wanted_scale(egui::vec2(tall, tall), None, 1.0);
+        for wide in [1440.0, 1920.0, 3840.0] {
+            assert_eq!(
+                wanted_scale(egui::vec2(wide, tall), None, 1.0),
+                zoom,
+                "{wide}"
+            );
+        }
     }
 
     /// The Flip's panel is 17% past the design, which is not worth rendering type
@@ -135,7 +160,7 @@ mod tests {
     #[test]
     fn a_quarter_turn_hands_back_the_same_screen_and_the_same_sized_chrome() {
         assert_scale(wanted_scale(TURNED, None, 1.0), 1.0);
-        for panel in [HANDHELD, FLIP, DESKTOP] {
+        for panel in [HANDHELD, FLIP, DESKTOP, FULL_HD] {
             let turned = egui::vec2(panel.y, panel.x);
             for user in user_scales() {
                 assert_eq!(
@@ -150,7 +175,7 @@ mod tests {
     #[test]
     fn the_setting_is_read_against_whatever_the_panel_asked_for() {
         assert_scale(wanted_scale(HANDHELD, None, 1.2), 1.2);
-        assert_scale(wanted_scale(DESKTOP, None, 1.2), 1.8);
+        assert_scale(wanted_scale(FULL_HD, None, 1.2), 1.8);
         // A launcher's pin (Android's density) is a base like any other.
         assert_scale(wanted_scale(DESKTOP, Some(2.0), 1.2), 2.4);
     }
@@ -182,7 +207,7 @@ mod tests {
 
     #[test]
     fn a_scale_settles_rather_than_swapping_between_two_steps_every_frame() {
-        for panel in [HANDHELD, FLIP, TURNED, DESKTOP] {
+        for panel in [HANDHELD, FLIP, TURNED, DESKTOP, FULL_HD] {
             for user in user_scales() {
                 let mut zoom = 1.0;
                 for _ in 0..8 {

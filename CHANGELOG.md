@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Menu: Quit retsurf is Quit
 - Menu: the address row shows the page's address and site icon and stands in for its tab, which X closes; the tabs listed are the others
 - Menu: a cross on each tab row closes it with a click or a tap
+- The UI grows less on larger screens and no longer with a window's width: 1280x720 gets the 640x480 size, 1920x1080 one and a half times it
 - Auto-hide toolbar slides in and out (at once with `software_render`); at the top it moves the page down instead of covering it
 - Hub rows are two lines: the title over the address, visit time or download status, beside a larger site icon
 - Hub section bar and Menu show download progress the way the toolbar does; the tab count shows only in the toolbar
