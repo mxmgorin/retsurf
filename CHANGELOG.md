@@ -22,14 +22,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings > Controls: Stick threshold, Repeat delay and Repeat rate are in their own Navigation group
 - Settings: the Gaming tab is Game Mode, after Controls, with Picture and Compatibility groups and a line on how to turn the mode on
 - Menu: Search or address leads, then four recent tabs, then Home and one Hub row in place of Tabs, Bookmarks, History and Downloads
+- Menu opens from a sidebar icon, in the toolbar and on Home's search bar
+- Hub: the Tabs icon is a stack of browser windows
 - Menu: Quit retsurf is Quit
 - Menu: the address row shows the page's address and stands in for its tab, which X closes; the tabs listed are the others
 - Auto-hide toolbar slides in and out (at once with `software_render`); at the top it moves the page down instead of covering it
 - Hub rows are two lines: the title over the address, visit time or download status, beside a larger site icon
-- Hub section bar and Menu show the tab count and download progress the way the toolbar does
+- Hub section bar and Menu show download progress the way the toolbar does; the tab count shows only in the toolbar
 - Quick Access: Enter game mode is the last row, where Exit game mode is in a game; Launch as is not shown over a game
 - One bookmark icon in the Hub, Menu and Quick Access, filled for a bookmarked page; Quick Access shows it in place of Saved
-- New tab is a plus in a circle in the Hub and Menu; in the Hub its row is as tall as the tab rows
+- New tab is a plus in the Hub and Menu; in the Hub its row is as tall as the tab rows
 - Quick Access on a Home tile: no Open row; the bookmark's site is at the top
 - Engine on Servo `main` as of 2026-11-26
 - ResizeObserver always on, `[experimental] resize_observer` removed

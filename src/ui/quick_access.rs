@@ -246,6 +246,14 @@ fn add_rows(
     }
 }
 
+/// The glyph of the button that opens `strip`.
+pub(super) fn strip_icon(strip: Strip) -> &'static str {
+    match strip {
+        Strip::Menu => bold::SIDEBAR_SIMPLE,
+        Strip::QuickAccess => bold::DOTS_THREE,
+    }
+}
+
 /// The footer's height before it is first measured: one line of hints under
 /// its rule.
 fn footer_guess(ui: &egui::Ui) -> f32 {
@@ -399,7 +407,7 @@ fn glyph(entry: Entry) -> &'static str {
         Entry::Options(OptionsRow::MoveRight) => bold::ARROW_RIGHT,
         Entry::Options(OptionsRow::Remove) => bold::TRASH,
         Entry::Tab(_) => bold::BROWSER,
-        Entry::NewTab => bold::PLUS_CIRCLE,
+        Entry::NewTab => hub::NEW_TAB_ICON,
         Entry::Quick(field) => match Settings::fields()[field].quick_label() {
             "Scaling" => bold::FRAME_CORNERS,
             "Shader" => bold::TELEVISION_SIMPLE,

@@ -368,7 +368,8 @@ fn toolbar_contents(
             ui.set_min_height(ROW_H);
             // In the corner Menu opens from, the easiest place for a
             // thumb to find.
-            if ui.add(new_toolbar_button(icon(bold::LIST))).clicked() {
+            let menu = icon(super::quick_access::strip_icon(Strip::Menu));
+            if ui.add(new_toolbar_button(menu)).clicked() {
                 commands.push(AppCommand::QuickAccess(QuickAccessAction::Toggle(
                     Strip::Menu,
                 )));
@@ -392,7 +393,8 @@ fn toolbar_contents(
                 |ui| {
                     // A freshly allocated ui does not inherit the row's floor.
                     ui.set_min_height(ROW_H);
-                    if ui.add(new_toolbar_button(icon(bold::DOTS_THREE))).clicked() {
+                    let access = icon(super::quick_access::strip_icon(Strip::QuickAccess));
+                    if ui.add(new_toolbar_button(access)).clicked() {
                         commands.push(AppCommand::QuickAccess(QuickAccessAction::Toggle(
                             Strip::QuickAccess,
                         )));

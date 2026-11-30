@@ -617,10 +617,7 @@ fn divider(ui: &mut egui::Ui) {
 
 /// The frameless button that opens `strip`, lit when hovered.
 fn strip_button(ui: &mut egui::Ui, strip: Strip, commands: &mut Vec<AppCommand>) {
-    let icon = match strip {
-        Strip::Menu => bold::LIST,
-        Strip::QuickAccess => bold::DOTS_THREE,
-    };
+    let icon = super::quick_access::strip_icon(strip);
     let size = egui::vec2(STRIP_BUTTON, STRIP_BUTTON);
     let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
     let color = if resp.hovered() {

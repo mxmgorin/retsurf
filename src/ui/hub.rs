@@ -330,20 +330,19 @@ fn url_without_scheme(url: &str) -> &str {
 /// A Hub section's icon, the same as the Menu row that opens it.
 fn section_icon(section: Section) -> &'static str {
     match section {
-        Section::Tabs => bold::TABS,
+        Section::Tabs => bold::BROWSERS,
         Section::Bookmarks => bold::BOOKMARK_SIMPLE,
         Section::History => bold::CLOCK_COUNTER_CLOCKWISE,
         Section::Downloads => bold::DOWNLOAD_SIMPLE,
     }
 }
 
-/// A section's painted icon: the open tabs counted, the downloads' ring while
-/// it shows; `None` keeps the section's glyph.
-fn section_mark(tabs: &[TabInfo], downloads: Chip, section: Section) -> Option<Mark> {
+/// A section's painted icon: the downloads' ring while it shows; `None` keeps
+/// the section's glyph.
+fn section_mark(downloads: Chip, section: Section) -> Option<Mark> {
     match section {
-        Section::Tabs => Some(Mark::Tabs(tabs.len())),
         Section::Downloads => (downloads != Chip::Hidden).then_some(Mark::Downloads(downloads)),
-        Section::Bookmarks | Section::History => None,
+        Section::Tabs | Section::Bookmarks | Section::History => None,
     }
 }
 
@@ -444,7 +443,7 @@ pub(super) fn add_hub(
             hub.section(),
             Section::label,
             section_icon,
-            |section| section_mark(tabs, downloads, section),
+            |section| section_mark(downloads, section),
         );
         if let Some(section) = clicked {
             commands.push(AppCommand::Hub(HubAction::SetSection(section)));
@@ -502,11 +501,11 @@ fn new_tab_row(ui: &mut egui::Ui, width: f32, selected: bool, icons: &PageIcons)
     let painter = ui.painter();
     let label = match icons.enabled() {
         true => {
-            let plus = ListIcon::Glyph(bold::PLUS_CIRCLE, color);
+            let plus = ListIcon::Glyph(NEW_TAB_ICON, color);
             paint_icon(painter, slots.icon, plus);
             NEW_TAB.to_string()
         }
-        false => format!("{} {NEW_TAB}", bold::PLUS_CIRCLE),
+        false => format!("{} {NEW_TAB}", NEW_TAB_ICON),
     };
     paint_line(painter, slots.title, &label, color, egui::Align::Min);
     resp
@@ -514,6 +513,9 @@ fn new_tab_row(ui: &mut egui::Ui, width: f32, selected: bool, icons: &PageIcons)
 
 /// The label of the row and card that open a new tab.
 const NEW_TAB: &str = "New tab";
+
+/// The icon of what opens a new tab.
+pub(super) const NEW_TAB_ICON: &str = bold::PLUS;
 
 /// Tabs section: a leading "+ New tab" row (selection index 0) over the open tabs
 /// (indices `1..=tabs.len()`), each with a bookmark toggle and a close button.
@@ -687,8 +689,8 @@ fn add_tab_card(
     );
     match tab {
         None => {
-            paint_card_glyph(ui.painter(), picture, bold::PLUS_CIRCLE);
-            let plus = ListIcon::Glyph(bold::PLUS_CIRCLE, palette().text);
+            paint_card_glyph(ui.painter(), picture, NEW_TAB_ICON);
+            let plus = ListIcon::Glyph(NEW_TAB_ICON, palette().text);
             paint_card_title(ui.painter(), head, Some(plus), NEW_TAB, false);
         }
         Some((_, tab)) => {
