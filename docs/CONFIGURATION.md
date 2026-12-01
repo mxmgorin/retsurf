@@ -158,6 +158,9 @@ lists = [                  # EasyList-syntax filter lists
 ]
 update_days = 7            # list refresh interval, 0 = never
 
+[privacy]
+clean_links = true         # remove trackers (fbclid, gclid, YouTube's si, ...) from page addresses
+
 [data_saving]
 block_images = false       # applies on the next load, like the two below
 block_media = false

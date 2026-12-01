@@ -75,6 +75,16 @@ impl AppBrowserInner {
         }
     }
 
+    /// `url` as history records it: as it reads once cleaned, so a tracked
+    /// address about to replace itself is never kept.
+    fn visit_url(&self, url: &Url) -> String {
+        let clean = match self.clean_links.get() {
+            true => super::link_cleaning::clean(url),
+            false => None,
+        };
+        clean.as_ref().unwrap_or(url).to_string()
+    }
+
     /// Queue `url` for our own fetch (see [`crate::data::downloads`]), sent with
     /// `referer` when a page linked to it.
     pub(super) fn queue_download(&self, url: &Url, referer: Option<String>) {
@@ -100,6 +110,7 @@ impl servo::WebViewDelegate for AppBrowserInner {
         // Update whichever tab navigated (so its address bar is right once shown);
         // only log to history when it's the tab the user is actually viewing.
         if let Some(i) = self.tab_index(webview.id()) {
+            let visit = self.visit_url(&url);
             let url = url.to_string();
             let preset = self.js_preset_id();
             let mut tabs = self.tabs.borrow_mut();
@@ -117,7 +128,7 @@ impl servo::WebViewDelegate for AppBrowserInner {
             tabs[i].state.heading = None;
             drop(tabs);
             if i == self.active.get() {
-                self.visited.push(url);
+                self.visited.push(visit);
             }
         }
     }
@@ -128,6 +139,7 @@ impl servo::WebViewDelegate for AppBrowserInner {
         };
         if let Some(i) = self.tab_index(webview.id()) {
             let url = self.tabs.borrow()[i].state.page_url.clone();
+            let url = Url::parse(&url).map_or(url, |parsed| self.visit_url(&parsed));
             self.titled.push((url, title));
         }
     }
@@ -307,6 +319,7 @@ impl servo::WebViewDelegate for AppBrowserInner {
             thumbnail: None,
             painted: Cell::default(),
             opened_home: false,
+            cleaned: RefCell::default(),
         });
         self.event_sender.send(UserEvent::BrowserFrameReady);
     }
@@ -336,6 +349,26 @@ impl servo::WebViewDelegate for AppBrowserInner {
             }
             finish_intercepted(load, servo::WebResourceResponse::new(url), Vec::new());
             return;
+        }
+
+        // A GET only: replaying a form's POST as a plain load would lose its body.
+        if req.is_for_main_frame && req.method == http::Method::GET && self.clean_links.get() {
+            if let Some(clean) = super::link_cleaning::clean(&url) {
+                let tab = self.tab_index(webview.id());
+                let bounced = req.is_redirect
+                    && tab.is_some_and(|i| {
+                        self.tabs.borrow()[i].cleaned.borrow().as_ref() == Some(&clean)
+                    });
+                if !bounced {
+                    log::debug!("clean links: {url} -> {clean}");
+                    let (response, body) = super::link_cleaning::replacement(url, &clean);
+                    if let Some(i) = tab {
+                        *self.tabs.borrow()[i].cleaned.borrow_mut() = Some(clean);
+                    }
+                    finish_intercepted(load, response, body);
+                    return;
+                }
+            }
         }
 
         // Built-in pages, answered here and never fetched.

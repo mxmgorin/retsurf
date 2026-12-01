@@ -26,6 +26,7 @@ mod game_textures;
 mod home;
 mod input;
 mod junk_surfer;
+mod link_cleaning;
 mod local_site;
 pub mod memory;
 mod page_theme;
@@ -204,6 +205,9 @@ struct Tab {
     painted: Cell<bool>,
     /// Whether its webview was built fetching Home.
     opened_home: bool,
+    /// The clean address last served in place of a tracked one; a server that
+    /// redirects it back to a tracked address gets its way.
+    cleaned: RefCell<Option<::url::Url>>,
 }
 
 impl Tab {
@@ -218,6 +222,7 @@ impl Tab {
             thumbnail: None,
             painted: Cell::new(false),
             opened_home: url == home::HOME_URL,
+            cleaned: RefCell::default(),
         }
     }
 
@@ -264,6 +269,9 @@ struct AppBrowserInner {
     download_exts: Vec<String>,
     /// Network-level ad blocking, consulted for every resource load.
     adblock: Adblock,
+    /// `[privacy] clean_links`: whether documents load without their tracking
+    /// parameters (see [`link_cleaning`]).
+    clean_links: Cell<bool>,
     /// Lightweight-mode content filter (block images/media/fonts), consulted for
     /// every resource load. A `Cell` so a settings save can swap in new flags live.
     content_filter: Cell<ContentFilter>,
@@ -427,6 +435,7 @@ impl AppBrowserInner {
                 .map(|e| e.trim_start_matches('.').to_ascii_lowercase())
                 .collect(),
             adblock,
+            clean_links: Cell::new(config.privacy.clean_links),
             content_filter: Cell::new(content_filter),
             hint_rects: RefCell::new(None),
             game_scaling: Cell::new(crate::config::Scaling::None),
@@ -727,6 +736,7 @@ impl AppBrowser {
     pub fn apply_config(&self, config: &AppConfig) {
         self.set_haptics(config.controls.haptics);
         self.inner.adblock.set_config(&config.adblock);
+        self.inner.clean_links.set(config.privacy.clean_links);
         // Lightweight-mode block flags take effect on the next subresource
         // load, no restart needed (unlike the engine-thread counts).
         self.set_content_filter(ContentFilter::from_config(&config.data_saving));

@@ -577,6 +577,7 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Content,  "History",     "Max entries",            int!(history.max_entries as usize, bounds::HISTORY_MAX, 5), false),
     f(S::Content,  "Ad blocker",  "Enabled",                flag!(adblock.enabled), false).quick_as(Modes::Browser, "Ad blocker"),
     f(S::Content,  "Ad blocker",  "Update every (days)",    int!(adblock.update_days as u64, bounds::ADBLOCK_UPDATE_DAYS, 1), false),
+    f(S::Content,  "Privacy",     "Clean links",            flag!(privacy.clean_links), false),
 
     f(S::Content, "Data saving", "Block images",         flag!(data_saving.block_images), false),
     f(S::Content, "Data saving", "Block audio/video",    flag!(data_saving.block_media), false),

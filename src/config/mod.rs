@@ -31,6 +31,7 @@ pub mod overlay;
 mod pad_layout;
 mod paths;
 mod performance;
+mod privacy;
 mod search;
 mod shader_resolution;
 mod texture_filter;
@@ -57,6 +58,7 @@ pub use osk::{OskConfig, OskStyle};
 pub use pad_layout::{Face, FaceLabels, FacePlaces, PadLayout};
 pub use paths::{cache_dir, data_dir, device_scale, servo_data_dir};
 pub use performance::{MemoryProfile, PerformanceConfig};
+pub use privacy::PrivacyConfig;
 pub use search::QUERY_MARK;
 pub use shader_resolution::ShaderResolution;
 pub use texture_filter::TextureFilter;
@@ -78,6 +80,7 @@ pub struct AppConfig {
     pub osk: OskConfig,
     pub history: HistoryConfig,
     pub adblock: AdblockConfig,
+    pub privacy: PrivacyConfig,
     pub data_saving: DataSavingConfig,
     pub audio: AudioConfig,
     pub video: VideoConfig,

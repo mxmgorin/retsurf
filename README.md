@@ -79,7 +79,7 @@ More screenshots and device photos are on the [website](https://retsurf.app/).
   Respect sites' own dark themes through `prefers-color-scheme`, or force a dark appearance on pages without one.
 
 - **Ad and tracker blocking**<br>
-  Block network requests using Brave's [`adblock-rust`](https://github.com/brave/adblock-rust), with EasyList and EasyPrivacy filters.
+  Block network requests using Brave's [`adblock-rust`](https://github.com/brave/adblock-rust), with EasyList and EasyPrivacy filters. Strip tracking parameters such as `fbclid`, `gclid` and YouTube's `si` from addresses before pages load.
 
 - **Media playback**<br>
   Play audio and video through a custom Servo media backend, including direct media files and embedded players.
