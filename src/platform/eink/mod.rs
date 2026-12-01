@@ -1,16 +1,11 @@
-//! E-ink panel output through FBInk (the `eink` feature). The composed BGRA
-//! frame is grayscaled one changed rect at a time and handed to FBInk, which
-//! owns the panel's refresh ioctls; the SDL window it stands in for is never shown.
-//!
-//! Every frame is a partial refresh, since flashing mid-scroll blinks the panel
-//! black several times a second. Their ghosting is cleared by one flash once the
-//! panel settles after about a panel's worth of change, from a thread of its own
-//! because no frame follows. FBInk keeps its state in globals, so every call into
-//! it holds [`Shared`]'s lock.
-//!
-//! Touch comes from the same device's evdev node ([`touch`]).
-//!
-//! The C side is `fbink_shim.c`, linked from `target/fbink` (`tools/kindle/fbink.sh`).
+//! E-ink panel output through FBInk (the `eink` feature): the composed frame is
+//! grayscaled one changed rect at a time and handed to FBInk, which owns the
+//! panel's refresh ioctls; the SDL window it stands in for is never shown. Every
+//! frame is a partial refresh, since a flash mid-scroll blinks the panel; one
+//! flash clears the ghosting once the panel settles, from a thread of its own as
+//! no frame follows. FBInk keeps its state in globals, so every call into it
+//! holds [`Shared`]'s lock. Touch comes from the same device ([`touch`]); the C
+//! side is `fbink_shim.c` (`tools/kindle/fbink.sh`).
 
 mod touch;
 

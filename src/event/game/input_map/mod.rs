@@ -1,28 +1,8 @@
-//! Game Mode's input maps: what each pad, stick direction and key sends to the
-//! page while the mode is on. The built-ins live here in code and are always
+//! Game Mode's input maps: what each pad button, stick direction and key sends
+//! to the page while the mode is on. The built-ins live in code and are always
 //! offered; an `input_maps/<id>.toml` in the data dir under a built-in's id
-//! replaces it, and deleting that file is what "reset to default" means.
-//!
-//! ```toml
-//! name = "My game"
-//!
-//! [pad]                  # buttons and the D-pad, by inputbind's names
-//! a = "key.Space"
-//! b = "key.z"
-//! r2 = "mouse.left"
-//! l2 = "passthrough"     # reaches the page as the gamepad button it is
-//!
-//! [stick.left]           # four directions, through the dead zone
-//! up = "key.ArrowUp"
-//! [stick.right]
-//! analog = "mouse.cursor"   # or mouse.scroll — the whole stick, not a direction
-//!
-//! [key]                  # physical keys, resolved after the pad keymap
-//! w = "key.ArrowUp"
-//!
-//! [layer.aim.pad]        # while `l2 = "layer:aim"` is held
-//! a = "key.Shift"
-//! ```
+//! replaces it, and deleting that file resets it. The file format is in
+//! `docs/CONTROLS.md`.
 
 mod raw;
 mod store;

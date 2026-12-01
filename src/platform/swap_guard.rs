@@ -1,15 +1,11 @@
-//! Swap tuning for small boards, held by a guard process.
-//!
-//! Adds a zram device with the fastest codec the kernel offers, ahead of the
-//! firmware's own swap, and tunes `page-cluster` (and `swappiness` above 1 GB) for
-//! swap that lives in RAM. The changes are system-wide, and the browser can die by
-//! SIGKILL (the OOM killer, a firmware's kill helper) with nothing run. So a child
-//! process makes them and reverts them once the browser's end of a pipe closes,
-//! however it closed: it leaves the browser's session, ignores the signals a
-//! launcher sends, and asks the OOM killer to pass it over.
-//!
-//! What the guard changed is also written to a state file, which the next start
-//! reverts when the guard did not get to.
+//! Swap tuning for small boards, held by a guard process: a zram device with the
+//! fastest codec the kernel offers, ahead of the firmware's swap, and
+//! `page-cluster` and `swappiness` set for swap in RAM. The changes are
+//! system-wide and the browser can die by SIGKILL, so a child process makes them
+//! and reverts them once the browser's end of a pipe closes; it leaves the
+//! browser's session, ignores a launcher's signals and asks the OOM killer to
+//! pass it over. A state file records the changes, so the next start reverts
+//! what the guard did not get to.
 
 use std::ffi::{CString, OsStr, OsString};
 use std::io::{BufRead, BufReader, Write};

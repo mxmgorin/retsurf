@@ -1,21 +1,10 @@
-//! The full-screen settings overlay: the config fields that [`crate::config::AppConfig`]
-//! exposes, editable with the gamepad, grouped into the same kind of
-//! sections as the Hub ([`crate::overlay::hub`]). It owns a *draft* config — a
-//! clone of the live one taken on open — that the rows mutate; closing saves the
-//! draft to disk and the app re-applies what can change live (see [`crate::app`]).
-//!
-//! Controls mirror the Hub but free up dpad for editing: L1/R1 (shoulders) switch
-//! section, up/down move between rows, left adjust the focused value, A edits, B saves
-//! and closes — all reachable without an analog stick. The binding list, behind
-//! the Controls section's door row, is the exception: an action list where A *adds* a
-//! binding (press the button or key you want — see
-//! [`Settings::controls_activate`]) or removes one; B goes back to the tab.
-//! [`crate::ui::settings`] renders it.
-//!
-//! The pieces live in submodules: [`fields`] (the static config-field table and
-//! its typed get/set), [`controls`] (the dynamic rebinding list),
-//! [`search_engines`] (the Browser section's engine list) and [`about`] (the
-//! read-only About section).
+//! The full-screen settings overlay: the fields of [`crate::config::AppConfig`],
+//! grouped into sections as in the Hub. It edits a *draft*, a clone of the live
+//! config taken on open; closing saves the draft and the app re-applies what can
+//! change live (see [`crate::app`]). Every row edits without an analog stick.
+//! [`crate::ui::settings`] renders it. Submodules: [`fields`] (the field table
+//! and its typed get/set), [`controls`] (the rebinding list), [`search_engines`]
+//! (the Browser section's engines) and [`about`] (the About section).
 
 mod about;
 mod controls;

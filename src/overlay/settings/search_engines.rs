@@ -1,8 +1,8 @@
 //! The search-engine list behind the Browser section's door row, over the draft
-//! config: a row that adds an engine, then the engines. One engine's own
-//! screen uses, renames, re-points or deletes it, a deletion only after a
-//! confirmation. Names and URLs are typed on the on-screen keyboard, and only
-//! Enter commits one ([`Settings::engine_text`]).
+//! config: a row that adds an engine, then the engines, each with a screen that
+//! uses, renames, re-points or deletes it, a deletion after a confirmation. Text
+//! typed on the on-screen keyboard commits only when submitted
+//! ([`Settings::engine_text`]).
 
 use super::{Draft, Settings};
 use crate::config::BrowserConfig;

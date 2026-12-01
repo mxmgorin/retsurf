@@ -1,9 +1,6 @@
-//! The wheel style: the left stick aims at one of [`WHEEL_SECTORS`] groups
-//! and a face button types the group's character on its own side of the pad.
-//! Centred, the face buttons keep their grid meanings, A being Enter, and under
-//! Shift copy, cut and paste. R2 holds the digits layer up; the D-pad moves the
-//! caret, extends the selection under Shift, selects all (up) and toggles Caps
-//! (down).
+//! The wheel style: a stick aims at one of [`WHEEL_SECTORS`] groups and a face
+//! button types the group's character on its own side of the pad. Centred, the
+//! face buttons keep their grid meanings.
 
 use super::{Edit, Key, Osk, OskCommand, OskTarget, PadInput, Reading};
 use crate::browser::AppBrowser;

@@ -1,16 +1,10 @@
-//! Download -> verify -> atomically swap the release in place. Runs on a worker
-//! thread (see [`super::Updater::install`]); drives the shared [`UpdateState`]
-//! through Downloading -> Installing -> Installed / Error, waking the loop after
-//! each transition. A stalled body leaves that thread blocked in a read the OS
-//! owns, so a watchdog publishes the failure in its stead and bars the swap.
-//!
-//! Only executables are ever replaced — [`PORT_BINARY`] + the `Retsurf.sh`
-//! launcher for a PortMaster port, or the single running binary for a
-//! desktop install — never `data/`, `downloads/`, or the config (which on the
-//! handheld also live under the gamedir). Each swap renames a fully-written sibling
-//! over the target, so a running/mmap'd binary keeps its old inode and a mid-swap
-//! crash leaves the install fully-old or fully-new (the current target is moved to a
-//! `.bak-update` we can roll back from).
+//! Download, verify and swap the release in place, on a worker thread
+//! ([`super::Updater::install`]) that drives the shared [`UpdateState`] and wakes
+//! the loop at each step. A stalled body blocks that thread in a read the OS
+//! owns, so a watchdog reports the failure in its stead and bars the swap. Only
+//! executables are replaced, never data or config. Each swap renames a
+//! fully-written sibling over the target, so a running binary keeps its old
+//! inode and a crash mid-swap leaves the install wholly old or wholly new.
 
 use super::{publish, Kind, UpdateState};
 use crate::event::user::UserEventSender;

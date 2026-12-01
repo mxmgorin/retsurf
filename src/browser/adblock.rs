@@ -1,19 +1,10 @@
-//! Ad blocking. Servo's `load_web_resource` delegate hook fires for every
-//! network request with its URL, destination, and referrer — enough to run
-//! Brave's adblock-rust engine (EasyList syntax) over it; blocked loads are
-//! intercepted with an empty 200 response in [`crate::browser`]. Toggled live
-//! with `[adblock] enabled` in the config; off drops the engine.
-//!
-//! The engine is not thread-safe (the crate's faster single-thread build), so
-//! it never leaves the main thread: a background thread downloads the filter
-//! lists, builds its own engine, and hands back the *serialized* DAT (also
-//! cached to `cache/adblock-net.dat` in the user data dir); the main thread
-//! deserializes it lazily on the next request check. With a cache present,
-//! startup loads it directly and only refreshes in the background once it's
-//! older than `update_days`.
-//!
-//! Only network rules are parsed: the hook this drives is a request filter, and
-//! EasyList's cosmetic half would be resident for nothing.
+//! Ad blocking: Servo's `load_web_resource` hook runs every network request
+//! through Brave's adblock-rust engine, and [`crate::browser`] answers a blocked
+//! one with an empty response. The engine is not thread-safe, so it stays on
+//! the main thread: a background thread downloads the lists and hands back a
+//! serialized engine, also cached in the data dir, which the main thread loads
+//! on its next check. Only network rules are parsed, since the hook filters
+//! requests and cosmetic rules would sit unused.
 
 use crate::config::{self, AdblockConfig};
 use adblock::lists::{FilterSet, ParseOptions, RuleTypes};

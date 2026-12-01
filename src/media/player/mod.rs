@@ -1,22 +1,15 @@
 //! `<audio>`: a servo-media [`Player`] that demuxes with symphonia and plays
-//! through SDL2 (see [`super::device`]).
-//!
-//! Servo's element pushes raw response bytes in as the fetch progresses and the
-//! protocol is driven from our side: nothing flows until the player emits
-//! `NeedData` (the element's data source starts locked, and every new fetch —
-//! including the one a seek starts — locks again), backpressure is `push_data`
-//! returning `Err(EnoughData)` (the element cancels the fetch), and the only way
-//! to get bytes at an offset is the `SeekData(offset, SeekLock)` handshake (the
-//! element starts a `Range` fetch there and unlocks). `MetadataUpdated` then
-//! `StateChanged(Paused)` are what make the element playable at all — ready
-//! state moves HaveNothing -> HaveMetadata -> HaveEnoughData on exactly those.
-//!
-//! Trait methods run on the script thread under the element's mutex and must
-//! never block; everything slow lives on one decoder thread per player
-//! ([`pipeline`]), which owns the SDL device and does the blocking `SeekData`
-//! handshakes ([`source`]). The SDL audio thread only drains the PCM queue.
-//! H.264 video tracks are routed to [`video`], which presents against
-//! this player's clock.
+//! through SDL2 (see [`super::device`]). The element pushes the response bytes
+//! in, but only after the player asks with `NeedData`: every fetch, a seek's
+//! included, starts locked. Backpressure is `push_data` returning
+//! `Err(EnoughData)`, which cancels the fetch, and bytes at an offset come only
+//! through the `SeekData` handshake, a `Range` fetch from there. The element is
+//! playable only once `MetadataUpdated` and then `StateChanged(Paused)` arrive.
+//! Trait methods run on the script thread under the element's mutex and never
+//! block: the slow work lives on one decoder thread per player ([`pipeline`]),
+//! which owns the SDL device and does the `SeekData` handshakes ([`source`]).
+//! H.264 video tracks go to [`video`], which presents against this player's
+//! clock.
 
 use std::ops::Range;
 use std::sync::atomic::Ordering;

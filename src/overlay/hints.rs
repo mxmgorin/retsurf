@@ -1,14 +1,9 @@
-//! Link-hint navigation state — Vimium adapted for a gamepad. L3 asks the page
-//! for its visible clickable elements (collected via JavaScript, see
-//! [`crate::browser`]); codes are drawn over them ([`crate::ui`]) and the stick
-//! hops the selection spatially (nearest element in the pressed direction)
-//! instead of typing hint letters. A clicks the selected element, B exits.
-//! Scrolling keeps working and schedules a re-collect once it settles, since
-//! the rects are viewport-relative and go stale as the page moves; while they
-//! are stale nothing is drawn and nothing can be activated, because a hint
-//! would mark whatever moved into its place. Pushing the selection past the last
-//! hint at a vertical edge scrolls a chunk and re-collects, so one stick reaches
-//! the whole document.
+//! Link-hint state: the page's clickable elements, collected by
+//! [`crate::browser`] and drawn by [`crate::ui`], each with its hint code, and
+//! the selected one. Their rects are viewport-relative, so a scroll leaves them
+//! stale until a fresh collect; stale hints neither draw nor activate, since a
+//! hint would mark what moved into its place. A hop past the last hint at a
+//! vertical edge scrolls on, so hops reach the whole page.
 
 use crate::command::InputCommand;
 use std::time::{Duration, Instant};

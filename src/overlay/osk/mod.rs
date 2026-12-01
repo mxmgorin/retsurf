@@ -1,20 +1,10 @@
-//! On-screen keyboard for gamepad text entry, styled after the Steam Deck's.
-//! Opened with the **X** button; keys are typed into the address bar (which also
-//! doubles as search). Owned and rendered by [`crate::ui`], which drives it from
-//! gamepad input. Beyond grid navigation (D-pad + **A**), the common keys have
-//! direct shortcuts: **X** backspace, **Y** space, **L2** shift, **R2** enter.
-//!
-//! Layouts are built in ([`LAYOUTS`]: QWERTY and ЙЦУКЕН so far); the config's
-//! `[osk] layouts` list picks which are enabled, and the **Lang** key cycles
-//! through them in that order. Each layout defines only the four character
-//! rows — the frame (Tab, Caps, Enter, Shift, Space, Fn, arrows) is fixed.
-//!
-//! The **Fn** key swaps the characters for [`NAMED_ROWS`]: the page gets those
-//! as real events, a key picker ([`OskTarget::Capture`]) records them by name.
-//!
-//! `[osk] style = "wheel"` swaps the grid for a wheel ([`wheel`]); a key
-//! picker always gets the grid. Pad intents arrive as [`PadInput`] and the style
-//! on screen decides their meaning ([`Osk::read`]).
+//! On-screen keyboard for typing with a pad, styled after the Steam Deck's;
+//! [`crate::ui`] owns, drives and renders it. Pad intents arrive as
+//! [`PadInput`] and the style on screen, the grid or the [`wheel`], gives them
+//! their meaning ([`Osk::read`]); a key picker always gets the grid. A layout
+//! ([`LAYOUTS`]) defines only the character rows, inside a fixed frame; the Fn
+//! key swaps them for [`layout::NAMED_ROWS`], which the page gets as real key
+//! events and a key picker ([`OskTarget::Capture`]) records by name.
 
 use crate::browser::{AppBrowser, BrowserCommand};
 use crate::command::{

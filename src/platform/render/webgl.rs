@@ -1,18 +1,11 @@
 //! The WebGL composite path: turning a Servo front buffer into a texture SDL's
-//! context can sample.
-//!
-//! The WebGL thread draws into surfman surfaces, which on EGL are GL textures
-//! wrapped in an `EGLImageKHR`. Importing one is a plain
-//! `glEGLImageTargetTexture2DOES` into whatever context is current, but surfman
-//! only offers it through `create_surface_texture`, which makes *its own* context
-//! current first — so the texture would land where WebRender cannot sample it.
-//! Wrapping SDL's context in a surfman `Context` makes that make-current a no-op.
-//!
-//! surfman's EGL backends differ by target, and the connection, device and
-//! context-wrapping functions at the end of the file carry a variant each: on
-//! free unix the wayland backend sits under two `multi` wrappers and takes a bare
-//! `EGLDisplay`, while Android's `AHardwareBuffer` backend is unwrapped and has
-//! only the default display.
+//! context can sample. The WebGL thread draws into surfman surfaces, on EGL GL
+//! textures wrapped in an `EGLImageKHR`. surfman imports one only through
+//! `create_surface_texture`, which first makes its own context current, so the
+//! texture would land where WebRender cannot sample it; wrapping SDL's context
+//! in a surfman `Context` makes that switch a no-op. The EGL backend differs by
+//! target, so the connection, device and context-wrapping functions at the end
+//! of the file carry a variant each.
 
 use euclid::default::Size2D;
 use std::cell::{Cell, RefCell};

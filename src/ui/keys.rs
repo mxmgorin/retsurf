@@ -1,8 +1,7 @@
 //! Buttons and keys named on screen, each drawn as a solid cap so it reads
-//! apart from the words around it: a circle for a one-glyph button (a face
-//! button, a D-pad direction), a pill for a longer name (L1, Start, Esc). The
-//! button-hint rows built from them share one measure, so a row is laid out before it
-//! is drawn.
+//! apart from the words around it: a circle for a one-glyph name, a pill for a
+//! longer one. Button-hint rows share one measure, so a row is laid out before
+//! it is drawn.
 
 use super::theme::palette;
 use egui_sdl2::egui;

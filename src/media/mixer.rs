@@ -1,15 +1,11 @@
-//! Shared playback: one SDL device per sample rate, every source at that rate summed
-//! into it.
-//!
-//! SDL2 caps open devices at 16, fewer than the media a page can hold. Grouping by
-//! rate leaves sources unresampled, so a source's queue counts frames at its own rate.
-//!
-//! A bus opens with its first attachment, closes with its last, and runs only while
-//! some attachment is active.
-//!
-//! Lock order: buses, then a bus's control, sources, device, then a source's own
-//! locks. SDL's callback takes only sources and below, so the SDL calls that wait
-//! for it (pause, close) are never made under the sources lock.
+//! Shared playback: one SDL device per sample rate, every source at that rate
+//! summed into it, since SDL caps open devices below the media a page can hold.
+//! A source is never resampled, so its queue counts frames at its own rate. A
+//! bus opens with its first attachment, closes with its last, and runs only
+//! while one is active. Lock order: buses, then a bus's control, sources,
+//! device, then a source's own locks; SDL's callback takes only sources and
+//! below, so the SDL calls that wait for it (pause, close) are never made under
+//! the sources lock.
 
 use std::collections::VecDeque;
 use std::ffi::{c_int, c_void};

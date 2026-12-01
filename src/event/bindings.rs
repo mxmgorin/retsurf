@@ -1,20 +1,8 @@
-//! retsurf's bindable vocabulary and its `bindings.toml`, over [`inputbind`].
-//! The gesture machine, the file, capture and the editor model all live there;
-//! this supplies the three things it asks of a host — an [`Action`] set, the
-//! default [`Store`], and a key-name resolver.
-//!
-//! ```toml
-//! [gamepad]
-//! a = "confirm"             # tap
-//! "hold:r1" = "reload"      # hold past [controls] hold_ms
-//! "l2+r2" = "zoom_reset"    # chord: press R2 while holding L2
-//!
-//! [keyboard]
-//! "ctrl+r" = "reload"
-//! ```
-//!
-//! Plain key gestures (no Ctrl/Alt, Vimium-style) are muted while a text input
-//! holds focus; see [`crate::event::keyboard`].
+//! retsurf's bindable vocabulary and its `bindings.toml`, over [`inputbind`],
+//! which holds the gesture machine, the file, capture and the editor model; this
+//! supplies what it asks of a host: an [`Action`] set, the default [`Store`] and
+//! a key-name resolver. The file format is in `docs/CONTROLS.md`. Plain key
+//! gestures are muted while a text input holds focus ([`crate::event::keyboard`]).
 
 use crate::browser::BrowserCommand;
 use crate::command::{AppCommand, HubAction, InputCommand, QuickAccessAction, SettingsAction};

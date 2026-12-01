@@ -1,19 +1,10 @@
 //! The Game Mode map editor: a row per source the map binds, showing what it
-//! sends and letting the pad itself change it. The device this is for has no
-//! keyboard and no file manager, so a map it cannot edit here is a map it cannot
-//! edit at all; the file stays the fuller interface
-//! ([`crate::event::game::input_map`]).
-//!
-//! Every row answers A the same way, with the list of what it can send. A
-//! source is a row only once the map binds it, and a stick read as four
-//! directions grows its four rows under itself. The trailing row listens for
-//! the source to add — a button, a key, or a stick pushed over — which covers a
-//! pad this build has never heard of and a keyboard whose keys no screen could
-//! list.
-//!
-//! Layers follow the base rows: a row per layer opens the same screen scoped
-//! to it, and a source holds one open by sending `Layer`. A new layer is
-//! named on the on-screen keyboard.
+//! sends and letting the pad change it, since a handheld has no keyboard or file
+//! manager to edit the file ([`crate::event::game::input_map`]) with. Every row
+//! opens the list of what its source can send. A stick read as four directions
+//! grows a row per direction; the last row listens for a source to add, so a
+//! pad or keyboard no list could name still gets in. A row per layer opens the
+//! same screen scoped to it.
 
 use crate::event::game::input_map::{
     Dir, KeyMods, Side, KEY_PREFIX, LAYER_PREFIX, PAD_PREFIX, STICK_PREFIX,

@@ -1,39 +1,11 @@
-//! Memory/performance profiles for the embedded Servo engine. Each tier of
-//! [`MemoryProfile`] bundles memory-oriented Servo prefs tuned for a class of
-//! hardware; lower tiers use less memory at some cost to performance.
-//!
-//! Field names match `servo_config` 0.3.0's `Preferences` (re-exported from the
-//! `servo` crate). All fields are public, so each tier starts from `Default` and
-//! overrides only what matters. The thread counts here are *baselines* —
-//! [`crate::browser::engine::build_preferences`] clamps them down to the machine's core
-//! count and lets the `[performance]` config knobs override them.
-//!
-//! Unit notes:
-//!   * `js_mem_max`, `*_limit_mb`: megabytes (`js_mem_max = -1` => unlimited).
-//!   * `*_heap_growth*`: percent (150 == heap may reach 150% before next GC).
-//!   * `network_http_cache_size`: a count of cached responses, not bytes.
-//!
-//! TARGET HARDWARE (RK3566, Allwinner H700, A527, A133 Plus, RK3326):
-//!   * All are aarch64 with weak *in-order* little cores — Cortex-A35 (RK3326),
-//!     A53 (H700, A133 Plus), A55 (RK3566, A527). JS is CPU-bound here, so NEVER
-//!     drop the baseline JIT (only the optimizing Ion compiler) — interpreter-
-//!     only would be unusable.
-//!   * UNIFIED MEMORY: the GPU shares system RAM (Mali G31/G52/G57 or PowerVR
-//!     GE8300), so decoded images, WebRender tiles, and GL surfaces all draw
-//!     from the same pool — the per-renderer ceiling must budget for GPU memory
-//!     too. There is no image-cache byte-size pref; eviction +
-//!     `session_history_max_length` are the only levers for image/tile memory.
-//!   * Memory bandwidth is limited (single/dual-channel LPDDR3/4), so piling on
-//!     layout/WebRender threads yields little — keep thread counts modest.
-//!
-//! Rough target -> tier mapping (refined by the board's actual RAM):
-//!   * SSD202D (2xA7, 128 MB, no GPU) -> Micro
-//!   * RK3326 / H700 (4xA35/A53, ~1 GB) -> Tight (keep baseline JIT)
-//!   * A133 Plus (4xA53, PowerVR, 1-2 GB) -> Tight (1 GB) / Balanced (2 GB)
-//!   * RK3566 (4xA55, 1-8 GB) -> Tight (1 GB) / Balanced (2-4 GB)
-//!   * A527 (8xA55, 2-4 GB) -> Balanced (2 GB) / Generous (4 GB)
-//!   * Android phone/tablet (>3 GB, big cores) -> Android
-//!   * Desktop (8 GB+) -> Desktop (Servo's untouched defaults)
+//! Memory/performance profiles for the embedded Servo engine: each tier of
+//! [`MemoryProfile`] bundles Servo prefs for a class of hardware, the lower ones
+//! trading speed for memory. Thread counts are baselines that
+//! [`crate::browser::engine::build_preferences`] clamps to the cores and the
+//! `[performance]` config overrides. Sizes are in megabytes, heap growth in
+//! percent, the HTTP cache in responses. The target boards' GPUs share system
+//! RAM, so a tier's budget covers GPU memory too; their little cores are
+//! CPU-bound on JS, so no tier drops the baseline JIT.
 
 // Each tier builds its `Preferences` by starting from `Default` and mutating the
 // handful of fields that matter (see the module docs), with a comment per field.

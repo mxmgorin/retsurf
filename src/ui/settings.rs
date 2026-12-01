@@ -1,7 +1,6 @@
-//! Rendering of the full-screen settings overlay (state lives in
-//! [`crate::overlay::settings`]): a section bar like the Hub's over the active
-//! section's field rows. L1/R1 switch section, Up/Down move, Left/Right adjust,
-//! A edit, B save & close — all of it without an analog stick.
+//! Rendering of the settings overlay, whose state lives in
+//! [`crate::overlay::settings`]: a section bar like the Hub's over the shown
+//! section's rows.
 
 use super::keys;
 use super::panel::{self, center_selected, section_scroll, Tone, ROW_GAP, ROW_RADIUS, SIDES};

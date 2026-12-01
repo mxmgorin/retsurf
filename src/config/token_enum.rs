@@ -1,17 +1,7 @@
-//! A small declarative macro for the config's string-keyed enums.
-//!
-//! [`ToolbarPosition`], [`StickRole`], and [`MemoryProfile`] are all the same
-//! shape: a handful of unit variants, each with a stable lowercase TOML token and
-//! a human label for the settings GUI, parsed leniently — an unknown token falls
-//! back to a default rather than failing the whole config parse, so a typo in a
-//! hand-edited `retsurf.toml` degrades gracefully. [`token_enum!`] generates the
-//! enum plus `as_str` / `from_value` / `CHOICES` and the `Default` / serde impls
-//! from one table, so each token is spelled exactly once (the GUI reads
-//! `Enum::CHOICES` instead of re-listing them).
-//!
-//! [`ToolbarPosition`]: crate::config::ToolbarPosition
-//! [`StickRole`]: crate::config::StickRole
-//! [`MemoryProfile`]: crate::config::MemoryProfile
+//! [`token_enum!`]: the config's string-keyed enums from one table, each
+//! variant with its TOML token and its Settings label, so a token is spelled
+//! once. An unknown token parses as the default, so a typo in a hand-edited
+//! config costs only that key.
 
 /// Generate a string-keyed config enum from a `Variant => "token", "Label"`
 /// table. `default <Variant>;` names the fallback for an unrecognized token, and

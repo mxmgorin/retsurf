@@ -1,17 +1,7 @@
-//! Rendering of the link-hint overlay (state lives in [`crate::overlay::hints`]):
-//! a thin accent frame on every clickable element (the selected one filled and
-//! outlined brighter for the spatial stick hop), plus a Vimium-style hint code
-//! per element — the buttons/keys you press to jump straight to it. The alphabet
-//! follows whatever opened the mode: gamepad button combos, or typed letters
-//! when it was opened from the keyboard.
-//!
-//! Button glyphs aren't in egui's bundled fonts (see the `retsurf-egui-glyph-
-//! coverage` memory), so the symbols are painter shapes: lettered pills for the
-//! face/shoulder buttons (X / Y / L1 / R1, plain ASCII) and filled triangles for
-//! the four D-pad directions; keyboard codes are just uppercase letter pills.
-//! While a code is being typed, the already-pressed leading cells dim and the
-//! hints whose codes no longer match fade out, leaving only the live targets —
-//! the spatial selection frame stays so confirm still works.
+//! Rendering of link hints; their state lives in [`crate::overlay::hints`].
+//! Each clickable element gets a frame and its hint code; the code's cells are
+//! painted shapes, since the fonts have no pad button glyphs. Hints whose code
+//! no longer matches what is typed fade out, the selected frame excepted.
 
 use super::theme::palette;
 use crate::config::FaceLabels;

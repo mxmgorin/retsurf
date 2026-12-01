@@ -1,17 +1,10 @@
-//! In-app self-update. A manual "Check for updates" on the Settings -> About section
-//! queries GitHub for a newer build on the configured channel (stable releases,
-//! `beta` pre-releases, or the rolling `nightly` build); what it can then do depends
-//! on the detected install [`Kind`]:
-//! - **PortMaster** (handheld port): download the release zip, verify, atomically
-//!   swap the launcher + three per-core binaries in place, quit-to-relaunch.
-//! - **Single-binary desktop** (Linux x86_64 / aarch64): download the release zip,
-//!   verify, rename the one binary over the running exe, quit-to-relaunch.
-//! - **Manual** (Windows, macOS, Android, or a read-only install): no in-place
-//!   swap — offer to open the release page so the user can download it.
-//!
-//! Mirrors the [`crate::data::downloads`] manager: state lives behind an
-//! `Arc<Mutex<_>>`, worker threads mutate it and wake the loop with
-//! [`UserEvent::UpdateProgress`], and the UI reads [`Updater::snapshot`] each frame.
+//! In-app self-update: a manual check queries GitHub for a newer build on the
+//! configured channel, and what follows depends on the install [`Kind`]: a
+//! PortMaster port or a single-binary desktop install downloads, verifies and
+//! swaps itself in place, the rest only open the release page. Like
+//! [`crate::data::downloads`], state lives behind an `Arc<Mutex<_>>` that worker
+//! threads change, waking the loop with [`UserEvent::UpdateProgress`], and the
+//! UI reads [`Updater::snapshot`] each frame.
 
 mod github;
 mod install;
