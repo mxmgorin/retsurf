@@ -7,7 +7,7 @@ use crate::browser::BrowserCommand;
 use crate::data::bookmarks::Filter;
 use crate::overlay::hub::Section;
 use crate::overlay::osk::{OskCommand, PadInput};
-use crate::overlay::quick_access::Strip;
+use crate::overlay::quick_access::{AccessSection, Strip};
 use crate::overlay::settings::SettingsSection;
 use crate::overlay::update_notice::Choice;
 
@@ -139,6 +139,8 @@ pub enum QuickAccessAction {
     /// Left/Right on the focused row: step its value, or cross between the
     /// list and the rail.
     Adjust(i32),
+    /// Show a section of Quick Access.
+    Section(AccessSection),
     /// X on the focused row: take away what it holds, a site's own value or
     /// an open tab.
     Remove,

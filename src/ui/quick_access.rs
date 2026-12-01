@@ -5,16 +5,19 @@
 //! beside the strip closes. Quick Access's header names what the rows act on;
 //! with button hints on, a footer names what the buttons do on the focused row,
 //! and on Menu's rail the focused icon. The brand
-//! horizon sits at the strip's bottom wherever the rows leave it room. Menu's
-//! rail stands at the list's right down to the strip's foot, its last run
-//! there, and the horizon ends against it.
+//! horizon sits at the strip's bottom wherever the rows leave it room. A rail
+//! stands at the list's side facing the page, down to the strip's foot, and the
+//! horizon ends against it: Menu's holds its places, its last run at the foot;
+//! Quick Access's its sections, the shown one's name heading the list.
 
 use crate::browser::HOME_URL;
 use crate::command::{AppCommand, QuickAccessAction};
 use crate::config::FaceLabels;
 use crate::data::session::TabInfo;
 use crate::event::bindings::Action;
-use crate::overlay::quick_access::{Break, Entry, OptionsRow, QuickAccess, Row, Strip};
+use crate::overlay::quick_access::{
+    AccessSection, Break, Entry, OptionsRow, QuickAccess, Row, Strip,
+};
 use crate::overlay::settings::Settings;
 use crate::ui::brand;
 use crate::ui::download_chip::Chip;
@@ -98,15 +101,21 @@ pub(in crate::ui) fn add_quick_access(
         .shadow(STRIP_SHADOW)
         .corner_radius(0.0);
     let list_wanted = STRIP_W - frame.inner_margin.sum().x;
-    let (list, rail) = panel.rows().split_at(panel.rail_start());
+    let range = panel.list();
+    let list = &panel.rows()[range.clone()];
+    let section = panel.section();
+    let railed = panel.rail_start() < panel.rows().len() || section.is_some();
     // The rail and the divider's gutter beside the list.
-    let rail_w = match rail.is_empty() {
-        true => 0.0,
-        false => RAIL_BUTTON.x + DIVIDER_H,
+    let rail_w = match railed {
+        true => RAIL_BUTTON.x + DIVIDER_H,
+        false => 0.0,
     };
-    if !rail.is_empty() {
+    if railed {
         // The rail keeps the same air from the strip's edge as from its divider.
-        frame.inner_margin.right = ROW_GAP as i8;
+        match panel.strip() {
+            Strip::QuickAccess => frame.inner_margin.left = ROW_GAP as i8,
+            Strip::Menu => frame.inner_margin.right = ROW_GAP as i8,
+        }
     }
     let margin = frame.inner_margin.sum();
     let outer = (margin.x + list_wanted + rail_w).min(screen.width() * MAX_SHARE);
@@ -128,25 +137,44 @@ pub(in crate::ui) fn add_quick_access(
             frame.show(ui, |ui| {
                 ui.set_width(width);
                 ui.set_min_height(screen.height() - margin.y);
-                // Menu goes without: the room is its rows'.
-                if panel.strip() == Strip::QuickAccess {
-                    // Over a page Quick Access heads with its site's icon.
-                    let site = tabs
-                        .iter()
-                        .find(|tab| tab.active && tab.url != HOME_URL)
-                        .and_then(|tab| icons.icon(&tab.url));
-                    add_header(ui, site.map(|icon| icon.row), panel.title());
-                }
-                ui.spacing_mut().item_spacing.y = ROW_GAP;
-                let room = screen.bottom() - frame.inner_margin.bottom as f32 - ui.cursor().top();
-                let column = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(list_w, room));
+                let top = ui.cursor().min;
+                let height = screen.bottom() - frame.inner_margin.bottom as f32 - top.y;
+                // The rail faces the page: the list's right on Menu, its left
+                // on Quick Access.
+                let (rail_x, gutter_x, list_x) = match panel.strip() {
+                    Strip::QuickAccess => (top.x, top.x + RAIL_BUTTON.x, top.x + rail_w),
+                    Strip::Menu => (top.x + list_w + DIVIDER_H, top.x + list_w, top.x),
+                };
+                let column = egui::Rect::from_min_size(
+                    egui::pos2(list_x, top.y),
+                    egui::vec2(list_w, height),
+                );
                 // The waves end against the rail's divider.
-                let gutter = column.right_top();
-                let waves_end = match rail.is_empty() {
-                    true => column.right() + frame.inner_margin.right as f32,
-                    false => gutter.x + ROW_GAP,
+                let (edge_left, edge_right) = (
+                    column.left() - frame.inner_margin.left as f32,
+                    column.right() + frame.inner_margin.right as f32,
+                );
+                let waves = match (railed, panel.strip()) {
+                    (false, _) => egui::Rangef::new(edge_left, edge_right),
+                    (true, Strip::QuickAccess) => egui::Rangef::new(gutter_x + ROW_GAP, edge_right),
+                    (true, Strip::Menu) => egui::Rangef::new(edge_left, gutter_x + ROW_GAP),
                 };
                 ui.scope_builder(egui::UiBuilder::new().max_rect(column), |ui| {
+                    // Menu goes without: the room is its rows'.
+                    if panel.strip() == Strip::QuickAccess {
+                        // Over a page Quick Access heads with its site's icon.
+                        let site = tabs
+                            .iter()
+                            .find(|tab| tab.active && tab.url != HOME_URL)
+                            .and_then(|tab| icons.icon(&tab.url));
+                        add_header(ui, site.map(|icon| icon.row), panel.title());
+                    }
+                    ui.spacing_mut().item_spacing.y = ROW_GAP;
+                    if let Some(section) = section {
+                        panel::head(ui, section.label());
+                    }
+                    let list_top = ui.cursor().top();
+                    let room = column.bottom() - list_top;
                     // A bar that shows unhovered: a pad has no pointer to wake it.
                     ui.spacing_mut().scroll = egui::style::ScrollStyle {
                         foreground_color: true,
@@ -171,19 +199,19 @@ pub(in crate::ui) fn add_quick_access(
                         true => list_w - ui.spacing().scroll.allocated_width(),
                         false => list_w,
                     };
-                    let pinned = panel.pinned();
-                    add_rows(ui, row_w, 0..pinned, panel, view, commands);
-                    let parted = list.get(pinned).filter(|_| pinned > 0);
+                    let pinned = range.start..range.start + panel.pinned();
+                    add_rows(ui, row_w, pinned.clone(), panel, view, commands);
+                    let parted = list.get(pinned.len()).filter(|_| !pinned.is_empty());
                     if let Some(above) = parted.and_then(|row| row.above.as_ref()) {
                         add_break(ui, row_w, above);
                     }
-                    let scroll_h = room - (ui.cursor().top() - column.top()) - below;
+                    let scroll_h = room - (ui.cursor().top() - list_top) - below;
                     // The area auto-sizes, so the list scrolls only under a set bound.
                     egui::ScrollArea::vertical()
                         .auto_shrink([false; 2])
                         .max_height(scroll_h.max(0.0))
                         .show(ui, |ui| {
-                            add_rows(ui, row_w, pinned..list.len(), panel, view, commands)
+                            add_rows(ui, row_w, pinned.end..range.end, panel, view, commands)
                         });
                     if button_hints {
                         let h = add_footer(ui, list_w, panel, face);
@@ -193,19 +221,22 @@ pub(in crate::ui) fn add_quick_access(
                         }
                     }
                     if horizon {
-                        add_horizon(ui, list_w, frame.inner_margin, waves_end);
+                        add_horizon(ui, list_w, waves, frame.inner_margin.bottom as f32);
                     }
                 });
-                if !rail.is_empty() {
-                    panel::upright_divider(ui, gutter, room);
+                if railed {
+                    panel::upright_divider(ui, egui::pos2(gutter_x, top.y), height);
                     let rail_rect = egui::Rect::from_min_size(
-                        gutter + egui::vec2(DIVIDER_H, 0.0),
-                        egui::vec2(RAIL_BUTTON.x, room),
+                        egui::pos2(rail_x, top.y),
+                        egui::vec2(RAIL_BUTTON.x, height),
                     );
                     let layout = egui::Layout::top_down(egui::Align::Center);
                     ui.scope_builder(
                         egui::UiBuilder::new().max_rect(rail_rect).layout(layout),
-                        |ui| add_rail(ui, panel, view, commands),
+                        |ui| match section {
+                            Some(shown) => add_section_rail(ui, panel, shown, commands),
+                            None => add_rail(ui, panel, view, commands),
+                        },
                     );
                 }
             });
@@ -341,6 +372,26 @@ fn add_rail(
     });
 }
 
+/// Quick Access's sections as rail buttons top down, the `shown` one selected,
+/// each named on hover.
+fn add_section_rail(
+    ui: &mut egui::Ui,
+    panel: &QuickAccess,
+    shown: AccessSection,
+    commands: &mut Vec<AppCommand>,
+) {
+    ui.spacing_mut().item_spacing.y = ROW_GAP;
+    for section in panel.sections() {
+        let icon = RowIcon::Glyph(section_glyph(section));
+        let selected = section == shown;
+        let resp = panel::icon_button(ui, RAIL_BUTTON, selected, icon, Tone::Plain, None)
+            .on_hover_text(section.label());
+        if resp.clicked() {
+            commands.push(AppCommand::QuickAccess(QuickAccessAction::Section(section)));
+        }
+    }
+}
+
 /// Row `at` as a rail button, named on hover; pressed once on its way to a
 /// second press, it fills with the warning colour.
 fn add_rail_button(
@@ -414,7 +465,8 @@ fn footer_guess(ui: &egui::Ui) -> f32 {
 }
 
 /// A rule, then what A does on the focused row, Left/Right where they step a
-/// value, X where it holds a site's own, and B; returns the height it took.
+/// value, X where it holds a site's own, L1/R1 where there are sections, and B;
+/// returns the height it took.
 fn add_footer(ui: &mut egui::Ui, width: f32, panel: &QuickAccess, face: FaceLabels) -> f32 {
     let (_, sideways) = keys::dpad_caps();
     let (a, b, x, sideways) = ([face.a], [face.b], [face.x], [sideways.as_str()]);
@@ -426,6 +478,9 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &QuickAccess, face: FaceLabe
     if let Some(verb) = panel.x_verb() {
         hints.push((&x, verb));
     }
+    if panel.section().is_some() {
+        hints.push((&keys::SHOULDERS, "section"));
+    }
     hints.push((&b, "back"));
     ui.scope(|ui| {
         panel::divider(ui, width);
@@ -436,15 +491,15 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &QuickAccess, face: FaceLabe
     .height()
 }
 
-/// The app icon's sun setting on its waves. The waves run under `margin` to
-/// the strip's left edge and foot, and right to `end`, so they read as a horizon.
-fn add_horizon(ui: &mut egui::Ui, width: f32, margin: egui::Margin, end: f32) {
+/// The app icon's sun setting on its waves. The waves span `waves` and run
+/// `foot` past the row to the strip's foot, so they read as a horizon.
+fn add_horizon(ui: &mut egui::Ui, width: f32, waves: egui::Rangef, foot: f32) {
     let (rect, _) = ui.allocate_exact_size(
         egui::vec2(width, HORIZON_GAP + SUN.height()),
         egui::Sense::hover(),
     );
-    let x_range = egui::Rangef::new(rect.left() - margin.left as f32, end);
-    let bottom = rect.bottom() + margin.bottom as f32;
+    let x_range = waves;
+    let bottom = rect.bottom() + foot;
     let clip = egui::Rect::from_x_y_ranges(x_range, rect.top()..=bottom);
     brand::paint_horizon(
         &ui.painter_at(clip),
@@ -509,11 +564,22 @@ fn breaks_h(ui: &egui::Ui, rows: &[Row]) -> f32 {
 /// What a row with no icon of its own shows; the tests keep every row off it.
 const NO_ICON: &str = bold::DOT;
 
+/// A Quick Access section's rail icon.
+fn section_glyph(section: AccessSection) -> &'static str {
+    match section {
+        AccessSection::Page => bold::COMPASS,
+        AccessSection::PageSettings => bold::SLIDERS_HORIZONTAL,
+        AccessSection::GameMode => bold::GAME_CONTROLLER,
+    }
+}
+
 /// A row's icon. A quick row goes by its settings row's label, since the
 /// strips share that row rather than a copy of it.
 fn glyph(entry: Entry) -> &'static str {
     match entry {
         Entry::Enter => bold::GAME_CONTROLLER,
+        Entry::Back => bold::ARROW_LEFT,
+        Entry::Forward => bold::ARROW_RIGHT,
         Entry::Reload => bold::ARROW_CLOCKWISE,
         Entry::Exit => bold::SIGN_OUT,
         Entry::Leave => bold::X,

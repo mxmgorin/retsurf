@@ -210,6 +210,7 @@ impl App {
                 Entry::Options(row) => self.step_options_row(row, *dx, out),
                 _ => self.ui.quick_access.cross(*dx),
             },
+            QuickAccessAction::Section(section) => self.ui.quick_access.set_section(*section),
             QuickAccessAction::Click(index) => {
                 let panel = &mut self.ui.quick_access;
                 let activate = panel.selected() == *index || !panel.stepper(*index);
@@ -331,6 +332,14 @@ impl App {
                     self.browser
                         .execute_command(&BrowserCommand::Reload, &self.config);
                 }
+            }
+            Entry::Back => {
+                self.ui.quick_access.close();
+                out.push(AppCommand::Browser(BrowserCommand::Back));
+            }
+            Entry::Forward => {
+                self.ui.quick_access.close();
+                out.push(AppCommand::Browser(BrowserCommand::Forward));
             }
             Entry::List(section) => {
                 self.ui.quick_access.close();

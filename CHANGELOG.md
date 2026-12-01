@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Auto-hide toolbar slides in and out (at once with `software_render`); at the top it moves the page down instead of covering it
 - Hub rows are two lines: the title over the address, visit time or download status, beside a larger site icon
 - Hub section bar and Menu show download progress the way the toolbar does; the tab count shows only in the toolbar
-- Quick Access: Enter game mode is the last row, where Exit game mode is in a game; Launch as is not shown over a game
+- Quick Access: rows in sections, Page (back, forward, reload, bookmark), Page settings and Game Mode (enter or exit first), switched with L1 / R1, Tab or the rail at its left; it opens on the section last used; Launch as is not shown over a game
 - One bookmark icon in the Hub, Menu and Quick Access, filled for a bookmarked page; Quick Access shows it in place of Saved
 - New tab is a plus in the Hub and Menu
 - Hub: New tab, Clear all and Clear finished are one-line rows that stay above the scrolling list; the tab grid has no New tab card

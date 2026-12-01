@@ -27,7 +27,7 @@ Kinds of things, written in lowercase.
 | **search picker** | The control that picks the search engine |
 | **strip** | Menu or Quick Access: a full-height column at a screen edge |
 | **rail** | A column of icon buttons beside a strip's rows |
-| **section** | One part of the Hub or Settings |
+| **section** | One part of the Hub, Settings or Quick Access |
 | **tab** | A browser tab |
 | **tile** | A bookmark as Home shows it |
 | **filter** | A choice on Home that narrows the tiles |

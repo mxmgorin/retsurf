@@ -231,9 +231,10 @@ impl App {
                     Focus::Hub => self.ui.hub.switch_section(*delta),
                     // L1/R1 switch the settings section (Left/Right edits values).
                     Focus::Settings => self.ui.settings.switch_section(*delta),
+                    Focus::QuickAccess => self.ui.quick_access.switch_section(*delta),
                     // No sections to switch here — and page navigation under one of
                     // Game Mode's screens would leave the game.
-                    Focus::QuickAccess | Focus::GameInputMaps | Focus::GameMapEdit => {}
+                    Focus::GameInputMaps | Focus::GameMapEdit => {}
                     Focus::UpdateNotice => {}
                     // On Home they cycle the grid's filter.
                     Focus::Home => self.home_action(&HomeAction::StepFilter(*delta), out),

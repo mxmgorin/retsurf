@@ -128,10 +128,13 @@ fn on_hub_key(key: &KeyEvent, bindings: &Bindings<Action>, commands: &mut Vec<Ap
     }
 }
 
-/// Quick Access, the map list and the map editor: Enter activates, Esc goes back.
-/// Everything else goes through the bindings, which Game Mode has already
-/// narrowed to its own.
+/// Quick Access, the map list and the map editor: Enter activates, Esc goes
+/// back, Tab / Shift+Tab step a section. Everything else goes through the
+/// bindings, which Game Mode has already narrowed to its own.
 fn on_game_screen_key(key: &KeyEvent, bindings: &Bindings<Action>, commands: &mut Vec<AppCommand>) {
+    if tab_step(key, commands) {
+        return;
+    }
     match key.kc {
         Keycode::Return | Keycode::KpEnter => {
             if !key.repeat {
