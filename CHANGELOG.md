@@ -22,22 +22,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `hints` action is `link_hints`; a binding to the old name is skipped and the action gets its defaults
 - Settings > Controls: Stick threshold, Repeat delay and Repeat rate are in their own Navigation group
 - Settings: the Gaming tab is Game Mode, after Controls, with Picture and Compatibility groups and a line on how to turn the mode on
-- Menu: Search or address stays at the top and every open tab scrolls under it; New tab, Tabs, Bookmarks, History, Downloads, Home, Settings and Quit are icons on a rail along its right edge (Right / Left to cross), the focused one named in the footer; no header or clock
+- Menu lists the open tabs and does not open in Game Mode
 - Menu opens from a sidebar icon, in the toolbar and on Home's search bar
 - Hub: the Tabs icon is a stack of browser windows
 - Menu and Quick Access show a scroll bar when their rows run past the screen
-- Menu: Quit retsurf is Quit
+- Quit retsurf is Quit
 - Menu: the address row shows the page's address and site icon and stands in for its tab, which X closes; the tabs listed are the others
 - Menu: a cross on each tab row closes it with a click or a tap
 - The UI grows less on larger screens and no longer with a window's width: 1280x720 gets the 640x480 size, 1920x1080 one and a half times it
 - Auto-hide toolbar slides in and out (at once with `software_render`); at the top it moves the page down instead of covering it
 - Hub rows are two lines: the title over the address, visit time or download status, beside a larger site icon
-- Hub section bar and Menu show download progress the way the toolbar does; the tab count shows only in the toolbar
-- Quick Access: rows in sections, Page (back, forward, reload, bookmark), Page settings and Game Mode (enter or exit first), switched with L1 / R1, Tab or the rail at its left; it opens on the section last used; Launch as is not shown over a game
-- One bookmark icon in the Hub, Menu and Quick Access, filled for a bookmarked page; Quick Access shows it in place of Saved
+- Hub section bar and Quick Access show download progress the way the toolbar does; the tab count shows only in the toolbar
+- Quick Access: rows in sections on a bar at the top, Menu's places among them; Launch as is not shown over a game
+- One bookmark icon in the Hub and Quick Access, filled for a bookmarked page; Quick Access shows it in place of Saved
 - New tab is a plus in the Hub and Menu
 - Hub: New tab, Clear all and Clear finished are one-line rows that stay above the scrolling list; the tab grid has no New tab card
-- Quick Access on a Home tile: no Open row; the bookmark's site is at the top
+- Quick Access on a Home tile: no Open row
 - Engine on Servo `main` as of 2026-11-26
 - ResizeObserver always on, `[experimental] resize_observer` removed
 - Faster promise chains and async functions, canvas text and PNG decoding

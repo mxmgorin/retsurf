@@ -136,8 +136,7 @@ pub enum QuickAccessAction {
     /// Focus row `index` and activate it; an unfocused stepper row is only
     /// focused.
     Click(usize),
-    /// Left/Right on the focused row: step its value, or cross between the
-    /// list and the rail.
+    /// Left/Right on the focused row: step its value.
     Adjust(i32),
     /// Show a section of Quick Access.
     Section(AccessSection),

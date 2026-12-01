@@ -482,7 +482,7 @@ pub(super) fn add_hub(
     let closed = panel::panel(ctx, PANEL_ID, screen, |ui| {
         let clicked = panel::section_bar(
             ui,
-            screen,
+            panel::section_room(screen),
             &Section::ALL,
             hub.section(),
             Section::label,

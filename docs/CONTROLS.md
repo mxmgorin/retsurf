@@ -63,8 +63,8 @@ it to a gesture you never press.
 | Y | the Sort row of Quick Access | next sort |
 
 Move left / right shows only in the manual sort. Tags are typed comma-separated. Quick
-Access on Home lists the focused bookmark's rows, then the page's own settings
-(Sort, Layout, Size). Without the toolbar
+Access on Home opens on the focused bookmark's rows; its Home section holds Sort, Layout
+and Size. Without the toolbar
 (`[home] toolbar = false`) the ends of the search bar (of the filters, with no search
 field) open Menu and Quick Access; with a pad, the footer names what the buttons do.
 
@@ -89,7 +89,7 @@ the file is deleted. Files are read at startup; a bad entry is logged and skippe
 
 ### In the app
 
-The **Input map** row (Quick Access in Game Mode, or Settings > Game Mode) lists the maps.
+The **Input map** row (Quick Access's Game section, or Settings > Game Mode) lists the maps.
 **+ New map** creates an empty one (everything passes through), and **A** on a map offers *Use
 this map*, *Edit*, *Rename*, *Duplicate*, *Delete*, or *Reset to default* for an edited
 built-in.

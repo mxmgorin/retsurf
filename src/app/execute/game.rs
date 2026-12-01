@@ -35,8 +35,12 @@ impl App {
             panel.close();
             return;
         }
-        // The lists are what Menu opens, so its gesture also closes them.
-        if strip == Strip::Menu && self.ui.hub.visible {
+        // Showing another tab would leave the game.
+        if strip == Strip::Menu && self.browser.in_game_mode() {
+            return;
+        }
+        // A strip would open under the Hub, so either gesture closes it.
+        if self.ui.hub.visible {
             self.ui.hub.close();
             return;
         }
@@ -51,10 +55,7 @@ impl App {
             return;
         }
         // Read first: the mode loads its maps through a mutable borrow.
-        let input_map = self
-            .browser
-            .in_game_mode()
-            .then(|| self.game_mode().live().1);
+        let input_map = (strip == Strip::QuickAccess).then(|| self.game_mode().live().1);
         let name = self.site_name();
         let global = self.global_config();
         let overrides = self.site_overrides();
@@ -74,7 +75,6 @@ impl App {
             false => Over::Tab(self.browser.mode()),
         };
         let url = self.browser.state().page_url().to_string();
-        let page = crate::ui::site_label(&url);
         let page_js = self.browser.page_js_preset();
         let tabs = self.browser.tabs();
         let recent_tabs: Vec<TabRow> = self
@@ -91,7 +91,6 @@ impl App {
             over,
             site,
             launched: self.browser.launched().is_some(),
-            page: &page,
             address: &url,
             page_js: Some(page_js.as_str()).filter(|p| !p.is_empty()),
             page_font_size: Some(self.browser.page_font_size()).filter(|&size| size != 0),
@@ -148,16 +147,11 @@ impl App {
         self.game_mode();
         // Read at entry, not at startup: a pad can be plugged in later, and the
         // gestures named have to be the ones the tables actually hold.
-        let keys: Vec<(String, Strip)> = [
-            (Action::QuickAccess, Strip::QuickAccess),
-            (Action::Menu, Strip::Menu),
-        ]
-        .into_iter()
-        .filter_map(|(action, strip)| {
-            let gesture = bindings::key_gestures(action).into_iter().next()?;
-            Some((gesture, strip))
-        })
-        .collect();
+        let keys: Vec<(String, Strip)> = bindings::key_gestures(Action::QuickAccess)
+            .into_iter()
+            .take(1)
+            .map(|gesture| (gesture, Strip::QuickAccess))
+            .collect();
         let hint = crate::ui::game_mode_hint(
             &self.event_handler.game_strip_gestures(),
             &keys,
@@ -208,7 +202,7 @@ impl App {
                 Entry::InputMap => self.step_input_map(*dx, out),
                 Entry::Run(Action::Reader) => self.quick_access_activate(out),
                 Entry::Options(row) => self.step_options_row(row, *dx, out),
-                _ => self.ui.quick_access.cross(*dx),
+                _ => {}
             },
             QuickAccessAction::Section(section) => self.ui.quick_access.set_section(*section),
             QuickAccessAction::Click(index) => {
@@ -243,8 +237,10 @@ impl App {
             self.close_tab_at(index);
             self.open_strip(Strip::Menu);
             let panel = &mut self.ui.quick_access;
-            // Past the list's end the index lands on the rail.
-            panel.select(at.min(panel.rail_start().saturating_sub(1)));
+            let rows = panel.rows();
+            let tabs_end = rows.iter().position(|row| row.entry == Entry::NewTab);
+            // The last tab closed, the one above it takes its place.
+            panel.select(at.min(tabs_end.unwrap_or(rows.len()).saturating_sub(1)));
             return;
         }
         let Some(global) = self.global_config().filter(|_| own) else {

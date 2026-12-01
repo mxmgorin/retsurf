@@ -35,8 +35,8 @@ fn held(gesture: PadGesture) -> PadGesture {
 }
 
 /// The gestures Game Mode reserves against every map: Quick Access's, falling
-/// back so a session has a way out, then Menu's unless it shares that pad,
-/// then Quit's. A kiosk reserves Quit's alone, falling back to the stock ones.
+/// back so a session has a way out, then Quit's. A kiosk reserves Quit's alone,
+/// falling back to the stock ones.
 fn game_reserved(store: &Store, kiosk: bool) -> Vec<(PadGesture, Action)> {
     let quit = |store: &Store| {
         bindings::pad_gestures(store, Action::Quit)
@@ -50,22 +50,12 @@ fn game_reserved(store: &Store, kiosk: bool) -> Vec<(PadGesture, Action)> {
             false => reserved,
         };
     }
-    let held_gesture = |action| bindings::pad_gesture(store, action).map(held);
-    let access = held_gesture(Action::QuickAccess).unwrap_or(DEFAULT_EXIT);
+    let access = bindings::pad_gesture(store, Action::QuickAccess)
+        .map(held)
+        .unwrap_or(DEFAULT_EXIT);
     let mut reserved = vec![(access, Action::QuickAccess)];
-    match held_gesture(Action::Menu) {
-        Some(menu) if lead_pad(menu) != lead_pad(access) => reserved.push((menu, Action::Menu)),
-        _ => {}
-    }
     reserved.extend(quit(store));
     reserved
-}
-
-/// The pad a reserved gesture waits on.
-fn lead_pad(gesture: PadGesture) -> Pad {
-    match gesture {
-        PadGesture::Tap(pad) | PadGesture::Hold(pad) | PadGesture::Chord(pad, _) => pad,
-    }
 }
 
 /// Give up on an idle capture: a handheld has no Esc to cancel with.
@@ -281,7 +271,6 @@ impl AppEventHandler {
             .iter()
             .filter_map(|&(gesture, action)| match action {
                 Action::QuickAccess => Some((gesture, Strip::QuickAccess)),
-                Action::Menu => Some((gesture, Strip::Menu)),
                 _ => None,
             })
             .collect()
@@ -584,7 +573,7 @@ impl AppEventHandler {
         let code = key_code(key.kc);
         let reserved = match self.bindings.key(code, mods_for(key.kc, key.keymod)) {
             Some(Action::Quit) => Some(Action::Quit),
-            Some(action @ (Action::QuickAccess | Action::Menu)) if !self.kiosk => Some(action),
+            Some(Action::QuickAccess) if !self.kiosk => Some(Action::QuickAccess),
             _ => None,
         };
         if let Some(action) = reserved {
@@ -1053,11 +1042,8 @@ mod tests {
     fn a_tapped_gesture_is_held_inside_the_mode() {
         let store = bindings::default_store();
         assert_eq!(
-            game_reserved(&store, false)[..2],
-            [
-                (PadGesture::Hold(Pad::Start), Action::QuickAccess),
-                (PadGesture::Hold(Pad::Select), Action::Menu),
-            ]
+            game_reserved(&store, false)[0],
+            (PadGesture::Hold(Pad::Start), Action::QuickAccess)
         );
         let mut chord = store.clone();
         chord.gamepad.retain(|_, name| name != "quick_access");
@@ -1068,13 +1054,10 @@ mod tests {
         );
     }
 
-    /// Menu on Quick Access's own pad would never fire: that one wins.
+    /// Menu does not open over a game, so the game keeps its pad.
     #[test]
-    fn a_shared_pad_reserves_quick_access_alone() {
-        let mut store = bindings::default_store();
-        store.gamepad.retain(|_, name| name != "menu");
-        store.gamepad.insert("start+a".into(), "menu".into());
-        let strips = game_reserved(&store, false);
+    fn the_mode_reserves_quick_access_alone() {
+        let strips = game_reserved(&bindings::default_store(), false);
         assert_eq!(
             strips
                 .iter()

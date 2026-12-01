@@ -284,14 +284,14 @@ They apply while the shown tab is on the bookmark's site: the bookmark it runs a
 a game, else the bookmark of the same host with the longest matching path, else the first
 bookmark of that host. Other keys in a bookmark file are ignored.
 
-While they apply, Quick Access shows the bookmark's name at the top and these rows:
+While they apply, Quick Access shows these rows:
 
 | Row | Section | Effect |
 |---|---|---|
-| **Launch as** | Page settings | site, app or game; the open page switches at once |
-| **Reader view** | Page settings | the site's articles open in reader view, the open page included |
-| these settings | Page settings, Game Mode | a change here or in Settings is written to the bookmark, not to `config.toml`; a dot marks the site's own value, X sets it back to the global one |
-| **Reset site settings** | Page settings; over a game, Game Mode | drops the overrides and turns Reader view off; names how many, shown only when there are some |
+| **Launch as** | View | site, app or game; the open page switches at once |
+| **Reader view** | View | the site's articles open in reader view, the open page included |
+| these settings | View, Game | a change here or in Settings is written to the bookmark, not to `config.toml`; a dot marks the site's own value, X sets it back to the global one |
+| **Reset site settings** | View; over a game, Game | drops the overrides and turns Reader view off; names how many, shown only when there are some |
 
 On Home L1 / R1 step the filter and Y steps the sort; both are
 saved to `[home.bookmarks]`.

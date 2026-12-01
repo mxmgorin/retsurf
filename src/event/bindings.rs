@@ -61,14 +61,15 @@ action_table! {
         Confirm => "confirm", "Confirm",
         /// Cancel: close the open overlay, otherwise one step back.
         Cancel => "cancel", "Cancel",
-        /// Open / close Menu; also closes the Hub it opened.
+        /// Open / close Menu; also closes the Hub.
         Menu => "menu", "Menu",
         /// Open the settings overlay (see [`crate::overlay::settings`]).
         Settings => "settings", "Settings",
         /// Toggle the on-screen keyboard / backspace while it's open.
         Osk => "osk", "On-screen keyboard",
-        /// Open / close Quick Access. Mirrored inside the mode, where the tables
-        /// are bypassed, so the way in and the way out are one gesture.
+        /// Open / close Quick Access; also closes the Hub. Mirrored inside the
+        /// mode, where the tables are bypassed, so the way in and the way out
+        /// are one gesture.
         QuickAccess => "quick_access", "Quick Access",
         /// Quit immediately.
         Quit => "quit", "Quit",
@@ -328,8 +329,8 @@ impl Action {
 pub const REQUIRED: &[Requirement<Action>] = &[
     ("Confirm", &[Action::Confirm]),
     ("Cancel", &[Action::Cancel]),
-    // Menu carries a Settings row, so either way reaches it.
-    ("Opening settings", &[Action::Settings, Action::Menu]),
+    // Quick Access carries a Settings row, so either way reaches it.
+    ("Opening settings", &[Action::Settings, Action::QuickAccess]),
 ];
 
 /// Per-surface override tables (`[surface.<name>]`). None: the router is what

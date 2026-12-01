@@ -304,7 +304,6 @@ impl App {
         let bookmark = &self.ui.hub.bookmarks.all()[at];
         HomeTile {
             id: bookmark.id.clone(),
-            site: site_of(&bookmark.url),
             manual: self.config.home.bookmarks.sort == HomeSort::Manual,
             game: bookmark.launch == Launch::Game,
         }
@@ -416,14 +415,6 @@ impl App {
         match what {
             OptionsText::Name => {
                 store.rename(at, text.to_string());
-                // Over Home the header reads the tile's site, which a rename keeps.
-                if let Some(at) = self
-                    .options_bookmark()
-                    .filter(|_| !self.browser.on_home_page())
-                {
-                    let title = bookmark_label(&self.ui.hub.bookmarks.all()[at]);
-                    self.ui.quick_access.set_title(title);
-                }
             }
             OptionsText::Tags => store.set_tags(at, bookmarks::split_tags(text)),
         }
@@ -453,12 +444,4 @@ impl App {
         self.ui.hub.bookmarks.swap(at, other);
         self.ui.home.select_tile(target);
     }
-}
-
-/// Where `url` leads, in a word: its host, else the whole of it.
-fn site_of(url: &str) -> String {
-    url::Url::parse(url)
-        .ok()
-        .and_then(|parsed| parsed.host_str().map(str::to_string))
-        .unwrap_or_else(|| url.to_string())
 }

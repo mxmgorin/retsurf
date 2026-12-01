@@ -524,7 +524,7 @@ pub(super) fn add_settings(
         let active = settings.section();
         let clicked = panel::section_bar(
             ui,
-            screen,
+            panel::section_room(screen),
             &SettingsSection::ALL,
             active,
             SettingsSection::label,
