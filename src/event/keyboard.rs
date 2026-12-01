@@ -40,6 +40,11 @@ pub fn on_key(
         return;
     }
 
+    // Over an overlay the plain arrows navigate, whatever they are bound to.
+    if key.pressed && navigable(ui.focus(), typing(ui, browser)) && arrows_move(key, commands) {
+        return;
+    }
+
     // A modal page prompt or the update notice captures the keyboard first, muting
     // everything but Enter, Esc and the `nav_*` bindings, so no shortcut fires under it.
     if matches!(ui.focus(), Focus::Prompt | Focus::UpdateNotice) {
@@ -123,14 +128,10 @@ fn on_hub_key(key: &KeyEvent, bindings: &Bindings<Action>, commands: &mut Vec<Ap
     }
 }
 
-/// Quick Access, the map list and the map editor: arrows move between rows and step
-/// the focused value, Enter activates, Esc goes back. Everything else goes
-/// through the bindings, which Game Mode has already narrowed to its own.
+/// Quick Access, the map list and the map editor: Enter activates, Esc goes back.
+/// Everything else goes through the bindings, which Game Mode has already
+/// narrowed to its own.
 fn on_game_screen_key(key: &KeyEvent, bindings: &Bindings<Action>, commands: &mut Vec<AppCommand>) {
-    if let Some((dx, dy)) = arrow_nav(key.kc) {
-        commands.push(AppCommand::Input(InputCommand::Nav(dx, dy)));
-        return;
-    }
     match key.kc {
         Keycode::Return | Keycode::KpEnter => {
             if !key.repeat {
@@ -171,6 +172,22 @@ fn arrows_move(key: &KeyEvent, commands: &mut Vec<AppCommand>) -> bool {
     };
     commands.push(AppCommand::Input(InputCommand::Nav(dx, dy)));
     true
+}
+
+/// Whether what has `focus` takes overlay navigation: anything but the page, and
+/// Home while nothing is `typing`.
+fn navigable(focus: Focus, typing: bool) -> bool {
+    match focus {
+        Focus::Page => false,
+        Focus::Home => !typing,
+        _ => true,
+    }
+}
+
+/// Whether a text field takes typed keys: the page's, the address bar or Home's
+/// search.
+fn typing(ui: &AppUi, browser: &AppBrowser) -> bool {
+    browser.text_input_focused() || ui.address_bar_focused() || ui.home_field_editing()
 }
 
 /// A non-repeat Enter as the Confirm intent. `false` = not that edge.
@@ -230,10 +247,6 @@ fn on_key_down(
                 return;
             }
         } else {
-            if let Some((dx, dy)) = arrow_nav(key.kc) {
-                commands.push(AppCommand::Input(InputCommand::Nav(dx, dy)));
-                return;
-            }
             if enter_confirms(key, commands) {
                 return;
             }
@@ -244,13 +257,8 @@ fn on_key_down(
         }
     }
 
-    // The settings overlay. No text field can hold egui focus here (typing goes
-    // through the OSK), so an arrow is never a caret move.
     if ui.focus() == Focus::Settings {
         if tab_step(key, commands) {
-            return;
-        }
-        if arrows_move(key, commands) {
             return;
         }
         if enter_confirms(key, commands) {
@@ -269,11 +277,10 @@ fn on_key_down(
         return;
     }
 
+    let typing = typing(ui, browser);
     // Overlays whose navigation comes from the `nav_*` bindings, so a rebound
     // key moves them too.
-    let overlay = matches!(ui.focus(), Focus::Osk | Focus::Hints | Focus::Settings);
-    let typing =
-        browser.text_input_focused() || ui.address_bar_focused() || ui.home_field_editing();
+    let overlay = navigable(ui.focus(), typing);
     // The on-screen keyboard: Enter presses the selected key, Esc hides it. Not
     // while a field has focus, where a real keyboard types into it.
     if ui.focus() == Focus::Osk && !typing {
@@ -303,9 +310,7 @@ pub fn motion_of(
     ui: &AppUi,
     browser: &AppBrowser,
 ) -> Option<Action> {
-    let typing =
-        browser.text_input_focused() || ui.address_bar_focused() || ui.home_field_editing();
-    lookup(key, bindings, false, typing).filter(|action| action.motion().is_some())
+    lookup(key, bindings, false, typing(ui, browser)).filter(|action| action.motion().is_some())
 }
 
 /// Resolve a key event against the `[keyboard]` bindings: `nav_*` steps need an
@@ -349,5 +354,29 @@ fn arrow_nav(kc: Keycode) -> Option<(i32, i32)> {
         Keycode::Left => Some((-1, 0)),
         Keycode::Right => Some((1, 0)),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_overlay_navigates_and_home_until_typing() {
+        let overlays = [
+            Focus::Osk,
+            Focus::Prompt,
+            Focus::UpdateNotice,
+            Focus::Hub,
+            Focus::QuickAccess,
+            Focus::GameInputMaps,
+            Focus::GameMapEdit,
+            Focus::Settings,
+            Focus::Hints,
+            Focus::Home,
+        ];
+        assert!(overlays.into_iter().all(|focus| navigable(focus, false)));
+        assert!(!navigable(Focus::Page, false));
+        assert!(!navigable(Focus::Home, true));
     }
 }

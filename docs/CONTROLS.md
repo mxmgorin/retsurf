@@ -38,10 +38,12 @@ is on Ctrl, so pages get all plain keys:
 | `ctrl+l` | address bar | `ctrl+,` | settings |
 | `ctrl+alt+a` | Quick Access | arrows | overlay navigation |
 
+In an open overlay and on Home the plain arrows always navigate, whatever they are bound to.
+
 **Actions**: `confirm`, `cancel`, `menu` (Menu), `quick_access` (Quick Access, the way
 in and out of Game Mode), `settings`, `osk` (on-screen keyboard), `quit`, `prev` / `next`
 (Hub section or history), `home`, `address`, `link_hints`, `nav_up` / `nav_down` / `nav_left` / `nav_right`
-(a step in the open overlay, else the key goes to the page), `cursor_up` / `cursor_down` /
+(a step in the open overlay or on Home, else the key goes to the page), `cursor_up` / `cursor_down` /
 `cursor_left` / `cursor_right` and `scroll_up` / `scroll_down` / `scroll_left` /
 `scroll_right` (move the cursor or scroll the page while held; unbound by default), `reload`, `reader`,
 `bookmark`, `zoom_in` / `zoom_out` / `zoom_reset`, `tab_next` / `tab_prev` / `new_tab` /

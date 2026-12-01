@@ -50,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Restored tabs that crashed the browser crashed it again on every launch; the next launch opens Home with a notice instead
 - A crashed page froze its tab, and a reload from the crash page brought the page back without scripts; the crash page now shows at once and a reload restores the page
 - Interface text came out stretched and cut off at the bottom with `software_render` at some `[interface] scale` values (Miyoo Mini)
+- Arrow keys bound to another action, such as the cursor, did nothing in the Hub, page dialogs, the update notice, link hints and the on-screen keyboard
+- Keys bound to `nav_up` / `nav_down` / `nav_left` / `nav_right` did nothing on Home
 
 ## [0.11.0] - 2026-11-18
 
