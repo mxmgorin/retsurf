@@ -13,13 +13,14 @@
 <p align="center">
   <a href="https://retsurf.app/">Website</a> &middot;
   <a href="#install">Install</a> &middot;
-  <a href="docs/CONFIGURATION.md">Docs</a> &middot;
-  <a href="https://github.com/mxmgorin/retsurf/discussions">Discussions</a>
+  <a href="#controls">Controls</a> &middot;
+  <a href="https://github.com/mxmgorin/retsurf/discussions">Discussions</a> &middot;
+  <a href="https://github.com/mxmgorin/retsurf/issues/new/choose">Report a problem</a>
 </p>
 
-retsurf is a gamepad-first web browser that takes the web beyond the desktop. It turns websites into full-screen apps and games, with keyboard and touchscreen support alongside a virtual cursor, Vimium-style link hints, remappable controls, scaling and shaders.
+retsurf is a gamepad-first web browser that takes the web beyond the desktop. Navigate with a gamepad, keyboard or touchscreen, and turn websites into full-screen apps and web games into console-like experiences.
 
-Built on [Servo](https://servo.org/), an independent web engine written in Rust, it runs on retro handhelds, Kindles, phones and desktops — even on a 128 MB Miyoo Mini with no GPU. See [supported platforms](#install).
+Built on [Servo](https://servo.org/), an independent web engine written in Rust, retsurf is free and open source, blocks ads and trackers, and sends no telemetry. It runs on retro handhelds, Kindles, phones and desktops, even on a 128 MB Miyoo Mini with no GPU. See [supported platforms](#install).
 
 > **Work in progress.** Early development — expect bugs. See [Limitations](#limitations).
 
@@ -31,7 +32,7 @@ Built on [Servo](https://servo.org/), an independent web engine written in Rust,
 
 <table>
   <tr>
-    <td width="50%"><img src="resources/images/retsurf-game-mode.png" alt="Quick Access over the WebGL racer HexGL at the start through the zfast CRT shader, the browser chrome hidden: reload, the on-screen keyboard and bookmark, then scaling, shader, shader resolution, cursor, JS engine, the input map in use and exit"></td>
+    <td width="50%"><img src="resources/images/retsurf-game-mode.png" alt="Quick Access over the WebGL racer HexGL through the zfast CRT shader, the browser chrome hidden: reload, the on-screen keyboard and bookmark, then scaling, shader, shader resolution, cursor, JS engine, the input map in use and exit"></td>
     <td width="50%"><img src="resources/images/retsurf-hints.png" alt="Vimium-style link hints over a Wikipedia article, each link labeled with the gamepad buttons that open it"></td>
   </tr>
   <tr>
@@ -89,13 +90,33 @@ More screenshots and device photos are on the [website](https://retsurf.app/).
 - **No telemetry**<br>
   Avoid telemetry and unnecessary background requests. Automatically check for updates and refresh ad-block lists; both can be disabled in Settings.
 
+## Controls
+
+The stock layout on a page. Every action can be rebound in Settings; see [Controls](docs/CONTROLS.md).
+
+| Button | Effect |
+| --- | --- |
+| Left stick, D-pad | move the cursor |
+| Right stick | scroll |
+| A | click |
+| B | back |
+| X | on-screen keyboard · hold: address field |
+| Y, L3 | link hints · hold Y: bookmark the page |
+| L1 / R1 | back / forward · hold: Home / reload |
+| L2 / R2 | zoom out / in · both: reset |
+| Select | Menu · with L1 / R1: previous / next tab |
+| Start | Quick Access · with L1 / R1: close / new tab |
+| Select + Start | quit |
+
+In Game Mode the buttons go to the game, and Start opens Quick Access.
+
 ## Limitations
 
 | Area | Limitation |
 | --- | --- |
 | Site compatibility | Servo does not support every web feature yet: some sites render incorrectly or break. |
-| Streaming video | No Media Source Extensions: YouTube, Twitch and similar players do not play. |
-| Media formats | Video: H.264 in MP4 only, no WebM, VP9, AV1 or HEVC. Audio: MP3, AAC, FLAC, Vorbis and WAV, no Opus. |
+| Streaming video | No Media Source Extensions: Twitch and similar streaming players do not play. |
+| Media formats | No WebM, VP9, AV1 or HEVC video. No Opus audio. |
 | DRM | No Encrypted Media Extensions: Netflix, Spotify and other DRM services do not play. |
 | Video calls | No WebRTC. |
 | Extensions | Browser extensions are not supported. |
@@ -123,9 +144,13 @@ the same file names under the rolling
 | Windows | [`retsurf-windows-x86_64.zip`](https://github.com/mxmgorin/retsurf/releases/latest/download/retsurf-windows-x86_64.zip) | unpack and run |
 | macOS | [`retsurf-macos-aarch64.dmg`](https://github.com/mxmgorin/retsurf/releases/latest/download/retsurf-macos-aarch64.dmg) | open it and run `Retsurf.app` |
 
-On the Miyoo Mini firmwares, spruceOS included, the app shows up in the Apps menu, and **MENU quits** it. On spruceOS's aarch64 handhelds and CrossMix-OS it is under Apps too, and **Select + Start** quits it.
+Where it starts and how to quit it:
 
-On Kindle, start it from KUAL (**Retsurf > Start Retsurf**) or from KOReader (**Tools > Retsurf browser**), and quit with **Quit** in the menu at the top left; it returns to where it was started.
+| Device | Start | Quit |
+| --- | --- | --- |
+| Miyoo Mini: OnionOS, Allium, spruceOS | **Apps** | **MENU** |
+| spruceOS on aarch64 handhelds, CrossMix-OS | **Apps** | **Select + Start** |
+| Kindle | KUAL: **Retsurf > Start Retsurf**, or KOReader: **Tools > Retsurf browser** | **Quit** in the menu at the top left; returns to where it was started |
 
 Devices people have run it on are collected in [Tested devices](https://github.com/mxmgorin/retsurf/discussions/78).
 
