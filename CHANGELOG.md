@@ -34,7 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hub section bar and Menu show download progress the way the toolbar does; the tab count shows only in the toolbar
 - Quick Access: Enter game mode is the last row, where Exit game mode is in a game; Launch as is not shown over a game
 - One bookmark icon in the Hub, Menu and Quick Access, filled for a bookmarked page; Quick Access shows it in place of Saved
-- New tab is a plus in the Hub and Menu; in the Hub its row is as tall as the tab rows
+- New tab is a plus in the Hub and Menu
+- Hub: New tab, Clear all and Clear finished are one-line rows that stay above the scrolling list; the tab grid has no New tab card
 - Quick Access on a Home tile: no Open row; the bookmark's site is at the top
 - Engine on Servo `main` as of 2026-11-26
 - ResizeObserver always on, `[experimental] resize_observer` removed

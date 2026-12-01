@@ -154,9 +154,8 @@ impl Hub {
     pub fn nav(&mut self, dx: i32, dy: i32) {
         if self.section == Section::Tabs && self.tab_cols > 1 {
             self.clear_armed = false;
-            let rows = self.tab_count + 1;
             self.tab_selected =
-                crate::list::grid_step(self.tab_selected, dx, dy, self.tab_cols, rows);
+                tab_grid_step(self.tab_selected, dx, dy, self.tab_cols, self.tab_count);
         } else if dx != 0 {
             self.switch_section(dx);
         } else if dy != 0 {
@@ -304,5 +303,34 @@ impl Hub {
     /// Whether `url` is a saved bookmark (drives the toolbar bookmark icon).
     pub fn is_bookmarked(&self, url: &str) -> bool {
         self.bookmarks.contains(url)
+    }
+}
+
+/// Step the Tabs highlight by `dx`, `dy` over the New tab row (index 0) and the
+/// `tabs` under it in `cols` columns: Down from the row enters the grid, Up from
+/// the grid's top row leaves it, and a step off the grid stays put.
+fn tab_grid_step(selected: usize, dx: i32, dy: i32, cols: usize, tabs: usize) -> usize {
+    match selected.checked_sub(1) {
+        None => usize::from(dy > 0 && tabs > 0),
+        Some(card) if dy < 0 && card < cols => 0,
+        Some(card) => 1 + crate::list::grid_step(card, dx, dy, cols, tabs),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_new_tab_row_sits_over_the_tab_grid() {
+        let (cols, tabs) = (3, 5);
+        let step = |at, dx, dy| tab_grid_step(at, dx, dy, cols, tabs);
+        assert_eq!(step(0, 0, 1), 1);
+        assert_eq!((step(0, 1, 0), step(0, 0, -1)), (0, 0));
+        assert_eq!((step(2, 0, -1), step(3, 0, -1)), (0, 0));
+        assert_eq!(step(1, 1, 0), 2);
+        assert_eq!(step(2, 0, 1), 5);
+        assert_eq!(step(5, 0, 1), 5);
+        assert_eq!(tab_grid_step(0, 0, 1, cols, 0), 0);
     }
 }

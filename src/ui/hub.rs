@@ -298,9 +298,9 @@ fn join_around_ellipsis(chars: &[char], keep: usize) -> String {
     out
 }
 
-/// The leading clear row of History / Downloads. Two presses: the first arms it
-/// and says so, the second wipes the list. `enabled` mutes it when there is
-/// nothing to clear.
+/// The clear row of History / Downloads, pinned over the list. Two presses: the
+/// first arms it and says so, the second wipes the list. `enabled` mutes it when
+/// there is nothing to clear.
 fn clear_row(
     ui: &mut egui::Ui,
     width: f32,
@@ -312,13 +312,57 @@ fn clear_row(
 ) {
     let note = if armed { "press again to clear" } else { "" };
     let tone = if enabled { Tone::Danger } else { Tone::Muted };
-    let resp = action_row(ui, width, selected, bold::TRASH, label, note, tone);
-    if selected {
-        center_selected(&resp);
-    }
-    follow_pointer(&resp, &resp, selected, 0, commands);
-    if resp.clicked() {
+    let action = Action {
+        glyph: bold::TRASH,
+        label,
+        note,
+        tone,
+    };
+    if pinned_action(ui, width, selected, action, commands) {
         commands.push(AppCommand::Hub(HubAction::Clear));
+    }
+}
+
+/// What a [`pinned_action`] shows: `glyph` and `label` in `tone`'s colour, with
+/// `note` at its trailing edge.
+struct Action<'a> {
+    glyph: &'static str,
+    label: &'a str,
+    note: &'a str,
+    tone: Tone,
+}
+
+/// A section's action pinned over its list as the section's first row, ruled off
+/// from the list scrolling under it; returns whether it was clicked.
+fn pinned_action(
+    ui: &mut egui::Ui,
+    width: f32,
+    selected: bool,
+    action: Action,
+    commands: &mut Vec<AppCommand>,
+) -> bool {
+    let Action {
+        glyph,
+        label,
+        note,
+        tone,
+    } = action;
+    let resp = action_row(ui, width, selected, glyph, label, note, tone);
+    follow_pointer(&resp, &resp, selected, 0, commands);
+    panel::divider(ui, width);
+    resp.clicked()
+}
+
+/// The Tabs section's New tab row, pinned over the tabs.
+fn new_tab_row(ui: &mut egui::Ui, width: f32, selected: bool, commands: &mut Vec<AppCommand>) {
+    let action = Action {
+        glyph: NEW_TAB_ICON,
+        label: NEW_TAB,
+        note: "",
+        tone: Tone::Plain,
+    };
+    if pinned_action(ui, width, selected, action, commands) {
+        commands.push(AppCommand::Hub(HubAction::NewTab));
     }
 }
 
@@ -492,32 +536,13 @@ pub(super) fn add_hub(
     }
 }
 
-/// The Tabs section's leading row, laid out as a tab row so it reads as one:
-/// a plus in the site icons' column, or before the label with icons off.
-fn new_tab_row(ui: &mut egui::Ui, width: f32, selected: bool, icons: &PageIcons) -> egui::Response {
-    let resp = two_line_row(ui, width, selected);
-    let color = palette().text;
-    let slots = RowSlots::of(ui, resp.rect, icons.enabled(), false);
-    let painter = ui.painter();
-    let label = match icons.enabled() {
-        true => {
-            let plus = ListIcon::Glyph(NEW_TAB_ICON, color);
-            paint_icon(painter, slots.icon, plus);
-            NEW_TAB.to_string()
-        }
-        false => format!("{} {NEW_TAB}", NEW_TAB_ICON),
-    };
-    paint_line(painter, slots.title, &label, color, egui::Align::Min);
-    resp
-}
-
-/// The label of the row and card that open a new tab.
+/// The label of the row that opens a new tab.
 const NEW_TAB: &str = "New tab";
 
 /// The icon of what opens a new tab.
 pub(super) const NEW_TAB_ICON: &str = bold::PLUS;
 
-/// Tabs section: a leading "+ New tab" row (selection index 0) over the open tabs
+/// Tabs section: the pinned "+ New tab" row (selection index 0) over the open tabs
 /// (indices `1..=tabs.len()`), each with a bookmark toggle and a close button.
 fn add_tabs_section(
     ui: &mut egui::Ui,
@@ -530,18 +555,10 @@ fn add_tabs_section(
 ) {
     let dim = palette().dim;
     let selected = hub.tab_selected();
+    let full_w = screen.width() - SIDES;
+    new_tab_row(ui, full_w, selected == 0, commands);
     section_scroll(ui, screen, foot).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
-        let full_w = screen.width() - SIDES;
-        let new_tab = new_tab_row(ui, full_w, selected == 0, icons);
-        if selected == 0 {
-            center_selected(&new_tab);
-        }
-        follow_pointer(&new_tab, &new_tab, selected == 0, 0, commands);
-        if new_tab.clicked() {
-            commands.push(AppCommand::Hub(HubAction::NewTab));
-        }
-
         for (i, tab) in tabs.iter().enumerate() {
             let sel = selected == i + 1; // index 0 is the "+ New tab" button
             let resp = two_line_row(ui, full_w, sel);
@@ -604,7 +621,7 @@ const CARD_MIN_W: f32 = 180.0;
 const CARD_GAP: f32 = 12.0;
 /// The close button in a card's header.
 const CARD_CLOSE: f32 = 24.0;
-/// The glyph a card without a picture shows, for Home or a new tab.
+/// The glyph a card without a picture shows, for Home.
 const CARD_GLYPH: f32 = 40.0;
 /// A card's corner, shared by its header's top and its picture's bottom.
 const CARD_CORNER: u8 = ROW_RADIUS as u8;
@@ -623,8 +640,8 @@ const PICTURE_CORNERS: egui::CornerRadius = egui::CornerRadius {
     se: CARD_CORNER,
 };
 
-/// Tabs section as a grid of cards: a leading "New tab" card (selection index
-/// 0) before the open tabs, each with a picture of its page and a close button.
+/// Tabs section as a grid of cards under the New tab row (selection index 0):
+/// the open tabs, each with a picture of its page and a close button.
 fn add_tab_grid(
     ui: &mut egui::Ui,
     screen: egui::Rect,
@@ -649,15 +666,15 @@ fn add_tab_grid(
         });
     let size = egui::vec2(card_w, ROW_H + (card_w * aspect).round());
     let selected = hub.tab_selected();
-    let count = view.tabs.len() + 1;
+    let count = view.tabs.len();
+    new_tab_row(ui, full_w, selected == 0, commands);
     section_scroll(ui, screen, foot).show(ui, |ui| {
         ui.spacing_mut().item_spacing = egui::vec2(CARD_GAP, CARD_GAP);
         for row in 0..count.div_ceil(cols) {
             ui.horizontal(|ui| {
-                for index in row * cols..count.min((row + 1) * cols) {
-                    // Index 0 is the "New tab" card.
-                    let tab = index.checked_sub(1).map(|i| (i, &view.tabs[i]));
-                    add_tab_card(ui, size, tab, index == selected, view, commands);
+                for i in row * cols..count.min((row + 1) * cols) {
+                    let tab = (i, &view.tabs[i]);
+                    add_tab_card(ui, size, tab, i + 1 == selected, view, commands);
                 }
             });
         }
@@ -665,11 +682,11 @@ fn add_tab_grid(
 }
 
 /// One card of the tab grid: a header with `tab`'s icon, title and close
-/// button over its picture, or the "New tab" card for `None`.
+/// button over its picture.
 fn add_tab_card(
     ui: &mut egui::Ui,
     size: egui::Vec2,
-    tab: Option<(usize, &TabInfo)>,
+    (i, tab): (usize, &TabInfo),
     selected: bool,
     view: &HubView,
     commands: &mut Vec<AppCommand>,
@@ -687,19 +704,10 @@ fn add_tab_card(
         head.right_top() + egui::vec2(-inset - CARD_CLOSE, inset),
         egui::Vec2::splat(CARD_CLOSE),
     );
-    match tab {
-        None => {
-            paint_card_glyph(ui.painter(), picture, NEW_TAB_ICON);
-            let plus = ListIcon::Glyph(NEW_TAB_ICON, palette().text);
-            paint_card_title(ui.painter(), head, Some(plus), NEW_TAB, false);
-        }
-        Some((_, tab)) => {
-            paint_tab_picture(ui, picture, tab, view, selected);
-            let icon = tab_icon(view.icons, tab);
-            let title = head.with_max_x(close.left());
-            paint_card_title(ui.painter(), title, icon, &tab.title, tab.active);
-        }
-    }
+    paint_tab_picture(ui, picture, tab, view, selected);
+    let icon = tab_icon(view.icons, tab);
+    let title = head.with_max_x(close.left());
+    paint_card_title(ui.painter(), title, icon, &tab.title, tab.active);
     let stroke = card_stroke(selected);
     ui.painter().hline(rect.x_range(), head.bottom(), stroke);
     ui.painter()
@@ -707,20 +715,13 @@ fn add_tab_card(
     if selected {
         center_selected(&resp);
     }
-    let index = tab.map_or(0, |(i, _)| i + 1);
-    follow_pointer(&resp, &resp, selected, index, commands);
+    follow_pointer(&resp, &resp, selected, i + 1, commands);
     if resp.clicked() {
-        let action = match tab {
-            Some((i, _)) => HubAction::OpenTab(i),
-            None => HubAction::NewTab,
-        };
-        commands.push(AppCommand::Hub(action));
+        commands.push(AppCommand::Hub(HubAction::OpenTab(i)));
     }
-    if let Some((i, _)) = tab {
-        let id = egui::Id::new(("tab_card_close", i));
-        if close_cross(ui, close, id, selected).clicked() {
-            commands.push(AppCommand::Hub(HubAction::CloseTab(i)));
-        }
+    let id = egui::Id::new(("tab_card_close", i));
+    if close_cross(ui, close, id, selected).clicked() {
+        commands.push(AppCommand::Hub(HubAction::CloseTab(i)));
     }
 }
 
@@ -1002,17 +1003,17 @@ fn add_downloads_section(
 
     let row_w = screen.width() - SIDES;
     let today = clock::local_day(clock::now_unix());
+    clear_row(
+        ui,
+        row_w,
+        "Clear finished",
+        downloads.selected() == 0,
+        hub.clear_armed(),
+        downloads.has_finished(),
+        commands,
+    );
     section_scroll(ui, screen, foot).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
-        clear_row(
-            ui,
-            screen.width() - SIDES,
-            "Clear finished",
-            downloads.selected() == 0,
-            hub.clear_armed(),
-            downloads.has_finished(),
-            commands,
-        );
         let mut last_day = None;
         for (i, item) in downloads.items().iter().enumerate() {
             // A download in flight runs today; its time is set once it ends.
@@ -1113,8 +1114,8 @@ fn file_glyph(filename: &str) -> &'static str {
     }
 }
 
-/// History section: visited URLs (most-recent first) with their visit date, over
-/// a leading "Clear all" row.
+/// History section: visited URLs (most-recent first) with their visit date,
+/// under the pinned "Clear all" row.
 fn add_history_section(
     ui: &mut egui::Ui,
     screen: egui::Rect,
@@ -1132,19 +1133,17 @@ fn add_history_section(
 
     let row_w = screen.width() - SIDES;
     let today = clock::local_day(clock::now_unix());
+    clear_row(
+        ui,
+        row_w,
+        "Clear all",
+        hist.selected() == 0,
+        hub.clear_armed(),
+        true,
+        commands,
+    );
     section_scroll(ui, screen, foot).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
-        // Top row (cursor index 0, mirroring Tabs' "+ New tab"): drops every
-        // entry.
-        clear_row(
-            ui,
-            screen.width() - SIDES,
-            "Clear all",
-            hist.selected() == 0,
-            hub.clear_armed(),
-            true,
-            commands,
-        );
         let mut last_day = None;
         for (i, entry) in hist.entries().iter().enumerate() {
             let day = (entry.time != 0).then(|| clock::local_day(entry.time));
