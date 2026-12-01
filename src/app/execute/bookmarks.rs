@@ -1,19 +1,14 @@
-//! Bookmarks in the app: opening one the way it asks, its options (the rows
-//! Quick Access leads with over Home, and how it launches and its
-//! reader view over its site's pages, see [`crate::overlay::quick_access`]),
-//! and the setting overrides of the one whose site the active tab is on. A
-//! site with reader view on enters it on each page that reads as an article.
+//! Bookmarks in the app: opening one as it asks, its Quick Access options, and
+//! the setting overrides of the bookmark whose site the active tab is on.
 //!
-//! A launched bookmark is tab state ([`crate::browser::AppBrowser::launched`])
-//! and is that tab's site wherever it navigates; any other tab takes the
-//! bookmark its URL matches ([`bookmarks::Bookmarks::for_url`]). The site's
-//! overrides live in the config while it applies, with the global values of
-//! [`overlay::SITE_KEYS`] kept aside: [`App::save_config`] then writes their
-//! difference to the bookmark and the global values to `config.toml`.
+//! A launched bookmark stays its tab's site wherever the tab navigates; any other
+//! tab takes the bookmark its URL matches. While a site applies, its overrides
+//! live in the config and the global values of [`overlay::SITE_KEYS`] are kept
+//! aside, so [`App::save_config`] can split them back apart.
 //!
-//! A load of ours switches the site before it starts; a page's own navigation
-//! switches it once its URL commits, reloading the tab when the user agent or
-//! forced dark changed under it; a tab switch switches it without a reload.
+//! The site switches before a load of ours starts, once a page's own navigation
+//! commits (reloading when the user agent or forced dark changed under it), and
+//! on a tab switch without a reload.
 
 use super::super::{App, AppCommand};
 use crate::config::{js_preset, overlay, AppConfig, HomeSort};
@@ -26,8 +21,8 @@ use egui_phosphor::bold;
 /// What names a bookmark's overrides in a log line.
 const SITE_PATH: &str = "site";
 
-/// What the site sync last looked at: the shown tab, the bookmark it runs, the
-/// URL it is on and how many bookmarks there were.
+/// The inputs the active tab's site is picked from; while none changes, neither
+/// can the site.
 #[derive(PartialEq)]
 pub(in crate::app) struct SiteSeen {
     tab: usize,
@@ -115,8 +110,8 @@ impl App {
         self.switch_site(site, false, out);
     }
 
-    /// Follow the active tab's site once per frame: a new tab switches without
-    /// a reload, a navigation of the same tab with one where needed.
+    /// Switch to the active tab's site if what it is picked from changed: for a new
+    /// tab without a reload, for a navigation of the same tab with one where needed.
     pub(in crate::app) fn sync_site(&mut self, out: &mut Vec<AppCommand>) {
         let seen = SiteSeen {
             tab: self.browser.active_tab(),
@@ -133,9 +128,9 @@ impl App {
         self.switch_site(site, same_tab, out);
     }
 
-    /// Hold `site`'s overrides, when that changed: the global values back
-    /// first, then the new overrides on them, then the result pushed live.
-    /// `reload`: reload the shown tab if its page no longer matches.
+    /// Put `site`'s overrides in force over the global values and apply them live;
+    /// nothing for the site already in force. `reload`: reload the shown tab if
+    /// its page no longer matches.
     pub(in crate::app) fn switch_site(
         &mut self,
         site: Option<String>,
@@ -191,7 +186,7 @@ impl App {
         ));
     }
 
-    /// The global values the shown site's own stand in for, while a site's
+    /// The config without the shown site's overrides; `None` while no site's
     /// bookmark applies.
     pub(super) fn global_config(&self) -> Option<AppConfig> {
         let base = self.site_base.as_ref()?;
@@ -199,7 +194,7 @@ impl App {
     }
 
     /// How many settings the shown site holds as its own, its reader view
-    /// included: what Reset drops.
+    /// included.
     pub(super) fn site_overrides(&self) -> usize {
         let Some(base) = &self.site_base else {
             return 0;
@@ -291,8 +286,8 @@ impl App {
         self.refresh_options();
     }
 
-    /// The shown name of the bookmark whose settings apply; empty for one
-    /// since removed.
+    /// The shown name of the bookmark whose settings apply, empty for one since
+    /// removed; `None` while none applies.
     pub(super) fn site_name(&self) -> Option<String> {
         let id = self.applied_site.as_deref()?;
         Some(
@@ -338,8 +333,8 @@ impl App {
         menu.set_flag(Entry::Options(OptionsRow::Reader), reader);
     }
 
-    /// Left/Right on a row of the bookmark's options that holds a value. Over
-    /// its site's page the tab follows at once.
+    /// Step a value row of the bookmark's options by `dx`. Over its site's page
+    /// the tab follows at once.
     pub(super) fn step_options_row(&mut self, row: OptionsRow, dx: i32, out: &mut Vec<AppCommand>) {
         let Some(at) = self.options_bookmark() else {
             return;
@@ -351,8 +346,7 @@ impl App {
                 let next = bookmark.launch.step(dx);
                 self.ui.hub.bookmarks.set_launch(at, next);
                 match on_home {
-                    // The reader row comes and goes with the game; the panel stays
-                    // on this bookmark even once the filter no longer shows it.
+                    // The reader row comes and goes with the game.
                     true => {
                         self.focus_home_tile(at);
                         self.open_home_access(Some(at));
@@ -377,7 +371,7 @@ impl App {
         }
     }
 
-    /// A / Enter on a row of the bookmark's options.
+    /// Activate a row of the bookmark's options.
     pub(super) fn options_row(&mut self, row: OptionsRow, out: &mut Vec<AppCommand>) {
         let Some(at) = self.options_bookmark() else {
             self.ui.quick_access.close();
@@ -412,7 +406,7 @@ impl App {
         self.ui.osk(OskCommand::Show, &self.browser, out);
     }
 
-    /// The keyboard submitted a name or the tags for the bookmark's options.
+    /// Apply `text` as the name or the tags the bookmark's options asked for.
     pub(super) fn options_text(&mut self, text: &str) {
         let (Some(what), Some(at)) = (self.ui.quick_access.take_naming(), self.options_bookmark())
         else {
