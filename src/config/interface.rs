@@ -25,7 +25,7 @@ pub struct InterfaceConfig {
     /// fetches them either way; this keeps a 32 px copy per tab and per host.
     pub page_icons: bool,
     /// Name what the buttons do at the foot of the Hub, the settings, the
-    /// Home and the edge strips, and the shoulders beside its filters.
+    /// Home and the edge drawers, and the shoulders beside its filters.
     pub button_hints: bool,
     /// How the Hub shows the open tabs: rows, or cards with a picture of each
     /// page, kept from when it was last on screen.

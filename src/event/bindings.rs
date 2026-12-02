@@ -5,10 +5,10 @@
 //! gestures are muted while a text input holds focus ([`crate::event::keyboard`]).
 
 use crate::browser::BrowserCommand;
-use crate::command::{AppCommand, HubAction, InputCommand, QuickAccessAction, SettingsAction};
+use crate::command::{AppCommand, DrawerAction, HubAction, InputCommand, SettingsAction};
 use crate::config::{self, StickRole};
+use crate::overlay::drawer::Drawer;
 use crate::overlay::osk::OskCommand;
-use crate::overlay::quick_access::Strip;
 use inputbind::editor::{Groups, Requirement};
 use inputbind::sdl::KeyNames;
 use inputbind::{Action as Bindable, Bindings, PadGesture, Store};
@@ -294,14 +294,10 @@ impl Action {
             Action::Home => AppCommand::Browser(BrowserCommand::Home),
             Action::Address => AppCommand::FocusAddressBar,
             Action::Reader => AppCommand::Browser(BrowserCommand::Reader),
-            Action::QuickTabs => {
-                AppCommand::QuickAccess(QuickAccessAction::Toggle(Strip::QuickTabs))
-            }
+            Action::QuickTabs => AppCommand::Drawer(DrawerAction::Toggle(Drawer::QuickTabs)),
             Action::Settings => AppCommand::Settings(SettingsAction::Open),
             Action::Quit => AppCommand::Shutdown,
-            Action::QuickAccess => {
-                AppCommand::QuickAccess(QuickAccessAction::Toggle(Strip::QuickAccess))
-            }
+            Action::QuickAccess => AppCommand::Drawer(DrawerAction::Toggle(Drawer::QuickAccess)),
             Action::TabNext => AppCommand::Input(InputCommand::CycleTab(1)),
             Action::TabPrev => AppCommand::Input(InputCommand::CycleTab(-1)),
             Action::NewTab => AppCommand::Hub(HubAction::NewTab),

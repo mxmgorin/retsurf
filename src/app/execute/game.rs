@@ -1,9 +1,9 @@
 //! Game Mode's slice of command dispatch: the mode itself, Quick Access, the map
 //! screens and the map editor — the controller over [`crate::event::game`],
-//! [`crate::overlay::quick_access`] and [`crate::overlay::game`]. Split from the
+//! [`crate::overlay::drawer`] and [`crate::overlay::game`]. Split from the
 //! dispatcher for size alone.
 
-use super::super::{App, AppCommand, GameInputMapsAction, GameMapEditAction, QuickAccessAction};
+use super::super::{App, AppCommand, DrawerAction, GameInputMapsAction, GameMapEditAction};
 use crate::browser::{BrowserCommand, TabMode};
 use crate::config::{Scaling, TextureFilter, TextureLimit};
 use crate::event::bindings::{self, Action};
@@ -11,13 +11,13 @@ use crate::event::game::input_map::{
     Dir, KeyMods, RawTarget, Side, KEY_PREFIX, LAYER_PREFIX, PAD_PREFIX,
 };
 use crate::event::game::GameMode;
+use crate::overlay::drawer::{Drawer, Entry, Opening, OptionsRow, Over, SiteHead, TabRow};
 use crate::overlay::game::input_maps::{MapAction, MapRow, NameFor, Press, NEW_MAP_NAME};
 use crate::overlay::game::map_edit::{
     self, CaptureFor, Device, EditPress, Kind, LayerName, LayerRow, Modifier, Row, Slot, Tail,
     Take, DIRECTIONS, NEW_LAYER_NAME, UNBOUND,
 };
 use crate::overlay::osk::OskCommand;
-use crate::overlay::quick_access::{Entry, Opening, OptionsRow, Over, SiteHead, Strip, TabRow};
 use crate::overlay::settings::{self, Settings, SettingsSection};
 use inputbind::Pad;
 
@@ -28,34 +28,34 @@ impl App {
             .game_mut(&self.config.game_mode.input_map)
     }
 
-    /// Open `strip`, or close it when it is up; with the other strip up, swap.
-    fn toggle_strip(&mut self, strip: Strip) {
-        let panel = &mut self.ui.quick_access;
-        if panel.visible && panel.strip() == strip {
+    /// Open `drawer`, or close it when it is up; with the other drawer up, swap.
+    fn toggle_drawer(&mut self, drawer: Drawer) {
+        let panel = &mut self.ui.drawers;
+        if panel.visible && panel.drawer() == drawer {
             panel.close();
             return;
         }
         // Showing another tab would leave the game.
-        if strip == Strip::QuickTabs && self.browser.in_game_mode() {
+        if drawer == Drawer::QuickTabs && self.browser.in_game_mode() {
             return;
         }
-        // A strip would open under the Hub, so either gesture closes it.
+        // A drawer would open under the Hub, so either gesture closes it.
         if self.ui.hub.visible {
             self.ui.hub.close();
             return;
         }
-        self.open_strip(strip);
+        self.open_drawer(drawer);
     }
 
-    /// Open `strip` over what is shown, with its rows' values.
-    pub(super) fn open_strip(&mut self, strip: Strip) {
-        // Over Home the focused tile leads the strip.
-        if strip == Strip::QuickAccess && self.browser.on_home_page() {
+    /// Open `drawer` over what is shown, with its rows' values.
+    pub(super) fn open_drawer(&mut self, drawer: Drawer) {
+        // Over Home the focused tile leads the drawer.
+        if drawer == Drawer::QuickAccess && self.browser.on_home_page() {
             self.open_home_access(self.ui.home_focused_bookmark());
             return;
         }
         // Read first: the mode loads its maps through a mutable borrow.
-        let input_map = (strip == Strip::QuickAccess).then(|| self.game_mode().live().1);
+        let input_map = (drawer == Drawer::QuickAccess).then(|| self.game_mode().live().1);
         let name = self.site_name();
         let global = self.global_config();
         let overrides = self.site_overrides();
@@ -87,7 +87,7 @@ impl App {
             })
             .collect();
         let opening = Opening {
-            strip,
+            drawer,
             over,
             site,
             launched: self.browser.launched().is_some(),
@@ -98,7 +98,7 @@ impl App {
             input_map: input_map.as_deref(),
             recent_tabs: &recent_tabs,
         };
-        self.ui.quick_access.open(&opening, &self.config);
+        self.ui.drawers.open(&opening, &self.config);
         self.refresh_options();
     }
 
@@ -117,7 +117,7 @@ impl App {
         let next = ids[crate::list::wrap(at, dx, ids.len())].clone();
         self.use_input_map(&next, out);
         let (_, name) = self.game_mode().live();
-        self.ui.quick_access.set_value(Entry::InputMap, name);
+        self.ui.drawers.set_value(Entry::InputMap, name);
         self.refresh_access();
     }
 
@@ -147,13 +147,13 @@ impl App {
         self.game_mode();
         // Read at entry, not at startup: a pad can be plugged in later, and the
         // gestures named have to be the ones the tables actually hold.
-        let keys: Vec<(String, Strip)> = bindings::key_gestures(Action::QuickAccess)
+        let keys: Vec<(String, Drawer)> = bindings::key_gestures(Action::QuickAccess)
             .into_iter()
             .take(1)
-            .map(|gesture| (gesture, Strip::QuickAccess))
+            .map(|gesture| (gesture, Drawer::QuickAccess))
             .collect();
         let hint = crate::ui::game_mode_hint(
-            &self.event_handler.game_strip_gestures(),
+            &self.event_handler.game_drawer_gestures(),
             &keys,
             self.event_handler.hardware_input(),
         );
@@ -177,7 +177,7 @@ impl App {
     pub(super) fn leave_game_mode(&mut self) {
         self.ui.leave_game_mode();
         self.browser.set_mode(TabMode::Page);
-        self.ui.quick_access.close();
+        self.ui.drawers.close();
         self.browser.set_game_scaling(Scaling::None);
         self.browser
             .set_game_textures(TextureLimit::Full, TextureFilter::default());
@@ -186,47 +186,43 @@ impl App {
         log::info!("game mode: false");
     }
 
-    /// Apply an action on Quick Access (see [`crate::overlay::quick_access`]).
-    pub(super) fn quick_access_action(
-        &mut self,
-        action: &QuickAccessAction,
-        out: &mut Vec<AppCommand>,
-    ) {
+    /// Apply an action on a drawer (see [`crate::overlay::drawer`]).
+    pub(super) fn drawer_action(&mut self, action: &DrawerAction, out: &mut Vec<AppCommand>) {
         match action {
-            QuickAccessAction::Toggle(strip) => self.toggle_strip(*strip),
-            QuickAccessAction::Close => self.ui.quick_access.close(),
-            QuickAccessAction::Activate => self.quick_access_activate(out),
+            DrawerAction::Toggle(drawer) => self.toggle_drawer(*drawer),
+            DrawerAction::Close => self.ui.drawers.close(),
+            DrawerAction::Activate => self.drawer_activate(out),
             // Rows with a value step; the rest act on A alone.
-            QuickAccessAction::Adjust(dx) => match self.ui.quick_access.row() {
+            DrawerAction::Adjust(dx) => match self.ui.drawers.row() {
                 Entry::Quick(field) => self.step_quick(field, *dx, out),
                 Entry::InputMap => self.step_input_map(*dx, out),
-                Entry::Run(Action::Reader) => self.quick_access_activate(out),
+                Entry::Run(Action::Reader) => self.drawer_activate(out),
                 Entry::Options(row) => self.step_options_row(row, *dx, out),
                 _ => {}
             },
-            QuickAccessAction::Section(section) => self.ui.quick_access.set_section(*section),
-            QuickAccessAction::Click(index) => {
-                let panel = &mut self.ui.quick_access;
+            DrawerAction::Section(section) => self.ui.drawers.set_section(*section),
+            DrawerAction::Click(index) => {
+                let panel = &mut self.ui.drawers;
                 let activate = panel.selected() == *index || !panel.stepper(*index);
                 panel.select(*index);
                 if activate {
-                    self.quick_access_activate(out);
+                    self.drawer_activate(out);
                 }
             }
-            QuickAccessAction::Remove => self.remove_quick_row(out),
-            QuickAccessAction::RemoveAt(index) => {
-                self.ui.quick_access.select(*index);
+            DrawerAction::Remove => self.remove_quick_row(out),
+            DrawerAction::RemoveAt(index) => {
+                self.ui.drawers.select(*index);
                 self.remove_quick_row(out);
             }
-            QuickAccessAction::Text(text) => self.options_text(text),
+            DrawerAction::Text(text) => self.options_text(text),
         }
     }
 
-    /// X on the focused row: an open tab closed, the strip staying on the row
+    /// X on the focused row: an open tab closed, the drawer staying on the row
     /// that takes its place; else what the shown site holds as its own, back
     /// to the global value.
     fn remove_quick_row(&mut self, out: &mut Vec<AppCommand>) {
-        let panel = &self.ui.quick_access;
+        let panel = &self.ui.drawers;
         let (row, at, own) = (panel.row(), panel.selected(), panel.own(panel.selected()));
         let tab = match row {
             Entry::Tab(index) => Some(index),
@@ -235,8 +231,8 @@ impl App {
         };
         if let Some(index) = tab {
             self.close_tab_at(index);
-            self.open_strip(Strip::QuickTabs);
-            let panel = &mut self.ui.quick_access;
+            self.open_drawer(Drawer::QuickTabs);
+            let panel = &mut self.ui.drawers;
             let rows = panel.rows();
             let tabs_end = rows.iter().position(|row| row.entry == Entry::NewTab);
             // The last tab closed, the one above it takes its place.
@@ -255,7 +251,7 @@ impl App {
             Entry::InputMap => {
                 self.use_input_map(&global.game_mode.input_map, out);
                 let (_, name) = self.game_mode().live();
-                self.ui.quick_access.set_value(Entry::InputMap, name);
+                self.ui.drawers.set_value(Entry::InputMap, name);
             }
             Entry::Options(OptionsRow::Reader) => {
                 self.step_options_row(OptionsRow::Reader, 1, out);
@@ -265,20 +261,20 @@ impl App {
         self.refresh_access();
     }
 
-    /// A / Enter on the focused Quick Access row.
-    fn quick_access_activate(&mut self, out: &mut Vec<AppCommand>) {
-        let row = self.ui.quick_access.row();
+    /// A / Enter on the focused drawer row.
+    fn drawer_activate(&mut self, out: &mut Vec<AppCommand>) {
+        let row = self.ui.drawers.row();
         match row {
             Entry::Tab(index) => {
-                self.ui.quick_access.close();
+                self.ui.drawers.close();
                 self.open_tab_at(index);
             }
             Entry::NewTab => {
-                self.ui.quick_access.close();
+                self.ui.drawers.close();
                 self.new_tab();
             }
-            Entry::Quick(field) if self.ui.quick_access.wants_reopen(row, &self.config) => {
-                self.ui.quick_access.close();
+            Entry::Quick(field) if self.ui.drawers.wants_reopen(row, &self.config) => {
+                self.ui.drawers.close();
                 // A reload reads the font size; a JS preset needs a fresh runtime.
                 match Settings::fields()[field].label {
                     settings::PAGE_FONT_SIZE => self.browser.reload_for_font_size(),
@@ -287,13 +283,13 @@ impl App {
             }
             Entry::Quick(field) => self.step_quick(field, 1, out),
             Entry::InputMap => {
-                self.ui.quick_access.close();
+                self.ui.drawers.close();
                 self.open_input_maps();
             }
             // The keyboard types into the page and outranks this panel, so close
             // it first — the two would fight over the pad otherwise.
             Entry::Osk => {
-                self.ui.quick_access.close();
+                self.ui.drawers.close();
                 self.ui.osk(OskCommand::Show, &self.browser, out);
             }
             // Direct, not queued: the mode's command filter drops the browser's.
@@ -305,50 +301,50 @@ impl App {
                 match guarded {
                     // A removal that loses settings arms the row, so the second press lands here.
                     Some(at) => {
-                        if self.ui.quick_access.confirm(row) {
-                            self.ui.quick_access.close();
+                        if self.ui.drawers.confirm(row) {
+                            self.ui.drawers.close();
                             self.drop_bookmark(at);
                         }
                     }
                     None => {
-                        self.ui.quick_access.close();
+                        self.ui.drawers.close();
                         self.toggle_current_bookmark();
                     }
                 }
             }
             // As its gesture would, once the panel is out of the way.
             Entry::Run(action) => {
-                self.ui.quick_access.close();
+                self.ui.drawers.close();
                 out.extend(action.command(true));
             }
             // Direct, not queued: the mode's command filter drops browser commands.
             Entry::Reload => {
-                if !self.browser.in_game_mode() || self.ui.quick_access.confirm(Entry::Reload) {
-                    self.ui.quick_access.close();
+                if !self.browser.in_game_mode() || self.ui.drawers.confirm(Entry::Reload) {
+                    self.ui.drawers.close();
                     self.browser
                         .execute_command(&BrowserCommand::Reload, &self.config);
                 }
             }
             Entry::Back => {
-                self.ui.quick_access.close();
+                self.ui.drawers.close();
                 out.push(AppCommand::Browser(BrowserCommand::Back));
             }
             Entry::Forward => {
-                self.ui.quick_access.close();
+                self.ui.drawers.close();
                 out.push(AppCommand::Browser(BrowserCommand::Forward));
             }
             Entry::List(section) => {
-                self.ui.quick_access.close();
+                self.ui.drawers.close();
                 self.open_hub();
                 self.ui.hub.set_section(section);
             }
             Entry::Quit => {
-                if self.ui.quick_access.confirm(Entry::Quit) {
+                if self.ui.drawers.confirm(Entry::Quit) {
                     out.push(AppCommand::Shutdown);
                 }
             }
             Entry::Settings => {
-                self.ui.quick_access.close();
+                self.ui.drawers.close();
                 let section = self
                     .browser
                     .in_game_mode()
@@ -356,13 +352,13 @@ impl App {
                 self.open_settings(section);
             }
             Entry::Enter => {
-                self.ui.quick_access.close();
+                self.ui.drawers.close();
                 self.enter_game_mode(out);
             }
             Entry::Exit => self.leave_game_mode(),
             Entry::Leave => self.exit_launch(out),
             Entry::ResetSite => {
-                if self.ui.quick_access.confirm(Entry::ResetSite) {
+                if self.ui.drawers.confirm(Entry::ResetSite) {
                     self.reset_site(out);
                     self.refresh_access();
                 }

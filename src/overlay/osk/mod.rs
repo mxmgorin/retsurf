@@ -8,7 +8,7 @@
 
 use crate::browser::{AppBrowser, BrowserCommand};
 use crate::command::{
-    AppCommand, GameInputMapsAction, GameMapEditAction, HubAction, PromptAction, QuickAccessAction,
+    AppCommand, DrawerAction, GameInputMapsAction, GameMapEditAction, HubAction, PromptAction,
     SettingsAction,
 };
 use crate::config::{Face, OskConfig, OskStyle, PadLayout};
@@ -631,9 +631,9 @@ impl Osk {
                     )));
                 }
             }
-            OskTarget::OptionsText(buf) => commands.push(AppCommand::QuickAccess(
-                QuickAccessAction::Text(buf.trim().to_string()),
-            )),
+            OskTarget::OptionsText(buf) => commands.push(AppCommand::Drawer(DrawerAction::Text(
+                buf.trim().to_string(),
+            ))),
             OskTarget::LayerName(buf) => {
                 let text = buf.trim();
                 if !text.is_empty() {

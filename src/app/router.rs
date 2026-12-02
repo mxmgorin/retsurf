@@ -4,8 +4,8 @@
 //! state-agnostic and only emits intents.
 
 use super::{
-    App, AppCommand, GameInputMapsAction, GameMapEditAction, HomeAction, InputCommand,
-    PromptAction, QuickAccessAction, UpdateNoticeAction,
+    App, AppCommand, DrawerAction, GameInputMapsAction, GameMapEditAction, HomeAction,
+    InputCommand, PromptAction, UpdateNoticeAction,
 };
 use crate::browser::BrowserCommand;
 use crate::command::Analog;
@@ -58,9 +58,9 @@ impl App {
                         self.hub_open_selected(out);
                     }
                 }
-                Focus::QuickAccess => {
+                Focus::Drawer => {
                     if *pressed {
-                        out.push(AppCommand::QuickAccess(QuickAccessAction::Activate));
+                        out.push(AppCommand::Drawer(DrawerAction::Activate));
                     }
                 }
                 // A opens a map, or takes the row it is on.
@@ -101,7 +101,7 @@ impl App {
                 }
                 Focus::Hub => self.ui.hub.close(),
                 // B resumes the game; leaving Game Mode is a row of its own.
-                Focus::QuickAccess => self.ui.quick_access.close(),
+                Focus::Drawer => self.ui.drawers.close(),
                 // B backs out one screen; the list hands back to what opened it.
                 Focus::GameInputMaps => {
                     out.push(AppCommand::GameInputMaps(GameInputMapsAction::Close))
@@ -132,7 +132,7 @@ impl App {
                 Focus::Settings | Focus::UpdateNotice => {}
                 Focus::GameInputMaps => {}
                 // X sets a site's own value back to the global one, or closes a tab.
-                Focus::QuickAccess => out.push(AppCommand::QuickAccess(QuickAccessAction::Remove)),
+                Focus::Drawer => out.push(AppCommand::Drawer(DrawerAction::Remove)),
                 // X unbinds the focused source, which is what takes its row away.
                 Focus::GameMapEdit => out.push(AppCommand::GameMapEdit(GameMapEditAction::Remove)),
                 Focus::Osk => {
@@ -176,11 +176,11 @@ impl App {
                     self.ui.update_notice.move_sel(*dx, &state);
                 }
                 Focus::Hub => self.ui.hub.nav(*dx, *dy),
-                Focus::QuickAccess => {
+                Focus::Drawer => {
                     if *dy != 0 {
-                        self.ui.quick_access.move_sel(*dy);
+                        self.ui.drawers.move_sel(*dy);
                     } else if *dx != 0 {
-                        out.push(AppCommand::QuickAccess(QuickAccessAction::Adjust(*dx)));
+                        out.push(AppCommand::Drawer(DrawerAction::Adjust(*dx)));
                     }
                 }
                 Focus::GameInputMaps => self.ui.input_maps.move_sel(*dy),
@@ -216,7 +216,7 @@ impl App {
                 Focus::Home => self.home_action(&HomeAction::StepSort(1), out),
                 Focus::Prompt | Focus::Settings => {}
                 Focus::UpdateNotice => {}
-                Focus::QuickAccess | Focus::GameInputMaps | Focus::GameMapEdit => {}
+                Focus::Drawer | Focus::GameInputMaps | Focus::GameMapEdit => {}
                 Focus::Hints | Focus::Page => {
                     self.ui.hints_begin_collect();
                     self.browser.collect_hints();
@@ -231,7 +231,7 @@ impl App {
                     Focus::Hub => self.ui.hub.switch_section(*delta),
                     // L1/R1 switch the settings section (Left/Right edits values).
                     Focus::Settings => self.ui.settings.switch_section(*delta),
-                    Focus::QuickAccess => self.ui.quick_access.switch_section(*delta),
+                    Focus::Drawer => self.ui.drawers.switch_section(*delta),
                     // No sections to switch here — and page navigation under one of
                     // Game Mode's screens would leave the game.
                     Focus::GameInputMaps | Focus::GameMapEdit => {}

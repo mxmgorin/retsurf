@@ -10,7 +10,7 @@ use crate::config::{
     HomeSize, HomeSort, MemoryProfile, OskStyle, PadLayout, PageTheme, Scaling, ShaderResolution,
     StickRole, TabLayout, TextureFilter, TextureLimit, ToolbarPosition, UiTheme,
 };
-use crate::overlay::quick_access::Modes;
+use crate::overlay::drawer::Modes;
 use crate::platform::render::shaders;
 
 /// How a field is displayed, edited, and reached in a config. `Choice` carries

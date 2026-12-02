@@ -1,14 +1,12 @@
-//! Rendering of the edge strips, whose state lives in
-//! [`crate::overlay::quick_access`]. A strip runs full height without dimming
-//! the page, so the page shows what a row just changed; Quick Access tops its
-//! rows with a section bar.
+//! Rendering of the drawers; their state lives in [`crate::overlay::drawer`].
+//! Nothing dims the page beside a drawer, so it shows what a row just changed.
 
 use crate::browser::HOME_URL;
-use crate::command::{AppCommand, QuickAccessAction};
+use crate::command::{AppCommand, DrawerAction};
 use crate::config::FaceLabels;
 use crate::data::session::TabInfo;
 use crate::event::bindings::Action;
-use crate::overlay::quick_access::{AccessSection, Entry, OptionsRow, QuickAccess, Row, Strip};
+use crate::overlay::drawer::{AccessSection, Drawer, Drawers, Entry, OptionsRow, Row};
 use crate::overlay::settings::Settings;
 use crate::ui::brand;
 use crate::ui::download_chip::Chip;
@@ -23,11 +21,11 @@ use crate::ui::theme::{self, palette, ROW_FONT};
 use egui_phosphor::{bold, fill};
 use egui_sdl2::egui;
 
-/// The strip's width, where the screen has room for it; a narrower screen gets
+/// The drawer's width, where the screen has room for it; a narrower screen gets
 /// [`MAX_SHARE`] of its width.
 const STRIP_W: f32 = 280.0;
 
-/// The most of the screen's width the strip may cover.
+/// The most of the screen's width the drawer may cover.
 const MAX_SHARE: f32 = 0.5;
 
 /// The room a tab row keeps for its close action: a square as tall as the row.
@@ -36,10 +34,10 @@ const CLOSE_ROOM: f32 = ROW_H;
 /// The space under the section bar.
 const BAR_GAP: f32 = ROW_GAP * 2.0;
 
-/// Opacity of the strip's fill: enough to read rows over any page.
+/// Opacity of the drawer's fill: enough to read rows over any page.
 const STRIP_OPACITY: f32 = 0.92;
 
-/// Sets the strip off a page as dark as its fill.
+/// Sets the drawer off a page as dark as its fill.
 const STRIP_SHADOW: egui::Shadow = egui::Shadow {
     offset: [0, 0],
     blur: 24,
@@ -54,13 +52,13 @@ const SUN: brand::Horizon = brand::Horizon {
     sink: 0.3,
     dim: 0.3,
 };
-/// The sun's center as a fraction of the strip's width from its left edge.
+/// The sun's center as a fraction of the drawer's width from its left edge.
 const SUN_AT: f32 = 0.2;
 /// Clearance between the last row and the top of the sun's halo.
 const HORIZON_GAP: f32 = ROW_GAP * 3.0;
 
-/// What the strip draws besides its own state.
-pub(in crate::ui) struct QuickAccessView<'a> {
+/// What the drawer draws besides its own state.
+pub(in crate::ui) struct DrawerView<'a> {
     pub tabs: &'a [TabInfo],
     /// The downloads in flight or just ended.
     pub downloads: Chip,
@@ -70,13 +68,13 @@ pub(in crate::ui) struct QuickAccessView<'a> {
     pub button_hints: bool,
 }
 
-pub(in crate::ui) fn add_quick_access(
+pub(in crate::ui) fn add_drawer(
     ctx: &egui::Context,
-    panel: &QuickAccess,
-    view: &QuickAccessView,
+    panel: &Drawers,
+    view: &DrawerView,
     commands: &mut Vec<AppCommand>,
 ) {
-    let QuickAccessView {
+    let DrawerView {
         face, button_hints, ..
     } = *view;
     let screen = ctx.content_rect();
@@ -93,13 +91,13 @@ pub(in crate::ui) fn add_quick_access(
     let outer = STRIP_W.min(screen.width() * MAX_SHARE);
     let width = outer - margin.x;
     // Each on the side of the button that opens it.
-    let left = match panel.strip() {
-        Strip::QuickAccess => screen.right() - outer,
-        Strip::QuickTabs => screen.left(),
+    let left = match panel.drawer() {
+        Drawer::QuickAccess => screen.right() - outer,
+        Drawer::QuickTabs => screen.left(),
     };
     add_backdrop(ctx, screen, commands);
-    let footer_id = egui::Id::new("quick_access_footer_h");
-    egui::Area::new(egui::Id::new("quick_access"))
+    let footer_id = egui::Id::new("drawer_footer_h");
+    egui::Area::new(egui::Id::new("drawer"))
         .order(egui::Order::Foreground)
         .fixed_pos(egui::pos2(left, screen.top()))
         // A fit shift would feed back into the list's height bound below.
@@ -120,7 +118,7 @@ pub(in crate::ui) fn add_quick_access(
                         |_| None,
                     );
                     if let Some(section) = clicked {
-                        commands.push(AppCommand::QuickAccess(QuickAccessAction::Section(section)));
+                        commands.push(AppCommand::Drawer(DrawerAction::Section(section)));
                     }
                     ui.add_space(BAR_GAP);
                 }
@@ -187,8 +185,8 @@ fn add_rows(
     ui: &mut egui::Ui,
     width: f32,
     range: std::ops::Range<usize>,
-    panel: &QuickAccess,
-    view: &QuickAccessView,
+    panel: &Drawers,
+    view: &DrawerView,
     commands: &mut Vec<AppCommand>,
 ) {
     let first = range.start;
@@ -247,11 +245,11 @@ fn add_rows(
         }
         let closed = matches!(entry, Entry::Tab(_)) && add_close(ui, resp.rect, selected).clicked();
         if closed {
-            commands.push(AppCommand::QuickAccess(QuickAccessAction::RemoveAt(index)));
+            commands.push(AppCommand::Drawer(DrawerAction::RemoveAt(index)));
         } else if let Some(dx) = step {
-            commands.push(AppCommand::QuickAccess(QuickAccessAction::Adjust(dx)));
+            commands.push(AppCommand::Drawer(DrawerAction::Adjust(dx)));
         } else if resp.clicked() {
-            commands.push(AppCommand::QuickAccess(QuickAccessAction::Click(index)));
+            commands.push(AppCommand::Drawer(DrawerAction::Click(index)));
         }
     }
 }
@@ -275,17 +273,17 @@ fn add_close(ui: &mut egui::Ui, row: egui::Rect, selected: bool) -> egui::Respon
     ui.put(slot, button)
 }
 
-/// The glyph of the button that opens `strip`.
-pub(super) fn strip_icon(strip: Strip) -> &'static str {
-    match strip {
-        Strip::QuickTabs => bold::SIDEBAR_SIMPLE,
-        Strip::QuickAccess => bold::DOTS_THREE,
+/// The glyph of the button that opens `drawer`.
+pub(super) fn drawer_icon(drawer: Drawer) -> &'static str {
+    match drawer {
+        Drawer::QuickTabs => bold::SIDEBAR_SIMPLE,
+        Drawer::QuickAccess => bold::DOTS_THREE,
     }
 }
 
 /// What leads `entry`'s row.
-fn row_icon<'a>(entry: Entry, panel: &QuickAccess, view: &QuickAccessView<'a>) -> RowIcon<'a> {
-    let QuickAccessView {
+fn row_icon<'a>(entry: Entry, panel: &Drawers, view: &DrawerView<'a>) -> RowIcon<'a> {
+    let DrawerView {
         tabs,
         downloads,
         icons,
@@ -327,7 +325,7 @@ fn footer_guess(ui: &egui::Ui) -> f32 {
 /// A rule, then what A does on the focused row, Left/Right where they step a
 /// value, X where it holds a site's own, L1/R1 where there are sections, and B;
 /// returns the height it took.
-fn add_footer(ui: &mut egui::Ui, width: f32, panel: &QuickAccess, face: FaceLabels) -> f32 {
+fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) -> f32 {
     let (_, sideways) = keys::dpad_caps();
     let (a, b, x, sideways) = ([face.a], [face.b], [face.x], [sideways.as_str()]);
     let steps = panel.stepper(panel.selected());
@@ -352,7 +350,7 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &QuickAccess, face: FaceLabe
 }
 
 /// The app icon's sun setting on its waves. The waves run under `margin` to
-/// the strip's edges and foot, so they read as a horizon.
+/// the drawer's edges and foot, so they read as a horizon.
 fn add_horizon(ui: &mut egui::Ui, width: f32, margin: egui::Margin) {
     let (rect, _) = ui.allocate_exact_size(
         egui::vec2(width, HORIZON_GAP + SUN.height()),
@@ -374,17 +372,17 @@ fn add_horizon(ui: &mut egui::Ui, width: f32, margin: egui::Margin) {
     );
 }
 
-/// An unpainted layer under the strip: a tap beside it closes the strip and
+/// An unpainted layer under the drawer: a tap beside it closes the drawer and
 /// never reaches the page.
 fn add_backdrop(ctx: &egui::Context, screen: egui::Rect, commands: &mut Vec<AppCommand>) {
-    egui::Area::new(egui::Id::new("quick_access_backdrop"))
+    egui::Area::new(egui::Id::new("drawer_backdrop"))
         .order(egui::Order::Middle)
         .fixed_pos(screen.min)
         .constrain(false)
         .show(ctx, |ui| {
             let resp = ui.allocate_response(screen.size(), egui::Sense::click());
             if resp.clicked() {
-                commands.push(AppCommand::QuickAccess(QuickAccessAction::Close));
+                commands.push(AppCommand::Drawer(DrawerAction::Close));
             }
         });
 }
@@ -412,7 +410,7 @@ fn section_glyph(section: AccessSection) -> &'static str {
 }
 
 /// A row's icon. A quick row goes by its settings row's label, since the
-/// strips share that row rather than a copy of it.
+/// drawers share that row rather than a copy of it.
 fn glyph(entry: Entry) -> &'static str {
     match entry {
         Entry::Enter => bold::GAME_CONTROLLER,
@@ -465,20 +463,20 @@ mod tests {
     use super::*;
     use crate::browser::TabMode;
     use crate::config::AppConfig;
-    use crate::overlay::quick_access::{HomeTile, Opening, Over, SiteHead};
+    use crate::overlay::drawer::{HomeTile, Opening, Over, SiteHead};
 
-    /// A row added to either strip, or a newly flagged quick row, must pick
+    /// A row added to either drawer, or a newly flagged quick row, must pick
     /// an icon of its own.
     #[test]
     fn every_row_has_an_icon() {
-        let mut panel = QuickAccess::new();
+        let mut panel = Drawers::new();
         let overs = [
             Over::Tab(TabMode::Page),
             Over::Tab(TabMode::Reader),
             Over::Tab(TabMode::Game),
             Over::Home,
         ];
-        for strip in [Strip::QuickAccess, Strip::QuickTabs] {
+        for drawer in [Drawer::QuickAccess, Drawer::QuickTabs] {
             for over in overs {
                 let global = AppConfig::default();
                 let site = SiteHead {
@@ -491,7 +489,7 @@ mod tests {
                     &Opening {
                         site: Some(site),
                         launched: true,
-                        ..Opening::bare(strip, over)
+                        ..Opening::bare(drawer, over)
                     },
                     &AppConfig::default(),
                 );

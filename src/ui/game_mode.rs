@@ -3,8 +3,8 @@
 
 use super::toast::{Part, Toast};
 use super::{drop_egui_focus, AppUi};
+use crate::overlay::drawer::Drawer;
 use crate::overlay::game::map_edit::pad_label;
-use crate::overlay::quick_access::Strip;
 use egui_phosphor::bold;
 use inputbind::PadGesture;
 use std::time::Duration;
@@ -18,7 +18,7 @@ impl AppUi {
     /// [`Focus::is_game_screen`]: it stays true with the OSK open over one.
     #[inline]
     pub fn game_screen(&self) -> bool {
-        self.quick_access.visible || self.input_maps.visible() || self.map_edit.visible()
+        self.drawers.visible || self.input_maps.visible() || self.map_edit.visible()
     }
 
     /// Enter Game Mode, showing `hint` (see [`game_mode_hint`]). Dropping
@@ -41,21 +41,21 @@ impl AppUi {
     }
 }
 
-/// The entry hint: how to reach each strip on the device last used (the
+/// The entry hint: how to reach each drawer on the device last used (the
 /// keyboard after a key or mouse press, `keyboard`), falling back to whichever
 /// device has any gesture.
 pub fn game_mode_hint(
-    pad: &[(PadGesture, Strip)],
-    keys: &[(String, Strip)],
+    pad: &[(PadGesture, Drawer)],
+    keys: &[(String, Drawer)],
     keyboard: bool,
 ) -> Toast {
     let pad: Vec<_> = pad
         .iter()
-        .map(|&(gesture, strip)| (pad_caps(gesture), strip))
+        .map(|&(gesture, drawer)| (pad_caps(gesture), drawer))
         .collect();
     let keys: Vec<_> = keys
         .iter()
-        .map(|(gesture, strip)| (key_caps(gesture), *strip))
+        .map(|(gesture, drawer)| (key_caps(gesture), *drawer))
         .collect();
     let (first, second) = match keyboard {
         true => (keys, pad),
@@ -69,7 +69,7 @@ pub fn game_mode_hint(
     let shared = ways.iter().all(|((verb, _), _)| *verb == ways[0].0 .0);
     let last = ways.len() - 1;
     let mut parts = vec![];
-    for (i, ((verb, caps), strip)) in ways.into_iter().enumerate() {
+    for (i, ((verb, caps), drawer)) in ways.into_iter().enumerate() {
         if i == 0 || !shared {
             parts.push(Part::Text(verb.to_string()));
         }
@@ -80,7 +80,7 @@ pub fn game_mode_hint(
             parts.push(Part::Key(cap));
         }
         let comma = if i < last { "," } else { "" };
-        parts.push(Part::Text(format!("for {}{comma}", strip.name())));
+        parts.push(Part::Text(format!("for {}{comma}", drawer.name())));
     }
     Toast::parts(bold::GAME_CONTROLLER, parts)
 }
@@ -142,12 +142,12 @@ mod tests {
     #[test]
     fn the_hint_names_the_bound_gestures_of_the_device_in_hand() {
         let keys = vec![
-            ("ctrl+alt+a".to_string(), Strip::QuickAccess),
-            ("ctrl+m".to_string(), Strip::QuickTabs),
+            ("ctrl+alt+a".to_string(), Drawer::QuickAccess),
+            ("ctrl+m".to_string(), Drawer::QuickTabs),
         ];
         let pad = [
-            (PadGesture::Hold(Pad::Start), Strip::QuickAccess),
-            (PadGesture::Hold(Pad::Select), Strip::QuickTabs),
+            (PadGesture::Hold(Pad::Start), Drawer::QuickAccess),
+            (PadGesture::Hold(Pad::Select), Drawer::QuickTabs),
         ];
         // A shared verb is said once.
         assert_eq!(
@@ -175,8 +175,8 @@ mod tests {
         // The other device stands in for one that has nothing bound.
         assert_eq!(game_mode_hint(&pad[..1], &[], true).parts.len(), 3);
         let mixed = [
-            (PadGesture::Hold(Pad::Start), Strip::QuickAccess),
-            (PadGesture::Chord(Pad::Select, Pad::Y), Strip::QuickTabs),
+            (PadGesture::Hold(Pad::Start), Drawer::QuickAccess),
+            (PadGesture::Chord(Pad::Select, Pad::Y), Drawer::QuickTabs),
         ];
         let parts = game_mode_hint(&mixed, &[], false).parts;
         assert_eq!(

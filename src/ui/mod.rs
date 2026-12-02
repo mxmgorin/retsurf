@@ -6,6 +6,7 @@ mod brand;
 mod chrome;
 mod cursor;
 mod download_chip;
+mod drawer;
 mod favicon;
 mod game;
 mod game_mode;
@@ -21,7 +22,6 @@ mod overlays;
 mod page_shader;
 mod panel;
 mod prompt;
-mod quick_access;
 mod scale;
 mod search_picker;
 mod settings;
@@ -50,6 +50,7 @@ use crate::{
     },
     data::bookmarks::{self, Filter, Launch},
     data::session::TabInfo,
+    overlay::drawer::{Drawer, Drawers},
     overlay::game::input_maps::InputMaps,
     overlay::game::map_edit::MapEdit,
     overlay::grid::FieldAt,
@@ -58,7 +59,6 @@ use crate::{
     overlay::hub::{Hub, Section},
     overlay::osk::Osk,
     overlay::prompt::Prompt,
-    overlay::quick_access::{QuickAccess, Strip},
     overlay::settings::Settings,
     overlay::update_notice::UpdateNotice,
     platform::window::AppWindow,
@@ -172,18 +172,18 @@ struct FrameInputs {
     chrome_hidden: ChromeHidden,
 }
 
-/// The sites whose icons this frame draws: the tabs of the `strip` up, the
+/// The sites whose icons this frame draws: the tabs of the `drawer` up, the
 /// Hub's current section and Home's bookmarks when `home_shown`,
 /// each tab with its live icon.
 fn page_icon_wants<'a>(
     hub: &'a Hub,
     home_shown: bool,
-    strip: Option<Strip>,
+    strip: Option<Drawer>,
     tabs: &'a [TabInfo],
 ) -> Vec<(&'a str, Option<&'a Favicon>)> {
     let mut wanted = Vec::new();
     let tab = |t: &'a TabInfo| (t.url.as_str(), t.favicon.as_ref());
-    if strip == Some(Strip::QuickTabs) {
+    if strip == Some(Drawer::QuickTabs) {
         wanted.extend(tabs.iter().map(tab));
     }
     if hub.visible {
@@ -298,8 +298,8 @@ pub struct AppUi {
     /// What the frame last built, and the one last drawn, show of the indicators.
     indicators_built: Indicators,
     indicators_drawn: Indicators,
-    /// The edge strips, Quick Access and Quick Tabs.
-    pub quick_access: QuickAccess,
+    /// The edge drawers, Quick Access and Quick Tabs.
+    pub drawers: Drawers,
     /// Game Mode's map list and one map's rows.
     pub input_maps: InputMaps,
     /// Its map editor, opened from a map.
@@ -421,7 +421,7 @@ impl AppUi {
             download_chip: download_chip::DownloadChip::new(),
             indicators_built: Indicators::default(),
             indicators_drawn: Indicators::default(),
-            quick_access: QuickAccess::new(),
+            drawers: Drawers::new(),
             input_maps: InputMaps::new(),
             map_edit: MapEdit::new(),
             input_map_name: String::new(),
@@ -647,7 +647,7 @@ impl AppUi {
     fn frame_snapshot(&mut self, browser: &mut AppBrowser) -> FrameInputs {
         let tab_count = browser.tab_count();
         let zoom_pct = browser.zoom_chip();
-        let tab_infos = if self.hub.visible || self.quick_access.visible {
+        let tab_infos = if self.hub.visible || self.drawers.visible {
             self.hub.set_tab_count(browser.tab_count());
             browser.tabs()
         } else {
@@ -972,8 +972,8 @@ impl AppUi {
                 loading_shown =
                     state.is_loading() && (self.toolbar_rect.is_positive() || edge_alone);
 
-                let strip = self.quick_access.visible.then(|| self.quick_access.strip());
-                let wanted = page_icon_wants(&self.hub, self.home_active, strip, &tab_infos);
+                let drawer = self.drawers.visible.then(|| self.drawers.drawer());
+                let wanted = page_icon_wants(&self.hub, self.home_active, drawer, &tab_infos);
                 self.page_icons.sync(ctx, wanted);
                 let tab_grid = self.hub.visible
                     && self.hub.section() == Section::Tabs
@@ -1017,7 +1017,7 @@ impl AppUi {
                         search_engines: &self.search_engines,
                         keys_top: home_caret.map(|_| ctx.content_rect().bottom() - self.osk_height),
                         filter_row,
-                        strip_buttons: !self.home_config.toolbar,
+                        drawer_buttons: !self.home_config.toolbar,
                         footer: &footer,
                     };
                     // The on-screen share: a pushed page hangs off the bottom.
@@ -1103,20 +1103,20 @@ impl AppUi {
                         button_hints: self.button_hints,
                     };
                     hub::add_hub(ctx, &mut self.hub, &view, commands);
-                } else if self.quick_access.visible || self.osk.visible {
-                    if self.quick_access.visible {
+                } else if self.drawers.visible || self.osk.visible {
+                    if self.drawers.visible {
                         // Same as the Hub's: a focused row would activate twice.
                         drop_egui_focus(ctx);
-                        let view = quick_access::QuickAccessView {
+                        let view = drawer::DrawerView {
                             tabs: &tab_infos,
                             downloads: self.download_chip.shown(),
                             icons: &self.page_icons,
                             face,
                             button_hints: self.button_hints,
                         };
-                        quick_access::add_quick_access(ctx, &self.quick_access, &view, commands);
+                        drawer::add_drawer(ctx, &self.drawers, &view, commands);
                     }
-                    // Over the strip too, which names a bookmark through it.
+                    // Over the drawer too, which names a bookmark through it.
                     if self.osk.visible {
                         // Clear a bottom toolbar so its address bar stays visible
                         // below the keys.

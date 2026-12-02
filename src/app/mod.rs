@@ -8,8 +8,8 @@ mod memory_guard;
 mod router;
 
 use crate::command::{
-    AppCommand, GameInputMapsAction, GameMapEditAction, HomeAction, HubAction, InputCommand,
-    PromptAction, QuickAccessAction, SettingsAction, UpdateNoticeAction,
+    AppCommand, DrawerAction, GameInputMapsAction, GameMapEditAction, HomeAction, HubAction,
+    InputCommand, PromptAction, SettingsAction, UpdateNoticeAction,
 };
 
 use crate::browser::{AppBrowser, Favicon, LocalSite};

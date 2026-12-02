@@ -300,7 +300,7 @@ pub fn palette() -> &'static Palette {
     }
 }
 
-/// The floating card (modal prompt, update notice, the strips): one frame, so
+/// The floating card (modal prompt, update notice, the drawers): one frame, so
 /// they read as the same surface.
 pub fn card_frame() -> egui::Frame {
     egui::Frame::default()

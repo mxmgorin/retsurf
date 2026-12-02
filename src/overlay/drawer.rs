@@ -1,9 +1,9 @@
-//! State of the edge strips: Quick Access, everything within reach of what is
-//! shown, and Quick Tabs, the open tabs. A strip lists tables of rows; a row
+//! State of the edge drawers: Quick Access, everything within reach of what is
+//! shown, and Quick Tabs, the open tabs. A drawer lists tables of rows; a row
 //! with nothing to do over what is shown drops out, and so does a section left
 //! empty. Quick Access holds every section's rows in one list and shows one
 //! section at a time. Quick rows are [`crate::overlay::settings`] rows flagged
-//! `quick`, applied as they step. [`crate::app`] drives the strips and
+//! `quick`, applied as they step. [`crate::app`] drives the drawers and
 //! [`crate::ui`] renders them.
 
 use crate::browser::TabMode;
@@ -12,20 +12,20 @@ use crate::event::bindings::Action;
 use crate::overlay::hub::Section;
 use crate::overlay::settings::{self, Kind, Settings};
 
-/// Which strip is up.
+/// Which drawer is up.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Strip {
+pub enum Drawer {
     /// Everything within reach of the page, the game or Home, at the right edge.
     QuickAccess,
     /// The open tabs, at the left edge.
     QuickTabs,
 }
 
-impl Strip {
+impl Drawer {
     pub fn name(self) -> &'static str {
         match self {
-            Strip::QuickAccess => "Quick Access",
-            Strip::QuickTabs => "Quick Tabs",
+            Drawer::QuickAccess => "Quick Access",
+            Drawer::QuickTabs => "Quick Tabs",
         }
     }
 }
@@ -73,7 +73,7 @@ pub struct HomeTile {
     pub game: bool,
 }
 
-/// The bookmark whose settings apply to the tab a strip opens over.
+/// The bookmark whose settings apply to the tab a drawer opens over.
 #[derive(Clone, Copy)]
 pub struct SiteHead<'a> {
     pub id: &'a str,
@@ -92,7 +92,7 @@ struct OptionsBookmark {
     naming: Option<(OptionsText, String)>,
 }
 
-/// What a strip opens over: a tab in its mode, or Home.
+/// What a drawer opens over: a tab in its mode, or Home.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Over {
     Tab(TabMode),
@@ -201,7 +201,7 @@ pub enum Entry {
     Leave,
     /// Drop the shown site's setting overrides, on a second press.
     ResetSite,
-    /// Close retsurf, on a second press (see [`QuickAccess::confirm`]).
+    /// Close retsurf, on a second press (see [`Drawers::confirm`]).
     Quit,
     /// A row of a bookmark's options.
     Options(OptionsRow),
@@ -221,7 +221,7 @@ enum Slot {
     Tabs,
 }
 
-/// A strip's table: runs of slots, a rule drawn between one and the next.
+/// A drawer's table: runs of slots, a rule drawn between one and the next.
 type Layout = &'static [&'static [Slot]];
 
 const ACCESS_PAGE: Layout = &[&[
@@ -321,7 +321,7 @@ impl Entry {
     }
 
     /// What the row shows once armed, for a row that acts on a second press
-    /// (see [`QuickAccess::confirm`]); `None` for a row that acts at once.
+    /// (see [`Drawers::confirm`]); `None` for a row that acts at once.
     pub fn confirm_hint(self) -> Option<&'static str> {
         match self {
             Entry::Quit => Some("press again to quit"),
@@ -397,7 +397,7 @@ impl Entry {
     }
 }
 
-/// What A does on a row, as the strip's footer names it.
+/// What A does on a row, as the drawer's footer names it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Press {
     /// Does what the row's label says.
@@ -436,15 +436,15 @@ impl Press {
     }
 }
 
-/// A section's runs of entries; no section on a strip without them.
+/// A section's runs of entries; no section on a drawer without them.
 type Listing = (Option<AccessSection>, Vec<Vec<Entry>>);
 
-/// What `strip` lists `over` a tab or Home, a bookmark `launched` or not,
+/// What `drawer` lists `over` a tab or Home, a bookmark `launched` or not,
 /// with `tabs` as Quick Tabs' open tabs.
-fn listings(strip: Strip, over: Over, launched: bool, tabs: &[usize]) -> Vec<Listing> {
-    match strip {
-        Strip::QuickTabs => vec![(None, groups(QUICK_TABS, over, launched, tabs))],
-        Strip::QuickAccess => {
+fn listings(drawer: Drawer, over: Over, launched: bool, tabs: &[usize]) -> Vec<Listing> {
+    match drawer {
+        Drawer::QuickTabs => vec![(None, groups(QUICK_TABS, over, launched, tabs))],
+        Drawer::QuickAccess => {
             let sections = match over {
                 Over::Home => OVER_HOME,
                 Over::Tab(_) => OVER_TAB,
@@ -544,7 +544,7 @@ fn options_rows(manual: bool, game: bool) -> Vec<Entry> {
         .collect()
 }
 
-/// One row of a strip: what it is, whether a rule parts it from the row
+/// One row of a drawer: what it is, whether a rule parts it from the row
 /// above, and what it shows.
 #[derive(Clone, Debug)]
 pub struct Row {
@@ -573,9 +573,9 @@ impl Row {
     }
 }
 
-/// What a strip opens over, as its rows show it.
+/// What a drawer opens over, as its rows show it.
 pub struct Opening<'a> {
-    pub strip: Strip,
+    pub drawer: Drawer,
     pub over: Over,
     /// The bookmark whose settings apply, if any.
     pub site: Option<SiteHead<'a>>,
@@ -605,10 +605,10 @@ pub struct TabRow<'a> {
 
 #[cfg(test)]
 impl Opening<'static> {
-    /// `strip` over `over` with nothing else known.
-    pub fn bare(strip: Strip, over: Over) -> Self {
+    /// `drawer` over `over` with nothing else known.
+    pub fn bare(drawer: Drawer, over: Over) -> Self {
         Self {
-            strip,
+            drawer,
             over,
             site: None,
             launched: false,
@@ -622,21 +622,21 @@ impl Opening<'static> {
     }
 }
 
-pub struct QuickAccess {
+pub struct Drawers {
     pub visible: bool,
     /// Whether the shown page is bookmarked.
     pub saved: bool,
-    strip: Strip,
+    drawer: Drawer,
     /// Every section's rows, one section after another.
     rows: Vec<Row>,
     /// How many rows at the list's top stay put while the rest scroll.
     pinned: usize,
     /// The sections in the section bar's order, each with where its rows
-    /// start; none on a strip without them.
+    /// start; none on a drawer without them.
     sections: Vec<(AccessSection, usize)>,
     /// The shown section's place in `sections`.
     section: usize,
-    /// What the strip is up over, whose last section is kept apart.
+    /// What the drawer is up over, whose last section is kept apart.
     over: Over,
     /// The section last shown over a page, where Quick Access opens next there.
     page_section: AccessSection,
@@ -662,12 +662,12 @@ pub struct QuickAccess {
     reopen: Option<usize>,
 }
 
-impl QuickAccess {
+impl Drawers {
     pub fn new() -> Self {
         Self {
             visible: false,
             saved: false,
-            strip: Strip::QuickAccess,
+            drawer: Drawer::QuickAccess,
             rows: Vec::new(),
             pinned: 0,
             sections: Vec::new(),
@@ -690,20 +690,20 @@ impl QuickAccess {
     /// Show the rows of what `opening` names, on the section last shown over
     /// such a tab, highlighting its first row.
     pub fn open(&mut self, opening: &Opening, config: &AppConfig) {
-        let (strip, over) = (opening.strip, opening.over);
+        let (drawer, over) = (opening.drawer, opening.over);
         // The address row stands for the shown tab, which then leaves the list.
         let address = Entry::Run(Action::Address);
-        let stands_in = strip == Strip::QuickTabs && address.applies(over, opening.launched);
+        let stands_in = drawer == Drawer::QuickTabs && address.applies(over, opening.launched);
         let tabs: Vec<usize> = opening
             .recent_tabs
             .iter()
             .skip(usize::from(stands_in))
             .map(|tab| tab.index)
             .collect();
-        let mut listings = listings(strip, over, opening.launched, &tabs);
+        let mut listings = listings(drawer, over, opening.launched, &tabs);
         let site = opening
             .site
-            .filter(|_| strip == Strip::QuickAccess && over != Over::Home);
+            .filter(|_| drawer == Drawer::QuickAccess && over != Over::Home);
         if let Some(site) = site {
             // The site's reader view stands in for the tab's, in its place.
             for row in listings
@@ -731,14 +731,14 @@ impl QuickAccess {
             }
         }
         // Quick Tabs keeps its first run, the address, in reach above its tabs.
-        let pinned = match strip {
-            Strip::QuickTabs => listings
+        let pinned = match drawer {
+            Drawer::QuickTabs => listings
                 .first()
                 .and_then(|(_, groups)| groups.first())
                 .map_or(0, Vec::len),
-            Strip::QuickAccess => 0,
+            Drawer::QuickAccess => 0,
         };
-        self.lay_out(strip, over, listings);
+        self.lay_out(drawer, over, listings);
         self.pinned = pinned;
         self.global = site.map(|site| site.global.clone());
         self.set_overrides(site.map_or(0, |site| site.overrides));
@@ -771,9 +771,9 @@ impl QuickAccess {
         self.refresh(config);
     }
 
-    /// Show `listings` as `strip` over `over`, a section without rows dropping
+    /// Show `listings` as `drawer` over `over`, a section without rows dropping
     /// out, on the section last shown there; no values yet.
-    fn lay_out(&mut self, strip: Strip, over: Over, listings: Vec<Listing>) {
+    fn lay_out(&mut self, drawer: Drawer, over: Over, listings: Vec<Listing>) {
         let mut rows = Vec::new();
         let mut sections = Vec::new();
         for (section, groups) in listings {
@@ -785,7 +785,7 @@ impl QuickAccess {
         }
         self.visible = true;
         self.saved = false;
-        self.strip = strip;
+        self.drawer = drawer;
         self.over = over;
         self.bookmark = None;
         self.page_js = None;
@@ -817,13 +817,13 @@ impl QuickAccess {
             let rows = options_rows(tile.manual, tile.game);
             (Some(AccessSection::Bookmark), vec![rows])
         });
-        let listings = listings(Strip::QuickAccess, Over::Home, launched.is_some(), &[]);
+        let listings = listings(Drawer::QuickAccess, Over::Home, launched.is_some(), &[]);
         self.lay_out(
-            Strip::QuickAccess,
+            Drawer::QuickAccess,
             Over::Home,
             options.into_iter().chain(listings).collect(),
         );
-        // The tile's rows are what the strip opened for.
+        // The tile's rows are what the drawer opened for.
         if tile.is_some() {
             self.show_section(0);
         }
@@ -844,7 +844,7 @@ impl QuickAccess {
         }
     }
 
-    /// Focus `entry`'s row, when the strip has one.
+    /// Focus `entry`'s row, when the drawer has one.
     pub fn select_entry(&mut self, entry: Entry) {
         if let Some(at) = self.position(entry) {
             self.select(at);
@@ -996,12 +996,12 @@ impl QuickAccess {
         self.bookmark = None;
     }
 
-    pub fn strip(&self) -> Strip {
-        self.strip
+    pub fn drawer(&self) -> Drawer {
+        self.drawer
     }
 
     /// Move the highlight by `dy` rows along the list, past either end to the
-    /// other: the strips are short enough that the far row is nearer the other
+    /// other: the drawers are short enough that the far row is nearer the other
     /// way round.
     pub fn move_sel(&mut self, dy: i32) {
         let list = self.list();
@@ -1018,12 +1018,12 @@ impl QuickAccess {
         }
     }
 
-    /// The shown section, on a strip with sections.
+    /// The shown section, on a drawer with sections.
     pub fn section(&self) -> Option<AccessSection> {
         self.sections.get(self.section).map(|&(section, _)| section)
     }
 
-    /// The strip's sections, in the section bar's order.
+    /// The drawer's sections, in the section bar's order.
     pub fn sections(&self) -> impl Iterator<Item = AccessSection> + '_ {
         self.sections.iter().map(|&(section, _)| section)
     }
@@ -1038,7 +1038,7 @@ impl QuickAccess {
         }
     }
 
-    /// Show `section`, when the strip has it.
+    /// Show `section`, when the drawer has it.
     pub fn set_section(&mut self, section: AccessSection) {
         let at = self.sections().position(|shown| shown == section);
         if let Some(at) = at.filter(|&at| at != self.section) {
@@ -1162,23 +1162,23 @@ impl QuickAccess {
 mod tests {
     use super::*;
 
-    fn open(mode: TabMode) -> QuickAccess {
-        let mut panel = QuickAccess::new();
+    fn open(mode: TabMode) -> Drawers {
+        let mut panel = Drawers::new();
         panel.open(
-            &Opening::bare(Strip::QuickAccess, Over::Tab(mode)),
+            &Opening::bare(Drawer::QuickAccess, Over::Tab(mode)),
             &AppConfig::default(),
         );
         panel
     }
 
-    /// The rows `strip` shows `over` what is on screen, no site's bookmark
+    /// The rows `drawer` shows `over` what is on screen, no site's bookmark
     /// applying.
-    fn entries(strip: Strip, over: Over, launched: bool) -> Vec<Entry> {
-        let mut panel = QuickAccess::new();
+    fn entries(drawer: Drawer, over: Over, launched: bool) -> Vec<Entry> {
+        let mut panel = Drawers::new();
         panel.open(
             &Opening {
                 launched,
-                ..Opening::bare(strip, over)
+                ..Opening::bare(drawer, over)
             },
             &AppConfig::default(),
         );
@@ -1186,19 +1186,19 @@ mod tests {
     }
 
     /// What `panel` shows, row by row.
-    fn entries_of(panel: &QuickAccess) -> Vec<Entry> {
+    fn entries_of(panel: &Drawers) -> Vec<Entry> {
         panel.rows().iter().map(|row| row.entry).collect()
     }
 
     /// The rows a rule parts from the row above.
-    fn rules_of(panel: &QuickAccess) -> Vec<usize> {
+    fn rules_of(panel: &Drawers) -> Vec<usize> {
         let rows = panel.rows().iter().enumerate();
         rows.filter_map(|(at, row)| row.rule_above.then_some(at))
             .collect()
     }
 
     /// The labels of the shown section's rows.
-    fn listed(panel: &QuickAccess) -> Vec<&str> {
+    fn listed(panel: &Drawers) -> Vec<&str> {
         panel.list().map(|at| panel.label(at)).collect()
     }
 
@@ -1309,9 +1309,9 @@ mod tests {
     #[test]
     fn the_last_section_shown_is_where_quick_access_reopens() {
         let config = AppConfig::default();
-        let page = Opening::bare(Strip::QuickAccess, Over::Tab(TabMode::Page));
-        let game = Opening::bare(Strip::QuickAccess, Over::Tab(TabMode::Game));
-        let mut panel = QuickAccess::new();
+        let page = Opening::bare(Drawer::QuickAccess, Over::Tab(TabMode::Page));
+        let game = Opening::bare(Drawer::QuickAccess, Over::Tab(TabMode::Game));
+        let mut panel = Drawers::new();
         panel.open(&page, &config);
         assert_eq!(panel.section(), Some(AccessSection::Page));
         panel.switch_section(-1);
@@ -1340,7 +1340,7 @@ mod tests {
         assert_eq!(panel.section(), Some(AccessSection::Game));
         assert_eq!(panel.row(), Entry::InputMap);
         panel.open(
-            &Opening::bare(Strip::QuickTabs, Over::Tab(TabMode::Page)),
+            &Opening::bare(Drawer::QuickTabs, Over::Tab(TabMode::Page)),
             &config,
         );
         panel.switch_section(1);
@@ -1358,8 +1358,8 @@ mod tests {
 
     #[test]
     fn each_mode_lists_its_own_rows() {
-        let game = entries(Strip::QuickAccess, Over::Tab(TabMode::Game), false);
-        let browser = entries(Strip::QuickAccess, Over::Tab(TabMode::Page), false);
+        let game = entries(Drawer::QuickAccess, Over::Tab(TabMode::Game), false);
+        let browser = entries(Drawer::QuickAccess, Over::Tab(TabMode::Page), false);
         assert!(game.contains(&Entry::Exit) && !game.contains(&Entry::Enter));
         assert!(browser.contains(&Entry::Enter) && !browser.contains(&Entry::Exit));
         assert!(!browser.contains(&Entry::Osk) && !game.contains(&Entry::Back));
@@ -1367,13 +1367,13 @@ mod tests {
         // Game Mode is set up over a page too.
         assert!(has(&game, "Scaling") && has(&browser, "Scaling"));
         assert!(has(&browser, "Theme") && !has(&game, "Theme"));
-        // A game keeps its page, so only bookmarking it runs from its strip.
+        // A game keeps its page, so only bookmarking it runs from its drawer.
         assert!(!game.iter().any(|row| {
             matches!(row, Entry::List(_))
                 || matches!(row, Entry::Run(action) if *action != Action::Bookmark)
         }));
         // Quick Tabs lists the tabs and nothing else.
-        let quick_tabs = entries(Strip::QuickTabs, Over::Tab(TabMode::Page), false);
+        let quick_tabs = entries(Drawer::QuickTabs, Over::Tab(TabMode::Page), false);
         let tabs = |row: &Entry| {
             matches!(
                 row,
@@ -1400,7 +1400,7 @@ mod tests {
     /// More goes everywhere a page's does.
     #[test]
     fn home_lists_its_quick_rows_and_retsurfs() {
-        let mut panel = QuickAccess::new();
+        let mut panel = Drawers::new();
         panel.open_home(None, None, &AppConfig::default());
         let home: Vec<Entry> = panel.list().map(|at| panel.rows()[at].entry).collect();
         assert!(home.iter().all(|row| matches!(row, Entry::Quick(_))));
@@ -1411,14 +1411,14 @@ mod tests {
         page.set_section(AccessSection::More);
         assert_eq!(listed(&panel), listed(&page));
         assert_eq!(
-            entries(Strip::QuickTabs, Over::Home, false),
-            entries(Strip::QuickTabs, Over::Tab(TabMode::Page), false)
+            entries(Drawer::QuickTabs, Over::Home, false),
+            entries(Drawer::QuickTabs, Over::Tab(TabMode::Page), false)
         );
     }
 
     #[test]
     fn the_reader_row_shows_whether_the_tab_is_in_it() {
-        fn reader_row(panel: &QuickAccess) -> (&str, Option<bool>) {
+        fn reader_row(panel: &Drawers) -> (&str, Option<bool>) {
             let at = panel
                 .rows()
                 .iter()
@@ -1437,19 +1437,19 @@ mod tests {
 
     #[test]
     fn a_launched_bookmark_ends_the_page_section_in_its_way_out() {
-        let game = entries(Strip::QuickAccess, Over::Tab(TabMode::Game), true);
+        let game = entries(Drawer::QuickAccess, Over::Tab(TabMode::Game), true);
         assert!(game.contains(&Entry::Leave) && !game.contains(&Entry::Exit));
-        let mut app = QuickAccess::new();
+        let mut app = Drawers::new();
         app.open(
             &Opening {
                 launched: true,
-                ..Opening::bare(Strip::QuickAccess, Over::Tab(TabMode::Page))
+                ..Opening::bare(Drawer::QuickAccess, Over::Tab(TabMode::Page))
             },
             &AppConfig::default(),
         );
         assert_eq!(app.section(), Some(AccessSection::Page));
         assert_eq!(listed(&app).last(), Some(&Entry::Leave.label()));
-        let quick_tabs = entries(Strip::QuickTabs, Over::Tab(TabMode::Page), true);
+        let quick_tabs = entries(Drawer::QuickTabs, Over::Tab(TabMode::Page), true);
         assert!(!quick_tabs.contains(&Entry::Leave));
     }
 
@@ -1473,12 +1473,12 @@ mod tests {
         let mut config = global.clone();
         config.browser.user_agent = "mobile".to_string();
         let over = Over::Tab(TabMode::Page);
-        let at = |panel: &QuickAccess, label: &str| {
+        let at = |panel: &Drawers, label: &str| {
             (0..panel.rows().len())
                 .find(|&i| panel.label(i) == label)
                 .expect("a site's page row")
         };
-        let mut panel = QuickAccess::new();
+        let mut panel = Drawers::new();
         let site = SiteHead {
             global: &global,
             overrides: 2,
@@ -1487,7 +1487,7 @@ mod tests {
         panel.open(
             &Opening {
                 site: Some(site),
-                ..Opening::bare(Strip::QuickAccess, over)
+                ..Opening::bare(Drawer::QuickAccess, over)
             },
             &config,
         );
@@ -1505,12 +1505,12 @@ mod tests {
         panel.open(
             &Opening {
                 site: Some(clean),
-                ..Opening::bare(Strip::QuickAccess, over)
+                ..Opening::bare(Drawer::QuickAccess, over)
             },
             &global,
         );
         assert!(!entries_of(&panel).contains(&Entry::ResetSite));
-        panel.open(&Opening::bare(Strip::QuickAccess, over), &config);
+        panel.open(&Opening::bare(Drawer::QuickAccess, over), &config);
         assert!(!(0..panel.rows().len()).any(|i| panel.own(i)));
     }
 
@@ -1526,11 +1526,11 @@ mod tests {
         ];
         for (mode, launched, settings) in tabs {
             let over = Over::Tab(mode);
-            let mut panel = QuickAccess::new();
+            let mut panel = Drawers::new();
             panel.open(
                 &Opening {
                     launched,
-                    ..Opening::bare(Strip::QuickAccess, over)
+                    ..Opening::bare(Drawer::QuickAccess, over)
                 },
                 &config,
             );
@@ -1543,7 +1543,7 @@ mod tests {
                 &Opening {
                     site: Some(itch()),
                     launched,
-                    ..Opening::bare(Strip::QuickAccess, over)
+                    ..Opening::bare(Drawer::QuickAccess, over)
                 },
                 &config,
             );
@@ -1566,13 +1566,13 @@ mod tests {
     /// A game's site shows neither how it launches nor a reader view.
     #[test]
     fn a_games_site_shows_neither_launch_nor_reader_view() {
-        let mut panel = QuickAccess::new();
+        let mut panel = Drawers::new();
         let over = Over::Tab(TabMode::Game);
         panel.open(
             &Opening {
                 site: Some(itch()),
                 launched: true,
-                ..Opening::bare(Strip::QuickAccess, over)
+                ..Opening::bare(Drawer::QuickAccess, over)
             },
             &AppConfig::default(),
         );
@@ -1583,7 +1583,7 @@ mod tests {
             &Opening {
                 site: Some(itch()),
                 launched: true,
-                ..Opening::bare(Strip::QuickTabs, over)
+                ..Opening::bare(Drawer::QuickTabs, over)
             },
             &AppConfig::default(),
         );
@@ -1622,7 +1622,7 @@ mod tests {
     /// The way out names the bookmark it closes.
     #[test]
     fn the_way_out_names_the_launched_bookmark() {
-        let mut panel = QuickAccess::new();
+        let mut panel = Drawers::new();
         let over = Over::Tab(TabMode::Game);
         let site = SiteHead {
             id: "hexgl",
@@ -1633,11 +1633,11 @@ mod tests {
             &Opening {
                 site: Some(site),
                 launched: true,
-                ..Opening::bare(Strip::QuickAccess, over)
+                ..Opening::bare(Drawer::QuickAccess, over)
             },
             &AppConfig::default(),
         );
-        let leave = |panel: &QuickAccess| {
+        let leave = |panel: &Drawers| {
             let rows = entries_of(panel);
             rows.iter()
                 .position(|row| *row == Entry::Leave)
@@ -1649,7 +1649,7 @@ mod tests {
             &Opening {
                 site: Some(site),
                 launched: true,
-                ..Opening::bare(Strip::QuickAccess, over)
+                ..Opening::bare(Drawer::QuickAccess, over)
             },
             &AppConfig::default(),
         );
@@ -1668,7 +1668,7 @@ mod tests {
     /// first, before Home's and More; without a tile it drops out.
     #[test]
     fn a_tile_leads_quick_access_over_home() {
-        let mut panel = QuickAccess::new();
+        let mut panel = Drawers::new();
         panel.open_home(Some(tile(true, false)), None, &AppConfig::default());
         let options = options_rows(true, false);
         let shown: Vec<Entry> = panel.list().map(|at| panel.rows()[at].entry).collect();
@@ -1686,9 +1686,9 @@ mod tests {
 
     #[test]
     fn the_options_move_only_in_the_manual_order() {
-        let mut panel = QuickAccess::new();
+        let mut panel = Drawers::new();
         let moves =
-            |panel: &QuickAccess| entries_of(panel).contains(&Entry::Options(OptionsRow::MoveLeft));
+            |panel: &Drawers| entries_of(panel).contains(&Entry::Options(OptionsRow::MoveLeft));
         panel.open_home(Some(tile(true, false)), None, &AppConfig::default());
         assert!(moves(&panel) && panel.bookmark_id() == Some("a"));
         panel.open_home(Some(tile(false, true)), None, &AppConfig::default());
@@ -1698,7 +1698,7 @@ mod tests {
             .rows()
             .iter()
             .position(|row| row.entry == Entry::Options(OptionsRow::Rename))
-            .expect("every options strip renames");
+            .expect("every options drawer renames");
         panel.start_naming(OptionsText::Name, "Typed".into());
         assert_eq!(panel.value(rename), "Typed");
         panel.take_naming();
@@ -1792,11 +1792,11 @@ mod tests {
         ];
         for over in overs {
             for launched in [false, true] {
-                let access = entries(Strip::QuickAccess, over, launched);
+                let access = entries(Drawer::QuickAccess, over, launched);
                 assert!(access.contains(&Entry::Settings), "{over:?}");
             }
         }
-        let mut panel = QuickAccess::new();
+        let mut panel = Drawers::new();
         panel.open_home(Some(tile(false, true)), None, &AppConfig::default());
         assert!(entries_of(&panel).contains(&Entry::Settings));
     }
@@ -1804,7 +1804,7 @@ mod tests {
     /// A rule parts Quick Tabs' tabs from the rows over them.
     #[test]
     fn a_rule_parts_quick_tabs() {
-        let mut panel = QuickAccess::new();
+        let mut panel = Drawers::new();
         let tabs = [
             TabRow {
                 index: 0,
@@ -1817,7 +1817,7 @@ mod tests {
         ];
         let quick_tabs = Opening {
             recent_tabs: &tabs,
-            ..Opening::bare(Strip::QuickTabs, Over::Tab(TabMode::Page))
+            ..Opening::bare(Drawer::QuickTabs, Over::Tab(TabMode::Page))
         };
         panel.open(&quick_tabs, &AppConfig::default());
         let at = |entry| {
@@ -1844,9 +1844,9 @@ mod tests {
             address: "https://example.com/a",
             launched,
             recent_tabs: &tabs,
-            ..Opening::bare(Strip::QuickTabs, over)
+            ..Opening::bare(Drawer::QuickTabs, over)
         };
-        let listed = |panel: &QuickAccess| -> Vec<usize> {
+        let listed = |panel: &Drawers| -> Vec<usize> {
             let rows = entries_of(panel);
             rows.iter()
                 .filter_map(|row| match row {
@@ -1856,7 +1856,7 @@ mod tests {
                 .collect()
         };
         let address = Entry::Run(Action::Address);
-        let mut panel = QuickAccess::new();
+        let mut panel = Drawers::new();
         panel.open(
             &quick_tabs(Over::Tab(TabMode::Page), false),
             &AppConfig::default(),
@@ -1894,9 +1894,9 @@ mod tests {
     /// What the footer says A does follows the focused row and its state.
     #[test]
     fn the_press_follows_the_focused_row() {
-        let press_on = |panel: &mut QuickAccess, label: &str| {
+        let press_on = |panel: &mut Drawers, label: &str| {
             let at = (0..panel.rows().len()).find(|&i| panel.label(i) == label);
-            panel.select(at.expect("a tab strip row"));
+            panel.select(at.expect("a tab drawer row"));
             panel.press()
         };
         let mut panel = open(TabMode::Page);
@@ -1908,7 +1908,7 @@ mod tests {
         let config = AppConfig::default();
         let page = Opening {
             page_font_size: Some(config.browser.page_font_size + 1),
-            ..Opening::bare(Strip::QuickAccess, Over::Tab(TabMode::Page))
+            ..Opening::bare(Drawer::QuickAccess, Over::Tab(TabMode::Page))
         };
         panel.open(&page, &config);
         assert_eq!(press_on(&mut panel, "Font size"), Press::Reopen);
@@ -1918,7 +1918,7 @@ mod tests {
         let opened = format!("not-{}", config.performance.js_preset);
         let game = Opening {
             page_js: Some(&opened),
-            ..Opening::bare(Strip::QuickAccess, Over::Tab(TabMode::Game))
+            ..Opening::bare(Drawer::QuickAccess, Over::Tab(TabMode::Game))
         };
         panel.open(&game, &config);
         assert_eq!(press_on(&mut panel, "JS engine"), Press::Reopen);
@@ -1931,17 +1931,17 @@ mod tests {
     /// Opening fills the rows whose values it names.
     #[test]
     fn opening_fills_what_it_names() {
-        let value_of = |panel: &QuickAccess, entry: Entry| {
+        let value_of = |panel: &Drawers, entry: Entry| {
             let at = entries_of(panel).iter().position(|row| *row == entry);
             panel
-                .value(at.expect("the strip shows the row"))
+                .value(at.expect("the drawer shows the row"))
                 .to_string()
         };
-        let mut panel = QuickAccess::new();
+        let mut panel = Drawers::new();
         let game = Opening {
             saved: true,
             input_map: Some("Keyboard (WASD)"),
-            ..Opening::bare(Strip::QuickAccess, Over::Tab(TabMode::Game))
+            ..Opening::bare(Drawer::QuickAccess, Over::Tab(TabMode::Game))
         };
         panel.open(&game, &AppConfig::default());
         assert!(panel.saved);
@@ -1984,7 +1984,7 @@ mod tests {
             .rows()
             .iter()
             .position(|row| row.entry == Entry::InputMap)
-            .expect("the game's strip carries the input map");
+            .expect("the game's drawer carries the input map");
         assert_eq!(panel.value(at), "Keyboard (WASD)");
     }
 

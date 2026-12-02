@@ -7,10 +7,10 @@ use super::search_picker::{search_button, SearchEngines};
 use super::theme;
 use super::OskCaret;
 use crate::browser::{BrowserCommand, BrowserState};
-use crate::command::{AppCommand, HubAction, QuickAccessAction};
+use crate::command::{AppCommand, DrawerAction, HubAction};
 use crate::config::ToolbarPosition;
+use crate::overlay::drawer::Drawer;
 use crate::overlay::hub::Section;
-use crate::overlay::quick_access::Strip;
 use egui_phosphor::bold;
 use egui_sdl2::egui::{self, Vec2};
 use std::f32::consts::FRAC_1_SQRT_2;
@@ -368,11 +368,9 @@ fn toolbar_contents(
             ui.set_min_height(ROW_H);
             // In the corner Quick Tabs opens from, the easiest place for a
             // thumb to find.
-            let quick_tabs = icon(super::quick_access::strip_icon(Strip::QuickTabs));
+            let quick_tabs = icon(super::drawer::drawer_icon(Drawer::QuickTabs));
             if ui.add(new_toolbar_button(quick_tabs)).clicked() {
-                commands.push(AppCommand::QuickAccess(QuickAccessAction::Toggle(
-                    Strip::QuickTabs,
-                )));
+                commands.push(AppCommand::Drawer(DrawerAction::Toggle(Drawer::QuickTabs)));
             }
             if ui.add(new_toolbar_button(icon(bold::ARROW_LEFT))).clicked() {
                 commands.push(AppCommand::Browser(BrowserCommand::Back));
@@ -393,10 +391,10 @@ fn toolbar_contents(
                 |ui| {
                     // A freshly allocated ui does not inherit the row's floor.
                     ui.set_min_height(ROW_H);
-                    let access = icon(super::quick_access::strip_icon(Strip::QuickAccess));
+                    let access = icon(super::drawer::drawer_icon(Drawer::QuickAccess));
                     if ui.add(new_toolbar_button(access)).clicked() {
-                        commands.push(AppCommand::QuickAccess(QuickAccessAction::Toggle(
-                            Strip::QuickAccess,
+                        commands.push(AppCommand::Drawer(DrawerAction::Toggle(
+                            Drawer::QuickAccess,
                         )));
                     }
                     if inputs.downloads != Chip::Hidden

@@ -12,8 +12,8 @@ use crate::{
     config::ControlsConfig,
     event::gamepad::labelled_pad,
     event::window::handle_window,
+    overlay::drawer::Drawer,
     overlay::osk::PadInput,
-    overlay::quick_access::Strip,
     platform::window::AppWindow,
     ui::{AppUi, Focus},
 };
@@ -261,16 +261,16 @@ impl AppEventHandler {
         self.gamepad.reset(commands);
     }
 
-    /// How the pad reaches each strip in Game Mode; none where this device has
+    /// How the pad reaches each drawer in Game Mode; none where this device has
     /// no pad to name.
-    pub fn game_strip_gestures(&self) -> Vec<(PadGesture, Strip)> {
+    pub fn game_drawer_gestures(&self) -> Vec<(PadGesture, Drawer)> {
         if !self.has_pad() {
             return vec![];
         }
         self.game_reserved
             .iter()
             .filter_map(|&(gesture, action)| match action {
-                Action::QuickAccess => Some((gesture, Strip::QuickAccess)),
+                Action::QuickAccess => Some((gesture, Drawer::QuickAccess)),
                 _ => None,
             })
             .collect()
@@ -1057,9 +1057,9 @@ mod tests {
     /// Quick Tabs does not open over a game, so the game keeps its pad.
     #[test]
     fn the_mode_reserves_quick_access_alone() {
-        let strips = game_reserved(&bindings::default_store(), false);
+        let drawers = game_reserved(&bindings::default_store(), false);
         assert_eq!(
-            strips
+            drawers
                 .iter()
                 .filter(|(_, action)| *action != Action::Quit)
                 .count(),

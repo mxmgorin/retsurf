@@ -13,8 +13,8 @@
 use super::super::{App, AppCommand};
 use crate::config::{js_preset, overlay, AppConfig, HomeSort};
 use crate::data::bookmarks::{self, Launch};
+use crate::overlay::drawer::{Drawer, Entry, HomeTile, OptionsRow, OptionsText};
 use crate::overlay::osk::OskCommand;
-use crate::overlay::quick_access::{Entry, HomeTile, OptionsRow, OptionsText, Strip};
 use crate::ui::{bookmark_label, Toast};
 use egui_phosphor::bold;
 
@@ -207,8 +207,8 @@ impl App {
     /// holds as its own.
     pub(super) fn refresh_access(&mut self) {
         let overrides = self.site_overrides();
-        self.ui.quick_access.set_overrides(overrides);
-        self.ui.quick_access.refresh(&self.config);
+        self.ui.drawers.set_overrides(overrides);
+        self.ui.drawers.refresh(&self.config);
         self.refresh_options();
     }
 
@@ -229,7 +229,7 @@ impl App {
     /// Stop running the bookmark: out of Game Mode, the global `[game_mode]`
     /// back, and the tab on Home, which frees the page.
     pub(super) fn exit_launch(&mut self, out: &mut Vec<AppCommand>) {
-        self.ui.quick_access.close();
+        self.ui.drawers.close();
         self.end_launch();
         self.open_url(crate::browser::HOME_URL.to_string(), out);
     }
@@ -261,7 +261,7 @@ impl App {
         }
         // A site no longer launched may match another bookmark.
         self.sync_site(out);
-        self.open_strip(Strip::QuickAccess);
+        self.open_drawer(Drawer::QuickAccess);
     }
 
     /// Open Quick Access on the Home tile at `tile`, the grid's own
@@ -281,7 +281,7 @@ impl App {
         let tile = at.map(|at| self.home_tile(at));
         let launched = self.browser.launched().and(self.site_name());
         self.ui
-            .quick_access
+            .drawers
             .open_home(tile, launched.as_deref(), &self.config);
         self.refresh_options();
     }
@@ -311,7 +311,7 @@ impl App {
 
     /// The index in the store of the bookmark the options are open on.
     fn options_bookmark(&self) -> Option<usize> {
-        let id = self.ui.quick_access.bookmark_id()?;
+        let id = self.ui.drawers.bookmark_id()?;
         self.ui.hub.bookmarks.position(id)
     }
 
@@ -326,7 +326,7 @@ impl App {
             bookmark.launch.label(),
             bookmark.reader,
         );
-        let menu = &mut self.ui.quick_access;
+        let menu = &mut self.ui.drawers;
         menu.set_value(Entry::Options(OptionsRow::Tags), tags);
         menu.set_value(Entry::Options(OptionsRow::LaunchAs), launch.to_string());
         menu.set_flag(Entry::Options(OptionsRow::Reader), reader);
@@ -352,7 +352,7 @@ impl App {
                     }
                     false => self.run_tab_as(at, next, out),
                 }
-                self.ui.quick_access.select_entry(Entry::Options(row));
+                self.ui.drawers.select_entry(Entry::Options(row));
             }
             OptionsRow::Reader => {
                 let reader = !bookmark.reader;
@@ -373,7 +373,7 @@ impl App {
     /// Activate a row of the bookmark's options.
     pub(super) fn options_row(&mut self, row: OptionsRow, out: &mut Vec<AppCommand>) {
         let Some(at) = self.options_bookmark() else {
-            self.ui.quick_access.close();
+            self.ui.drawers.close();
             return;
         };
         let bookmark = &self.ui.hub.bookmarks.all()[at];
@@ -390,10 +390,10 @@ impl App {
             OptionsRow::MoveLeft => self.move_bookmark(at, -1),
             OptionsRow::MoveRight => self.move_bookmark(at, 1),
             OptionsRow::Remove => {
-                if bookmark.has_settings() && !self.ui.quick_access.confirm(Entry::Options(row)) {
+                if bookmark.has_settings() && !self.ui.drawers.confirm(Entry::Options(row)) {
                     return;
                 }
-                self.ui.quick_access.close();
+                self.ui.drawers.close();
                 self.drop_bookmark(at);
             }
         }
@@ -401,13 +401,13 @@ impl App {
 
     /// Hand the keyboard `text` to edit for the bookmark's `what`.
     fn ask_options_text(&mut self, what: OptionsText, text: String, out: &mut Vec<AppCommand>) {
-        self.ui.quick_access.start_naming(what, text);
+        self.ui.drawers.start_naming(what, text);
         self.ui.osk(OskCommand::Show, &self.browser, out);
     }
 
     /// Apply `text` as the name or the tags the bookmark's options asked for.
     pub(super) fn options_text(&mut self, text: &str) {
-        let (Some(what), Some(at)) = (self.ui.quick_access.take_naming(), self.options_bookmark())
+        let (Some(what), Some(at)) = (self.ui.drawers.take_naming(), self.options_bookmark())
         else {
             return;
         };

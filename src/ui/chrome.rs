@@ -129,9 +129,9 @@ impl AppUi {
         let typing = match chrome_hidden.home {
             // Home without a bar has its own field; only the address brings the bar.
             true => address,
-            // Nor do the edge strips, nor a launched bookmark, which has no bar.
+            // Nor do the edge drawers, nor a launched bookmark, which has no bar.
             false => {
-                !matches!(self.focus(), Focus::Page | Focus::QuickAccess)
+                !matches!(self.focus(), Focus::Page | Focus::Drawer)
                     && !chrome_hidden.game_mode
                     && !chrome_hidden.launched
             }

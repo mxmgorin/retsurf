@@ -62,7 +62,7 @@ impl App {
                 self.close_tab_at(self.browser.active_tab());
                 self.ui.toast(Toast::new(bold::X, "Tab closed"));
             }
-            AppCommand::QuickAccess(action) => self.quick_access_action(action, out),
+            AppCommand::Drawer(action) => self.drawer_action(action, out),
             AppCommand::GameInputMaps(action) => self.input_maps_action(action, out),
             AppCommand::GameMapEdit(action) => self.map_edit_action(action, out),
             AppCommand::Prompt(action) => match action {
@@ -620,7 +620,7 @@ impl App {
             HomeAction::StepSort(delta) => {
                 let sort = self.config.home.bookmarks.sort.step(*delta);
                 self.set_home_view(|view| view.sort = sort);
-                // Nothing on the page names the order; the strip and Settings do.
+                // Nothing on the page names the order; the drawer and Settings do.
                 let toast = Toast::new(bold::SORT_ASCENDING, format!("Sort: {}", sort.label()));
                 self.ui.toast(toast);
             }

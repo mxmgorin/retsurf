@@ -25,8 +25,8 @@ pub enum Focus {
     UpdateNotice,
     /// The Hub (Tabs / Bookmarks / History / Downloads).
     Hub,
-    /// Quick Access, beside the page or the still-running game.
-    QuickAccess,
+    /// A drawer, beside the page or the still-running game.
+    Drawer,
     /// Its map list and one map's rows, opened from it.
     GameInputMaps,
     /// Its map editor, opened from a map.
@@ -47,7 +47,7 @@ impl Focus {
     /// Exhaustive so a new variant must place itself.
     pub fn is_game_screen(self) -> bool {
         match self {
-            Focus::QuickAccess | Focus::GameInputMaps | Focus::GameMapEdit => true,
+            Focus::Drawer | Focus::GameInputMaps | Focus::GameMapEdit => true,
             Focus::Osk
             | Focus::Prompt
             | Focus::UpdateNotice
@@ -65,7 +65,7 @@ impl Focus {
         match self {
             Focus::Settings
             | Focus::UpdateNotice
-            | Focus::QuickAccess
+            | Focus::Drawer
             | Focus::GameInputMaps
             | Focus::GameMapEdit => true,
             Focus::Osk | Focus::Prompt | Focus::Hub | Focus::Hints | Focus::Home | Focus::Page => {
@@ -112,8 +112,8 @@ impl AppUi {
             Focus::UpdateNotice
         } else if self.hub.visible {
             Focus::Hub
-        } else if self.quick_access.visible {
-            Focus::QuickAccess
+        } else if self.drawers.visible {
+            Focus::Drawer
         } else if self.input_maps.visible() {
             Focus::GameInputMaps
         } else if self.map_edit.visible() {
@@ -140,7 +140,7 @@ impl AppUi {
             // A map being renamed or copied: the keyboard types its name.
             Focus::GameInputMaps if self.input_maps.naming().is_some() => OskDest::GameName,
             // A bookmark being renamed or tagged from its options.
-            Focus::QuickAccess if self.quick_access.naming().is_some() => OskDest::OptionsText,
+            Focus::Drawer if self.drawers.naming().is_some() => OskDest::OptionsText,
             // A layer being added or renamed in the map editor.
             Focus::GameMapEdit if self.map_edit.naming().is_some() => OskDest::LayerName,
             Focus::Settings if self.settings.engine_typing() => OskDest::SearchEngine,
@@ -170,7 +170,7 @@ impl AppUi {
                 OskTarget::GameName(self.input_maps.naming_text_mut().expect("naming"))
             }
             OskDest::OptionsText => OskTarget::OptionsText(
-                self.quick_access
+                self.drawers
                     .naming_text_mut()
                     .expect("OptionsText is routed only while the menu names a bookmark"),
             ),

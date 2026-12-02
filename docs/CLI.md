@@ -9,7 +9,7 @@ retsurf [--game-mode | --kiosk] [PATH | --open ID]
 | `PATH` | Open a local game folder (its `index.html`) or an HTML file. |
 | `--open ID` | Open the bookmark `bookmarks/ID.toml` as it asks: a site, an app or a game. |
 | `--game-mode` | Start in Game Mode, before the page loads. |
-| `--kiosk` | Run PATH or the bookmark as a game alone: Game Mode with no strips, Hub or toasts. Needs PATH or `--open`. |
+| `--kiosk` | Run PATH or the bookmark as a game alone: Game Mode with no drawers, Hub or toasts. Needs PATH or `--open`. |
 | `-h`, `--help` / `-V`, `--version` | Print the usage or the version. |
 
 A folder is served as `http://<folder-name>.localhost/`, with its own saves (localStorage,

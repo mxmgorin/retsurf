@@ -5,9 +5,9 @@
 
 use crate::browser::BrowserCommand;
 use crate::data::bookmarks::Filter;
+use crate::overlay::drawer::{AccessSection, Drawer};
 use crate::overlay::hub::Section;
 use crate::overlay::osk::{OskCommand, PadInput};
-use crate::overlay::quick_access::{AccessSection, Strip};
 use crate::overlay::settings::SettingsSection;
 use crate::overlay::update_notice::Choice;
 
@@ -29,8 +29,8 @@ pub enum AppCommand {
     FocusAddressBar,
     /// Close the focused tab. Closing the last one leaves a fresh tab open.
     CloseTab,
-    /// An action on Quick Access (see [`crate::overlay::quick_access`]).
-    QuickAccess(QuickAccessAction),
+    /// An action on a drawer (see [`crate::overlay::drawer`]).
+    Drawer(DrawerAction),
     /// An action on its input-map screens (see [`crate::overlay::game::input_maps`]).
     GameInputMaps(GameInputMapsAction),
     /// An action on its map editor (see [`crate::overlay::game::map_edit`]).
@@ -57,7 +57,7 @@ impl AppCommand {
             | AppCommand::Input(_)
             | AppCommand::Prompt(_)
             | AppCommand::UpdateNotice(_)
-            | AppCommand::QuickAccess(_)
+            | AppCommand::Drawer(_)
             | AppCommand::GameInputMaps(_)
             | AppCommand::GameMapEdit(_) => true,
             AppCommand::Browser(_)
@@ -86,7 +86,7 @@ impl AppCommand {
             | AppCommand::ToggleBookmark
             | AppCommand::FocusAddressBar
             | AppCommand::CloseTab
-            | AppCommand::QuickAccess(_)
+            | AppCommand::Drawer(_)
             | AppCommand::GameInputMaps(_)
             | AppCommand::GameMapEdit(_)
             | AppCommand::Settings(_)
@@ -123,13 +123,13 @@ pub enum HomeAction {
     Open(usize),
 }
 
-/// Actions on Quick Access. `Click` carries its target row; the rest act on
+/// Actions on a drawer. `Click` carries its target row; the rest act on
 /// the focused one.
 #[derive(Clone)]
-pub enum QuickAccessAction {
-    /// Open a strip, or close it when it is up.
-    Toggle(Strip),
-    /// Close the strip.
+pub enum DrawerAction {
+    /// Open a drawer, or close it when it is up.
+    Toggle(Drawer),
+    /// Close the drawer.
     Close,
     /// Act on the focused row.
     Activate,
@@ -365,8 +365,8 @@ mod tests {
         }
         // The mode's own controls, and what the loop needs whatever is on screen.
         for command in [
-            AppCommand::QuickAccess(QuickAccessAction::Toggle(Strip::QuickAccess)),
-            AppCommand::QuickAccess(QuickAccessAction::Activate),
+            AppCommand::Drawer(DrawerAction::Toggle(Drawer::QuickAccess)),
+            AppCommand::Drawer(DrawerAction::Activate),
             AppCommand::Input(InputCommand::Cancel),
             AppCommand::Prompt(PromptAction::Cancel),
             AppCommand::Shutdown,

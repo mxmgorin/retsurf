@@ -404,7 +404,7 @@ mod tests {
     fn settings_keeps_its_way_out_and_mutes_what_it_covers() {
         let opens_access = |out: Vec<AppCommand>| {
             out.iter()
-                .any(|command| matches!(command, AppCommand::QuickAccess(_)))
+                .any(|command| matches!(command, AppCommand::Drawer(_)))
         };
         assert!(opens_access(tap(Pad::Start, false)));
         assert!(!opens_access(tap(Pad::Start, true)));

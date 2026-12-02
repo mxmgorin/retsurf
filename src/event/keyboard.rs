@@ -371,7 +371,7 @@ mod tests {
             Focus::Prompt,
             Focus::UpdateNotice,
             Focus::Hub,
-            Focus::QuickAccess,
+            Focus::Drawer,
             Focus::GameInputMaps,
             Focus::GameMapEdit,
             Focus::Settings,

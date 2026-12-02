@@ -15,11 +15,11 @@ use super::svg::SvgTexture;
 use super::theme::{palette, ROW_FONT};
 use super::wordmark;
 use super::OskCaret;
-use crate::command::{AppCommand, HomeAction, HubAction, InputCommand, QuickAccessAction};
+use crate::command::{AppCommand, DrawerAction, HomeAction, HubAction, InputCommand};
 use crate::config::{HomeLayout, HomeSearch, HomeSize};
 use crate::data::bookmarks::{Bookmark, Filter, Launch};
+use crate::overlay::drawer::Drawer;
 use crate::overlay::home::Home;
-use crate::overlay::quick_access::Strip;
 use egui_phosphor::bold;
 use egui_sdl2::egui;
 
@@ -81,9 +81,9 @@ pub(super) struct HomeView<'a> {
     /// at the bottom rises above it.
     pub keys_top: Option<f32>,
     pub filter_row: FilterRow<'a>,
-    /// Whether the page carries the toolbar's strip buttons, for a page
+    /// Whether the page carries the toolbar's drawer buttons, for a page
     /// without a toolbar.
-    pub strip_buttons: bool,
+    pub drawer_buttons: bool,
     /// The footer's hints; empty draws no footer.
     pub footer: &'a [FooterHint],
 }
@@ -425,7 +425,7 @@ pub(super) fn add_home(
                                     Mark::None => {}
                                 }
                                 ui.add_space(gap_top);
-                                let buttons = view.strip_buttons;
+                                let buttons = view.drawer_buttons;
                                 if view.search == HomeSearch::Top {
                                     add_search_bar(
                                         ui,
@@ -469,7 +469,7 @@ pub(super) fn add_home(
                         let builder = egui::UiBuilder::new()
                             .max_rect(rect)
                             .layout(egui::Layout::top_down(egui::Align::Center));
-                        let buttons = view.strip_buttons;
+                        let buttons = view.drawer_buttons;
                         ui.scope_builder(builder, |ui| {
                             add_search_bar(
                                 ui,
@@ -514,7 +514,7 @@ const BAR_RADIUS: f32 = 10.0;
 const BAR_MARGIN_X: i8 = 6;
 /// The search bar's widest stroke.
 const BAR_STROKE: f32 = 2.0;
-/// A strip button's side, inside the bar or at the filter row's ends.
+/// A drawer button's side, inside the bar or at the filter row's ends.
 const STRIP_BUTTON: f32 = 32.0;
 /// The bar's thin lines: its idle stroke and its dividers.
 const LINE_W: f32 = 1.0;
@@ -556,7 +556,7 @@ fn add_footer(ui: &mut egui::Ui, row: egui::Rect, footer: &[FooterHint]) -> f32 
 const STACK_SALT: &str = "home_stack";
 pub(super) const FILTERS_SALT: &str = "home_filters";
 
-/// The search bar: the field, between the toolbar's strip buttons when
+/// The search bar: the field, between the toolbar's drawer buttons when
 /// `buttons` (Quick Tabs at the left, Quick Access at the right, as the toolbar
 /// has them), all in one frame that lights while the field is selected.
 fn add_search_bar(
@@ -587,7 +587,7 @@ fn add_search_bar(
         ui.set_height(BAR_H);
         ui.horizontal_centered(|ui| {
             if buttons {
-                strip_button(ui, Strip::QuickTabs, commands);
+                drawer_button(ui, Drawer::QuickTabs, commands);
                 divider(ui);
             }
             let glass = font(FIELD_FONT * GLASS_SHARE);
@@ -600,7 +600,7 @@ fn add_search_bar(
             add_search(ui, home, &engines.hint, field_w, osk_caret, commands);
             if buttons {
                 divider(ui);
-                strip_button(ui, Strip::QuickAccess, commands);
+                drawer_button(ui, Drawer::QuickAccess, commands);
             }
         });
     });
@@ -615,9 +615,9 @@ fn divider(ui: &mut egui::Ui) {
     ui.painter().vline(rect.center().x, rect.y_range(), stroke);
 }
 
-/// The frameless button that opens `strip`, lit when hovered.
-fn strip_button(ui: &mut egui::Ui, strip: Strip, commands: &mut Vec<AppCommand>) {
-    let icon = super::quick_access::strip_icon(strip);
+/// The frameless button that opens `drawer`, lit when hovered.
+fn drawer_button(ui: &mut egui::Ui, drawer: Drawer, commands: &mut Vec<AppCommand>) {
+    let icon = super::drawer::drawer_icon(drawer);
     let size = egui::vec2(STRIP_BUTTON, STRIP_BUTTON);
     let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
     let color = if resp.hovered() {
@@ -629,7 +629,7 @@ fn strip_button(ui: &mut egui::Ui, strip: Strip, commands: &mut Vec<AppCommand>)
     ui.painter()
         .text(rect.center(), center, icon, font(FIELD_FONT), color);
     if resp.clicked() {
-        commands.push(AppCommand::QuickAccess(QuickAccessAction::Toggle(strip)));
+        commands.push(AppCommand::Drawer(DrawerAction::Toggle(drawer)));
     }
 }
 
@@ -706,7 +706,7 @@ const MARK_SCALE: f32 = 0.85;
 /// The mark's glyph, as a share of its radius.
 const MARK_GLYPH: f32 = 1.2;
 
-/// The filter row: the filters centred; with `buttons`, the strip buttons at
+/// The filter row: the filters centred; with `buttons`, the drawer buttons at
 /// either end. Returns the filter clicked.
 pub(super) fn add_filter_row<'a>(
     ui: &mut egui::Ui,
@@ -724,7 +724,7 @@ pub(super) fn add_filter_row<'a>(
         |ui| {
             ui.spacing_mut().item_spacing.x = FILTER_GAP;
             if buttons {
-                strip_button(ui, Strip::QuickAccess, commands);
+                drawer_button(ui, Drawer::QuickAccess, commands);
             }
             ui.allocate_ui_with_layout(
                 egui::vec2(ui.available_width(), FILTER_H),
@@ -732,7 +732,7 @@ pub(super) fn add_filter_row<'a>(
                 |ui| {
                     ui.spacing_mut().item_spacing.x = FILTER_GAP;
                     if buttons {
-                        strip_button(ui, Strip::QuickTabs, commands);
+                        drawer_button(ui, Drawer::QuickTabs, commands);
                     }
                     if row.filters.len() > 1 {
                         clicked = add_filters(ui, row);
