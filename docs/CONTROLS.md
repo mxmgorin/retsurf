@@ -34,13 +34,13 @@ is on Ctrl, so pages get all plain keys:
 | `ctrl+b` | bookmark | `ctrl+t` / `ctrl+w` | new / close tab |
 | `ctrl+h` | home | `ctrl+tab` / `ctrl+shift+tab` | next / previous tab |
 | `ctrl+e` | reader view | `ctrl+=` / `ctrl+-` / `ctrl+0` | zoom in / out / reset |
-| `ctrl+m` | Menu | `ctrl+f` | link hints |
+| `ctrl+m` | Quick Tabs | `ctrl+f` | link hints |
 | `ctrl+l` | address bar | `ctrl+,` | settings |
 | `ctrl+alt+a` | Quick Access | arrows | overlay navigation |
 
 In an open overlay and on Home the plain arrows always navigate, whatever they are bound to.
 
-**Actions**: `confirm`, `cancel`, `menu` (Menu), `quick_access` (Quick Access, the way
+**Actions**: `confirm`, `cancel`, `quick_tabs` (Quick Tabs), `quick_access` (Quick Access, the way
 in and out of Game Mode), `settings`, `osk` (on-screen keyboard), `quit`, `prev` / `next`
 (a section in the Hub, Settings or Quick Access, else history), `home`, `address`, `link_hints`, `nav_up` / `nav_down` / `nav_left` / `nav_right`
 (a step in the open overlay or on Home, else the key goes to the page), `cursor_up` / `cursor_down` /
@@ -66,7 +66,7 @@ Move left / right shows only in the manual sort. Tags are typed comma-separated.
 Access on Home opens on the focused bookmark's rows; its Home section holds Sort, Layout
 and Size. Without the toolbar
 (`[home] toolbar = false`) the ends of the search bar (of the filters, with no search
-field) open Menu and Quick Access; with a pad, the footer names what the buttons do.
+field) open Quick Tabs and Quick Access; with a pad, the footer names what the buttons do.
 
 ## Game Mode input maps (`input_maps/*.toml`)
 

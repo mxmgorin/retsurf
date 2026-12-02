@@ -557,7 +557,7 @@ const STACK_SALT: &str = "home_stack";
 pub(super) const FILTERS_SALT: &str = "home_filters";
 
 /// The search bar: the field, between the toolbar's strip buttons when
-/// `buttons` (Menu at the left, Quick Access at the right, as the toolbar
+/// `buttons` (Quick Tabs at the left, Quick Access at the right, as the toolbar
 /// has them), all in one frame that lights while the field is selected.
 fn add_search_bar(
     ui: &mut egui::Ui,
@@ -587,7 +587,7 @@ fn add_search_bar(
         ui.set_height(BAR_H);
         ui.horizontal_centered(|ui| {
             if buttons {
-                strip_button(ui, Strip::Menu, commands);
+                strip_button(ui, Strip::QuickTabs, commands);
                 divider(ui);
             }
             let glass = font(FIELD_FONT * GLASS_SHARE);
@@ -732,7 +732,7 @@ pub(super) fn add_filter_row<'a>(
                 |ui| {
                     ui.spacing_mut().item_spacing.x = FILTER_GAP;
                     if buttons {
-                        strip_button(ui, Strip::Menu, commands);
+                        strip_button(ui, Strip::QuickTabs, commands);
                     }
                     if row.filters.len() > 1 {
                         clicked = add_filters(ui, row);

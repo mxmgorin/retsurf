@@ -1,11 +1,7 @@
-//! Rendering of the edge strips (state lives in [`crate::overlay::quick_access`]):
-//! Quick Access at the right edge and Menu at the left, each full height
-//! with no backdrop dim, so the page or game beside it shows what a quick row
-//! just changed. Up/Down move, A / Left/Right act on the focused row, B or a tap
-//! beside the strip closes. With button hints on, a footer names what the
-//! buttons do on the focused row. The brand horizon sits at the strip's bottom
-//! wherever the rows leave it room. Quick Access's sections switch on a section
-//! bar at its top, as the Hub's and Settings' do.
+//! Rendering of the edge strips, whose state lives in
+//! [`crate::overlay::quick_access`]. A strip runs full height without dimming
+//! the page, so the page shows what a row just changed; Quick Access tops its
+//! rows with a section bar.
 
 use crate::browser::HOME_URL;
 use crate::command::{AppCommand, QuickAccessAction};
@@ -99,7 +95,7 @@ pub(in crate::ui) fn add_quick_access(
     // Each on the side of the button that opens it.
     let left = match panel.strip() {
         Strip::QuickAccess => screen.right() - outer,
-        Strip::Menu => screen.left(),
+        Strip::QuickTabs => screen.left(),
     };
     add_backdrop(ctx, screen, commands);
     let footer_id = egui::Id::new("quick_access_footer_h");
@@ -282,7 +278,7 @@ fn add_close(ui: &mut egui::Ui, row: egui::Rect, selected: bool) -> egui::Respon
 /// The glyph of the button that opens `strip`.
 pub(super) fn strip_icon(strip: Strip) -> &'static str {
     match strip {
-        Strip::Menu => bold::SIDEBAR_SIMPLE,
+        Strip::QuickTabs => bold::SIDEBAR_SIMPLE,
         Strip::QuickAccess => bold::DOTS_THREE,
     }
 }
@@ -482,7 +478,7 @@ mod tests {
             Over::Tab(TabMode::Game),
             Over::Home,
         ];
-        for strip in [Strip::QuickAccess, Strip::Menu] {
+        for strip in [Strip::QuickAccess, Strip::QuickTabs] {
             for over in overs {
                 let global = AppConfig::default();
                 let site = SiteHead {

@@ -20,22 +20,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `[controls]` keys renamed, old values reset to defaults: `osk_nav_threshold` is `nav_threshold`, `osk_nav_initial_delay_ms` is `nav_initial_delay_ms`, `osk_nav_repeat_ms` is `nav_repeat_ms`, `hint_badges` is `hint_codes` (Settings > Controls > Hint codes)
 - Bookmark `launch = "browser"` is `launch = "site"`; files with the old value still open as a site
 - The `hints` action is `link_hints`; a binding to the old name is skipped and the action gets its defaults
+- The `menu` action is `quick_tabs`; a binding to the old name is skipped and the action gets its defaults
 - Settings > Controls: Stick threshold, Repeat delay and Repeat rate are in their own Navigation group
 - Settings: the Gaming tab is Game Mode, after Controls, with Picture and Compatibility groups and a line on how to turn the mode on
-- Menu lists the open tabs and does not open in Game Mode
-- Menu opens from a sidebar icon, in the toolbar and on Home's search bar
+- Menu is Quick Tabs: it lists the open tabs and does not open in Game Mode
+- Quick Tabs opens from a sidebar icon, in the toolbar and on Home's search bar
 - Hub: the Tabs icon is a stack of browser windows
-- Menu and Quick Access show a scroll bar when their rows run past the screen
+- Quick Tabs and Quick Access show a scroll bar when their rows run past the screen
 - Quit retsurf is Quit
-- Menu: the address row shows the page's address and site icon and stands in for its tab, which X closes; the tabs listed are the others
-- Menu: a cross on each tab row closes it with a click or a tap
+- Quick Tabs: the address row shows the page's address and site icon and stands in for its tab, which X closes; the tabs listed are the others
+- Quick Tabs: a cross on each tab row closes it with a click or a tap
 - The UI grows less on larger screens and no longer with a window's width: 1280x720 gets the 640x480 size, 1920x1080 one and a half times it
 - Auto-hide toolbar slides in and out (at once with `software_render`); at the top it moves the page down instead of covering it
 - Hub rows are two lines: the title over the address, visit time or download status, beside a larger site icon
 - Hub section bar and Quick Access show download progress the way the toolbar does; the tab count shows only in the toolbar
-- Quick Access: rows in sections on a bar at the top, Menu's places among them; Launch as is not shown over a game
+- Quick Access: rows in sections on a bar at the top, Menu's former places among them; Launch as is not shown over a game
 - One bookmark icon in the Hub and Quick Access, filled for a bookmarked page; Quick Access shows it in place of Saved
-- New tab is a plus in the Hub and Menu
+- New tab is a plus in the Hub and Quick Tabs
 - Hub: New tab, Clear all and Clear finished are one-line rows that stay above the scrolling list; the tab grid has no New tab card
 - Quick Access on a Home tile: no Open row
 - Engine on Servo `main` as of 2026-11-26

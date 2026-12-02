@@ -371,7 +371,7 @@ fn url_without_scheme(url: &str) -> &str {
     url.split_once("://").map_or(url, |(_, rest)| rest)
 }
 
-/// A Hub section's icon, the same as the Menu row that opens it.
+/// A Hub section's icon, the same as the Quick Access row that opens it.
 pub(super) fn section_icon(section: Section) -> &'static str {
     match section {
         Section::Tabs => bold::BROWSERS,

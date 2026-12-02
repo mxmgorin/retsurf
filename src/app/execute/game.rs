@@ -36,7 +36,7 @@ impl App {
             return;
         }
         // Showing another tab would leave the game.
-        if strip == Strip::Menu && self.browser.in_game_mode() {
+        if strip == Strip::QuickTabs && self.browser.in_game_mode() {
             return;
         }
         // A strip would open under the Hub, so either gesture closes it.
@@ -235,7 +235,7 @@ impl App {
         };
         if let Some(index) = tab {
             self.close_tab_at(index);
-            self.open_strip(Strip::Menu);
+            self.open_strip(Strip::QuickTabs);
             let panel = &mut self.ui.quick_access;
             let rows = panel.rows();
             let tabs_end = rows.iter().position(|row| row.entry == Entry::NewTab);

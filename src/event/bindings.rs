@@ -61,8 +61,8 @@ action_table! {
         Confirm => "confirm", "Confirm",
         /// Cancel: close the open overlay, otherwise one step back.
         Cancel => "cancel", "Cancel",
-        /// Open / close Menu; also closes the Hub.
-        Menu => "menu", "Menu",
+        /// Open / close Quick Tabs; also closes the Hub.
+        QuickTabs => "quick_tabs", "Quick Tabs",
         /// Open the settings overlay (see [`crate::overlay::settings`]).
         Settings => "settings", "Settings",
         /// Toggle the on-screen keyboard / backspace while it's open.
@@ -233,7 +233,7 @@ impl Action {
             | Action::ScrollDown
             | Action::ScrollLeft
             | Action::ScrollRight => true,
-            Action::Menu
+            Action::QuickTabs
             | Action::QuickAccess
             | Action::Home
             | Action::Address
@@ -294,7 +294,9 @@ impl Action {
             Action::Home => AppCommand::Browser(BrowserCommand::Home),
             Action::Address => AppCommand::FocusAddressBar,
             Action::Reader => AppCommand::Browser(BrowserCommand::Reader),
-            Action::Menu => AppCommand::QuickAccess(QuickAccessAction::Toggle(Strip::Menu)),
+            Action::QuickTabs => {
+                AppCommand::QuickAccess(QuickAccessAction::Toggle(Strip::QuickTabs))
+            }
             Action::Settings => AppCommand::Settings(SettingsAction::Open),
             Action::Quit => AppCommand::Shutdown,
             Action::QuickAccess => {
@@ -364,8 +366,8 @@ fn default_gamepad_bindings() -> inputbind::Table {
         // X's hold stays with typing.
         ("hold:x", Action::Address),
         ("hold:y", Action::Bookmark),
-        // Defers: Menu opens on release.
-        ("select", Action::Menu),
+        // Defers: Quick Tabs opens on release.
+        ("select", Action::QuickTabs),
         ("select+l1", Action::TabPrev),
         ("select+r1", Action::TabNext),
         ("start+l1", Action::CloseTab),
@@ -388,7 +390,7 @@ fn default_keyboard_bindings() -> inputbind::Table {
         ("ctrl+b", Action::Bookmark),
         ("ctrl+h", Action::Home),
         ("ctrl+e", Action::Reader),
-        ("ctrl+m", Action::Menu),
+        ("ctrl+m", Action::QuickTabs),
         ("ctrl+l", Action::Address),
         ("ctrl+,", Action::Settings),
         ("ctrl+f", Action::LinkHints),

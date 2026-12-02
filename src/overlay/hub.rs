@@ -1,5 +1,5 @@
 //! The Hub: a full-screen overlay over the page with Tabs / Bookmarks / History /
-//! Downloads sections, opened from Menu's rows and the toolbar's chips.
+//! Downloads sections, opened from Quick Access's rows and the toolbar's chips.
 //! It owns the overlay state (whether it's shown, which section is active) and the
 //! Bookmarks, History, and Downloads stores. The central router ([`crate::app`])
 //! maps gamepad / keyboard / mouse input to section switches, selection moves,

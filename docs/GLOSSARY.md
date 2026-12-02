@@ -9,7 +9,7 @@ Each is one screen or mode with a name of its own, capitalized as the app writes
 | Name | What it is |
 | --- | --- |
 | **Home** | The built-in page that shows the bookmarks as tiles |
-| **Menu** | The strip at the left edge: the open tabs |
+| **Quick Tabs** | The strip at the left edge: the open tabs |
 | **Quick Access** | The strip at the right edge: actions on what is shown, the way in and out of Game Mode, and the rest of the browser |
 | **Hub** | The full-screen view of the browser's lists, a section for each |
 | **Settings** | The full-screen settings, a section for each area |
@@ -25,7 +25,7 @@ Kinds of things, written in lowercase.
 | **chip** | A small toolbar button that shows a state |
 | **indicator** | A count or progress beside what it counts |
 | **search picker** | The control that picks the search engine |
-| **strip** | Menu or Quick Access: a full-height column at a screen edge |
+| **strip** | Quick Tabs or Quick Access: a full-height column at a screen edge |
 | **section** | One part of the Hub, Settings or Quick Access |
 | **tab** | A browser tab |
 | **tile** | A bookmark as Home shows it |

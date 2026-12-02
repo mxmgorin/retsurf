@@ -104,7 +104,7 @@ The stock layout on a page. Every action can be rebound in Settings; see [Contro
 | Y, L3 | link hints · hold Y: bookmark the page |
 | L1 / R1 | back / forward · hold: Home / reload |
 | L2 / R2 | zoom out / in · both: reset |
-| Select | Menu · with L1 / R1: previous / next tab |
+| Select | Quick Tabs · with L1 / R1: previous / next tab |
 | Start | Quick Access · with L1 / R1: close / new tab |
 | Select + Start | quit |
 

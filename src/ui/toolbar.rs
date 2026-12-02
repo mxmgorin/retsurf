@@ -350,7 +350,7 @@ pub(super) struct ToolbarInputs<'a> {
     pub search_engines: &'a SearchEngines,
 }
 
-/// The toolbar row — nav buttons, address-bar field, and the Menu/tab/download
+/// The toolbar row — nav buttons, address-bar field, and the Quick Tabs/tab/download
 /// chips — laid out left-to-right. Shared by the space-reserving panel
 /// ([`add_toolbar`]) and the auto-hide overlay ([`add_toolbar_overlay`]).
 fn toolbar_contents(
@@ -366,12 +366,12 @@ fn toolbar_contents(
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
             ui.set_min_height(ROW_H);
-            // In the corner Menu opens from, the easiest place for a
+            // In the corner Quick Tabs opens from, the easiest place for a
             // thumb to find.
-            let menu = icon(super::quick_access::strip_icon(Strip::Menu));
-            if ui.add(new_toolbar_button(menu)).clicked() {
+            let quick_tabs = icon(super::quick_access::strip_icon(Strip::QuickTabs));
+            if ui.add(new_toolbar_button(quick_tabs)).clicked() {
                 commands.push(AppCommand::QuickAccess(QuickAccessAction::Toggle(
-                    Strip::Menu,
+                    Strip::QuickTabs,
                 )));
             }
             if ui.add(new_toolbar_button(icon(bold::ARROW_LEFT))).clicked() {

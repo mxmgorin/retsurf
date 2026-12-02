@@ -1,9 +1,9 @@
 //! Game Mode's translator: the pad and the keyboard drive the game, not the
 //! chrome. What each source sends is the active [`InputMap`]; a source with a
 //! target is withheld from the page's raw input (the `bool` returns here), so
-//! one press is never seen twice. The gestures that open Quick Access and Quick
-//! Menu are mirrored here as holds or chords, so the way out is the way in; their
-//! buttons are the game's again once a gesture has not happened.
+//! one press is never seen twice. The gesture that opens Quick Access is
+//! mirrored here as a hold or chord, so the way out is the way in; its button is
+//! the game's again once the gesture has not happened.
 
 use super::input_map::{ClickButton, Dir, InputMap, KeyTarget, Side, StickRole, Target};
 use crate::browser::AppBrowser;
@@ -951,7 +951,7 @@ mod tests {
     fn a_pad_shared_by_two_gestures_fires_each() {
         let map = InputMap::none(crate::event::test_key_names());
         let reserved = [
-            (PadGesture::Hold(Pad::Select), Action::Menu),
+            (PadGesture::Hold(Pad::Select), Action::QuickTabs),
             (PadGesture::Chord(Pad::Select, Pad::Start), Action::Quit),
         ];
         let mut input = GameInput::new(map, &ControlsConfig::default(), &reserved);

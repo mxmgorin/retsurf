@@ -1054,7 +1054,7 @@ mod tests {
         );
     }
 
-    /// Menu does not open over a game, so the game keeps its pad.
+    /// Quick Tabs does not open over a game, so the game keeps its pad.
     #[test]
     fn the_mode_reserves_quick_access_alone() {
         let strips = game_reserved(&bindings::default_store(), false);

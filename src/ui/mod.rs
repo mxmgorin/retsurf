@@ -183,11 +183,8 @@ fn page_icon_wants<'a>(
 ) -> Vec<(&'a str, Option<&'a Favicon>)> {
     let mut wanted = Vec::new();
     let tab = |t: &'a TabInfo| (t.url.as_str(), t.favicon.as_ref());
-    // Menu lists the tabs; Quick Access heads with the shown one.
-    match strip {
-        Some(Strip::Menu) => wanted.extend(tabs.iter().map(tab)),
-        Some(Strip::QuickAccess) => wanted.extend(tabs.iter().filter(|t| t.active).map(tab)),
-        None => {}
+    if strip == Some(Strip::QuickTabs) {
+        wanted.extend(tabs.iter().map(tab));
     }
     if hub.visible {
         match hub.section() {
@@ -301,7 +298,7 @@ pub struct AppUi {
     /// What the frame last built, and the one last drawn, show of the indicators.
     indicators_built: Indicators,
     indicators_drawn: Indicators,
-    /// The edge strips, Quick Access and Menu.
+    /// The edge strips, Quick Access and Quick Tabs.
     pub quick_access: QuickAccess,
     /// Game Mode's map list and one map's rows.
     pub input_maps: InputMaps,

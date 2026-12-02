@@ -143,11 +143,11 @@ mod tests {
     fn the_hint_names_the_bound_gestures_of_the_device_in_hand() {
         let keys = vec![
             ("ctrl+alt+a".to_string(), Strip::QuickAccess),
-            ("ctrl+m".to_string(), Strip::Menu),
+            ("ctrl+m".to_string(), Strip::QuickTabs),
         ];
         let pad = [
             (PadGesture::Hold(Pad::Start), Strip::QuickAccess),
-            (PadGesture::Hold(Pad::Select), Strip::Menu),
+            (PadGesture::Hold(Pad::Select), Strip::QuickTabs),
         ];
         // A shared verb is said once.
         assert_eq!(
@@ -157,7 +157,7 @@ mod tests {
                 key("Start"),
                 text("for Quick Access,"),
                 key("Select"),
-                text("for Menu"),
+                text("for Quick Tabs"),
             ])
         );
         assert_eq!(
@@ -176,7 +176,7 @@ mod tests {
         assert_eq!(game_mode_hint(&pad[..1], &[], true).parts.len(), 3);
         let mixed = [
             (PadGesture::Hold(Pad::Start), Strip::QuickAccess),
-            (PadGesture::Chord(Pad::Select, Pad::Y), Strip::Menu),
+            (PadGesture::Chord(Pad::Select, Pad::Y), Strip::QuickTabs),
         ];
         let parts = game_mode_hint(&mixed, &[], false).parts;
         assert_eq!(
