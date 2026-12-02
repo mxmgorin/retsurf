@@ -39,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New tab is a plus in the Hub and Quick Tabs
 - Hub: New tab, Clear all and Clear finished are one-line rows that stay above the scrolling list; the tab grid has no New tab card
 - Quick Access on a Home tile: no Open row
-- Engine on Servo `main` as of 2026-11-26
+- Engine on Servo `main` as of 2026-12-02
 - ResizeObserver always on, `[experimental] resize_observer` removed
 - Faster promise chains and async functions, canvas text and PNG decoding
 - Faster page scripts and layout on Android
