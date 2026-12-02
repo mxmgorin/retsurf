@@ -332,8 +332,8 @@ struct Action<'a> {
     tone: Tone,
 }
 
-/// A section's action pinned over its list as the section's first row, ruled off
-/// from the list scrolling under it; returns whether it was clicked.
+/// A section's action pinned over its list as the section's first row; returns
+/// whether it was clicked.
 fn pinned_action(
     ui: &mut egui::Ui,
     width: f32,
@@ -349,8 +349,46 @@ fn pinned_action(
     } = action;
     let resp = action_row(ui, width, selected, glyph, label, note, tone);
     follow_pointer(&resp, &resp, selected, 0, commands);
-    panel::divider(ui, width);
     resp.clicked()
+}
+
+/// The strip under a pinned row that rows scrolled up fade out in.
+const FADE_H: f32 = ROW_GAP * 3.0;
+
+/// A section's list; where `pinned`, its rows fade out as they scroll up under
+/// the row pinned above it.
+fn add_list(
+    ui: &mut egui::Ui,
+    screen: egui::Rect,
+    foot: f32,
+    pinned: bool,
+    add_rows: impl FnOnce(&mut egui::Ui),
+) {
+    let out = section_scroll(ui, screen, foot).show(ui, |ui| {
+        if pinned {
+            ui.add_space(FADE_H);
+        }
+        add_rows(ui);
+    });
+    if pinned {
+        let view = out.inner_rect;
+        let strip = egui::Rect::from_min_size(view.min, egui::vec2(view.width(), FADE_H));
+        fade_out(ui.painter(), strip);
+    }
+}
+
+/// Paints `strip` from the panel's fill along its top edge to clear along its bottom.
+fn fade_out(painter: &egui::Painter, strip: egui::Rect) {
+    let fill = palette().panel_fill;
+    let clear = egui::Color32::TRANSPARENT;
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(strip.left_top(), fill);
+    mesh.colored_vertex(strip.right_top(), fill);
+    mesh.colored_vertex(strip.left_bottom(), clear);
+    mesh.colored_vertex(strip.right_bottom(), clear);
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(1, 2, 3);
+    painter.add(mesh);
 }
 
 /// The Tabs section's New tab row, pinned over the tabs.
@@ -492,7 +530,7 @@ pub(super) fn add_hub(
         if let Some(section) = clicked {
             commands.push(AppCommand::Hub(HubAction::SetSection(section)));
         }
-        ui.add_space(ROW_GAP * 2.0);
+        panel::divider(ui, ui.available_width());
         let foot = match button_hints {
             true => panel::footer_room(ui, PANEL_ID),
             false => 0.0,
@@ -557,7 +595,7 @@ fn add_tabs_section(
     let selected = hub.tab_selected();
     let full_w = screen.width() - SIDES;
     new_tab_row(ui, full_w, selected == 0, commands);
-    section_scroll(ui, screen, foot).show(ui, |ui| {
+    add_list(ui, screen, foot, true, |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         for (i, tab) in tabs.iter().enumerate() {
             let sel = selected == i + 1; // index 0 is the "+ New tab" button
@@ -668,7 +706,7 @@ fn add_tab_grid(
     let selected = hub.tab_selected();
     let count = view.tabs.len();
     new_tab_row(ui, full_w, selected == 0, commands);
-    section_scroll(ui, screen, foot).show(ui, |ui| {
+    add_list(ui, screen, foot, true, |ui| {
         ui.spacing_mut().item_spacing = egui::vec2(CARD_GAP, CARD_GAP);
         for row in 0..count.div_ceil(cols) {
             ui.horizontal(|ui| {
@@ -916,18 +954,19 @@ fn add_bookmarks_section(
     // unreliable inside a scroll area and made the list jump horizontally).
     let row_w = screen.width() - SIDES;
     let filters = bookmarks.filters();
-    if filters.len() > 1 {
+    let filtered = filters.len() > 1;
+    if filtered {
         let row = super::home::FilterRow {
             filters: &filters,
             filter: bookmarks.filter(),
             salt: BOOKMARK_FILTERS_SALT,
+            ruled: false,
         };
         if let Some(filter) = super::home::add_filter_row(ui, row, row_w, false, commands) {
             commands.push(AppCommand::Hub(HubAction::FilterBookmarks(filter.clone())));
         }
-        ui.add_space(ROW_GAP);
     }
-    section_scroll(ui, screen, foot).show(ui, |ui| {
+    add_list(ui, screen, foot, filtered, |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         for (row, i) in bookmarks.shown().into_iter().enumerate() {
             let bookmark = &bookmarks.all()[i];
@@ -1012,7 +1051,7 @@ fn add_downloads_section(
         downloads.has_finished(),
         commands,
     );
-    section_scroll(ui, screen, foot).show(ui, |ui| {
+    add_list(ui, screen, foot, true, |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         let mut last_day = None;
         for (i, item) in downloads.items().iter().enumerate() {
@@ -1142,7 +1181,7 @@ fn add_history_section(
         true,
         commands,
     );
-    section_scroll(ui, screen, foot).show(ui, |ui| {
+    add_list(ui, screen, foot, true, |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         let mut last_day = None;
         for (i, entry) in hist.entries().iter().enumerate() {

@@ -31,9 +31,6 @@ const MAX_SHARE: f32 = 0.5;
 /// The room a tab row keeps for its close action: a square as tall as the row.
 const CLOSE_ROOM: f32 = ROW_H;
 
-/// The space under the section bar.
-const BAR_GAP: f32 = ROW_GAP * 2.0;
-
 /// Opacity of the drawer's fill: enough to read rows over any page.
 const STRIP_OPACITY: f32 = 0.92;
 
@@ -106,6 +103,7 @@ pub(in crate::ui) fn add_drawer(
             frame.show(ui, |ui| {
                 ui.set_width(width);
                 ui.set_min_height(screen.height() - margin.y);
+                ui.spacing_mut().item_spacing.y = ROW_GAP;
                 if let Some(shown) = panel.section() {
                     let sections: Vec<AccessSection> = panel.sections().collect();
                     let clicked = panel::section_bar(
@@ -120,9 +118,8 @@ pub(in crate::ui) fn add_drawer(
                     if let Some(section) = clicked {
                         commands.push(AppCommand::Drawer(DrawerAction::Section(section)));
                     }
-                    ui.add_space(BAR_GAP);
+                    panel::divider(ui, width);
                 }
-                ui.spacing_mut().item_spacing.y = ROW_GAP;
                 let list_top = ui.cursor().top();
                 let room = screen.bottom() - frame.inner_margin.bottom as f32 - list_top;
                 let column = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(width, room));

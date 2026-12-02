@@ -534,6 +534,7 @@ pub(super) fn add_settings(
         if let Some(section) = clicked {
             commands.push(AppCommand::Settings(SettingsAction::SetSection(section)));
         }
+        panel::divider(ui, ui.available_width());
         let (upright, sideways) = keys::dpad_caps();
         let (upright, sideways) = ([upright.as_str()], [sideways.as_str()]);
         let (ok, back) = ([face.a], [face.b]);
@@ -559,8 +560,8 @@ pub(super) fn add_settings(
         };
         if let Some(note) = settings.controls_note() {
             ui.label(egui::RichText::new(note).color(palette().warn));
+            ui.add_space(8.0);
         }
-        ui.add_space(8.0);
         // Capture's line says what to do, not which button does it.
         let shows_footer = button_hints || settings.capturing();
         let foot = match shows_footer {

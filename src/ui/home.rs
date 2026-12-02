@@ -95,6 +95,8 @@ pub(super) struct FilterRow<'a> {
     pub filter: &'a Filter,
     /// Keeps its scroll state apart from another filter row's.
     pub salt: &'static str,
+    /// Whether a rule runs under the row.
+    pub ruled: bool,
 }
 
 /// One footer hint: the buttons that do it, then what it does.
@@ -741,11 +743,13 @@ pub(super) fn add_filter_row<'a>(
             );
         },
     );
-    let rect = drawn.response.rect;
-    let y = rect.bottom() - LINE_W / 2.0;
-    let stroke = egui::Stroke::new(LINE_W, palette().border);
-    ui.painter()
-        .set(rule, egui::Shape::hline(rect.x_range(), y, stroke));
+    if row.ruled {
+        let rect = drawn.response.rect;
+        let y = rect.bottom() - LINE_W / 2.0;
+        let stroke = egui::Stroke::new(LINE_W, palette().border);
+        ui.painter()
+            .set(rule, egui::Shape::hline(rect.x_range(), y, stroke));
+    }
     clicked
 }
 
