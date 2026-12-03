@@ -8,7 +8,7 @@ use super::SettingsSection;
 use crate::config::{
     bounds, js_preset, AppConfig, Brand, Channel, ExperimentalPreset, HomeLayout, HomeSearch,
     HomeSize, HomeSort, MemoryProfile, OskStyle, PadLayout, PageTheme, Scaling, ShaderResolution,
-    StickRole, TabLayout, TextureFilter, TextureLimit, ToolbarPosition, UiTheme,
+    StickRole, TabLayout, TextureFilter, TextureLimit, ToolbarPosition, UiPalette,
 };
 use crate::overlay::drawer::Modes;
 use crate::platform::render::shaders;
@@ -517,7 +517,7 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Browser,  "Experimental", "Async clipboard",       flag!(experimental.async_clipboard), false),
     f(S::Browser,  "Experimental", "Permissions",           flag!(experimental.permissions), false),
 
-    f(S::Interface, "Interface",  "Theme",                  choice!(interface.theme: UiTheme), false),
+    f(S::Interface, "Interface",  "Palette",                choice!(interface.palette: UiPalette), false),
     f(S::Interface, "Interface",  "Interface scale",        float!(interface.scale as f32, bounds::SCALE, bounds::SCALE_STEP, 2), false),
     f(S::Interface, "Interface",  "Toolbar position",       choice!(interface.toolbar_position: ToolbarPosition), false),
     f(S::Interface, "Interface",  "Auto-hide toolbar",      flag!(interface.toolbar_autohide), false),

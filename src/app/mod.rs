@@ -130,7 +130,7 @@ impl App {
         kiosk: bool,
     ) -> Result<Self, String> {
         // Before the window: styling its first context reads the palette.
-        crate::ui::set_theme(config.interface.theme);
+        crate::ui::set_palette(config.interface.palette);
         log::info!("init: creating window");
         let mut window = AppWindow::new(
             sdl,

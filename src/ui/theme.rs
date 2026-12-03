@@ -3,12 +3,12 @@
 //! selection and link picks the accent up without per-widget styling. [`set`]
 //! switches the palette; [`apply_visuals`] pushes it onto a live context.
 
-use crate::config::UiTheme;
+use crate::config::UiPalette;
 use egui_phosphor::Variant;
 use egui_sdl2::egui;
 use std::sync::{PoisonError, RwLock};
 
-/// The chrome's colors under one [`UiTheme`].
+/// The chrome's colors under one [`UiPalette`].
 pub struct Palette {
     /// The brand accent (teal-green) — selected/active emphasis across the UI.
     pub accent: egui::Color32,
@@ -282,21 +282,21 @@ const DMG: Palette = Palette {
 };
 
 /// The theme in force; [`palette`] reads it on every draw.
-static CURRENT: RwLock<UiTheme> = RwLock::new(UiTheme::Dusk);
+static CURRENT: RwLock<UiPalette> = RwLock::new(UiPalette::Dusk);
 
 /// Switch the palette. A live context also needs [`apply_visuals`].
-pub fn set(theme: UiTheme) {
-    *CURRENT.write().unwrap_or_else(PoisonError::into_inner) = theme;
+pub fn set(palette: UiPalette) {
+    *CURRENT.write().unwrap_or_else(PoisonError::into_inner) = palette;
 }
 
 /// The colors of the theme in force.
 pub fn palette() -> &'static Palette {
     match *CURRENT.read().unwrap_or_else(PoisonError::into_inner) {
-        UiTheme::Night => &NIGHT,
-        UiTheme::Oled => &OLED,
-        UiTheme::Dusk => &DUSK,
-        UiTheme::Sand => &SAND,
-        UiTheme::Dmg => &DMG,
+        UiPalette::Night => &NIGHT,
+        UiPalette::Oled => &OLED,
+        UiPalette::Dusk => &DUSK,
+        UiPalette::Sand => &SAND,
+        UiPalette::Dmg => &DMG,
     }
 }
 

@@ -71,8 +71,8 @@ use std::time::{Duration, Instant};
 const FADE_FRAME: Duration = Duration::from_millis(33);
 
 /// Pick the palette before any context is styled with it.
-pub fn set_theme(ui_theme: crate::config::UiTheme) {
-    theme::set(ui_theme);
+pub fn set_palette(palette: crate::config::UiPalette) {
+    theme::set(palette);
 }
 
 /// Style a freshly built [`egui::Context`]: the accent theme plus a launcher's
@@ -775,9 +775,9 @@ impl AppUi {
         self.tab_layout = layout;
     }
 
-    /// `[interface] theme`, applied live; the brand images redraw in it on their next use.
-    pub fn set_ui_theme(&mut self, ui_theme: crate::config::UiTheme) {
-        theme::set(ui_theme);
+    /// `[interface] palette`, applied live; the brand images redraw in it on their next use.
+    pub fn set_palette(&mut self, palette: crate::config::UiPalette) {
+        theme::set(palette);
         theme::apply_visuals(&self.egui_ctx);
     }
 
