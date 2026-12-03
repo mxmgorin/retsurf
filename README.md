@@ -32,12 +32,12 @@ Built on [Servo](https://servo.org/), an independent web engine written in Rust,
 
 <table>
   <tr>
-    <td width="50%"><img src="resources/images/retsurf-game-mode.png" alt="Quick Access over the WebGL racer HexGL through the zfast CRT shader, the browser chrome hidden: reload, the on-screen keyboard and bookmark, then scaling, shader, shader resolution, cursor, JS engine, the input map in use and exit"></td>
+    <td width="50%"><img src="resources/images/retsurf-game-mode.png" alt="Quick Access over the WebGL racer HexGL through the zfast CRT shader, the browser chrome hidden, on its Game section: exit game mode, scaling, shader, shader resolution, cursor, JS engine and the input map in use"></td>
     <td width="50%"><img src="resources/images/retsurf-hints.png" alt="Vimium-style link hints over a Wikipedia article, each link labeled with the gamepad buttons that open it"></td>
   </tr>
   <tr>
     <td width="50%"><img src="resources/images/retsurf-start-page.png" alt="Home: the retsurf banner over filters, a grid of bookmarks marked as sites, apps or games, and the search field and button hints at the bottom"></td>
-    <td width="50%"><img src="resources/images/retsurf-quick-access.png" alt="Quick Access at the right edge over Hacker News, headed by its bookmark: reload and bookmark, then user agent, the ad blocker switch, the reader view switch, theme, zoom, font size and launch mode, and last enter Game Mode, with button hints below"></td>
+    <td width="50%"><img src="resources/images/retsurf-quick-access.png" alt="Quick Access at the right edge over Hacker News on its View section: the reader view switch, theme, zoom, font size, user agent, the ad blocker switch and launch mode, under a bar of the Page, View, Game and More sections, with button hints below"></td>
   </tr>
 </table>
 
@@ -94,21 +94,27 @@ More screenshots and device photos are on the [website](https://retsurf.app/).
 
 The stock layout on a page. Every action can be rebound in Settings; see [Controls](docs/CONTROLS.md).
 
-| Button | Effect |
-| --- | --- |
-| Left stick, D-pad | move the cursor |
-| Right stick | scroll |
-| A | click |
-| B | back |
-| X | on-screen keyboard · hold: address field |
-| Y, L3 | link hints · hold Y: bookmark the page |
-| L1 / R1 | back / forward · hold: Home / reload |
-| L2 / R2 | zoom out / in · both: reset |
-| Select | Quick Tabs · with L1 / R1: previous / next tab |
-| Start | Quick Access · with L1 / R1: close / new tab |
-| Select + Start | quit |
+| Effect | Gamepad | Keyboard and mouse |
+| --- | --- | --- |
+| move the cursor | Left stick, D-pad | mouse |
+| click | A | click |
+| scroll | Right stick | wheel |
+| back / forward | B, L1 / R1 | `ctrl+left` / `ctrl+right` |
+| Home / reload | hold L1 / hold R1 | `ctrl+h` / `ctrl+r` |
+| on-screen keyboard | X | |
+| address field | hold X | `ctrl+l` |
+| link hints | Y, L3 | `ctrl+f` |
+| bookmark the page | hold Y | `ctrl+b` |
+| zoom out / in / reset | L2 / R2 / both | `ctrl+-` / `ctrl+=` / `ctrl+0` |
+| Quick Tabs | Select | `ctrl+m` |
+| previous / next tab | Select + L1 / R1 | `ctrl+shift+tab` / `ctrl+tab` |
+| Quick Access | Start | `ctrl+alt+a` |
+| close / new tab | Start + L1 / R1 | `ctrl+w` / `ctrl+t` |
+| reader view | | `ctrl+e` |
+| Settings | | `ctrl+,` |
+| quit | Select + Start | |
 
-In Game Mode the buttons go to the game, and Start opens Quick Access.
+In Game Mode the buttons and keys go to the game; holding Start or `ctrl+alt+a` opens Quick Access.
 
 ## Limitations
 
