@@ -236,7 +236,7 @@ const ACCESS_PAGE: Layout = &[&[
 
 const ACCESS_VIEW: Layout = &[&[
     Slot::Row(Entry::Run(Action::Reader)),
-    Slot::Quick("Theme"),
+    Slot::Quick("Page theme"),
     Slot::Quick("Zoom"),
     Slot::Quick("Font size"),
     Slot::Quick("User agent"),
@@ -1249,7 +1249,7 @@ mod tests {
                     AccessSection::View,
                     rows(&[
                         "Reader view",
-                        "Theme",
+                        "Page theme",
                         "Zoom",
                         "Font size",
                         "User agent",
@@ -1366,7 +1366,7 @@ mod tests {
         let has = |rows: &[Entry], label| rows.iter().any(|row| row.label() == label);
         // Game Mode is set up over a page too.
         assert!(has(&game, "Scaling") && has(&browser, "Scaling"));
-        assert!(has(&browser, "Theme") && !has(&game, "Theme"));
+        assert!(has(&browser, "Page theme") && !has(&game, "Page theme"));
         // A game keeps its page, so only bookmarking it runs from its drawer.
         assert!(!game.iter().any(|row| {
             matches!(row, Entry::List(_))
@@ -1405,7 +1405,7 @@ mod tests {
         let home: Vec<Entry> = panel.list().map(|at| panel.rows()[at].entry).collect();
         assert!(home.iter().all(|row| matches!(row, Entry::Quick(_))));
         assert!(home.iter().any(|row| row.label() == "Sort"));
-        assert!(!home.iter().any(|row| row.label() == "Theme"));
+        assert!(!home.iter().any(|row| row.label() == "Page theme"));
         panel.set_section(AccessSection::More);
         let mut page = open(TabMode::Page);
         page.set_section(AccessSection::More);

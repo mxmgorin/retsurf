@@ -441,7 +441,7 @@ fn glyph(entry: Entry) -> &'static str {
             "Shader" => bold::TELEVISION_SIMPLE,
             "Shader resolution" => bold::ROWS,
             "Cursor" => bold::CURSOR,
-            "Theme" => bold::CIRCLE_HALF,
+            "Page theme" => bold::CIRCLE_HALF,
             "Zoom" => bold::MAGNIFYING_GLASS_PLUS,
             "Font size" => bold::TEXT_AA,
             "Ad blocker" => bold::SHIELD_CHECK,

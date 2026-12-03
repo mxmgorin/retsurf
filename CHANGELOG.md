@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `[interface] theme` is `palette` (Settings > Interface > Palette); the old key is ignored and the palette resets to Dusk
+- Quick Access: Theme reads Page theme
 
 ## [0.12.0] - 2026-12-03
 
