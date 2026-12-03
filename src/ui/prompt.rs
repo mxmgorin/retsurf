@@ -133,7 +133,8 @@ fn add_select(
             [90.0, ROW_H],
             egui::Button::selectable(
                 ok_slot == selected_slot,
-                egui::RichText::new("OK").color(palette().text),
+                egui::RichText::new("OK")
+                    .color(theme::ink(ok_slot == selected_slot, palette().text)),
             ),
         );
         if ok.clicked() {
@@ -178,14 +179,17 @@ fn add_option_row(
         return;
     };
 
+    let selected = this == selected_slot;
     let text = if chosen {
-        egui::RichText::new(label).color(palette().accent).strong()
+        egui::RichText::new(label)
+            .color(theme::ink(selected, palette().accent))
+            .strong()
     } else {
-        egui::RichText::new(label).color(palette().text)
+        egui::RichText::new(label).color(theme::ink(selected, palette().text))
     };
     let row = ui.add_sized(
         [row_w, ROW_H],
-        egui::Button::selectable(this == selected_slot, text).truncate(),
+        egui::Button::selectable(selected, text).truncate(),
     );
     if row.clicked() {
         commands.push(AppCommand::Prompt(PromptAction::ClickSlot(this)));
@@ -241,7 +245,7 @@ fn add_dialog(
             [90.0, ROW_H],
             egui::Button::selectable(
                 selected == 0,
-                egui::RichText::new("OK").color(palette().text),
+                egui::RichText::new("OK").color(theme::ink(selected == 0, palette().text)),
             ),
         );
         if ok.clicked() {
@@ -252,7 +256,7 @@ fn add_dialog(
                 [90.0, ROW_H],
                 egui::Button::selectable(
                     selected == 1,
-                    egui::RichText::new("Cancel").color(palette().text),
+                    egui::RichText::new("Cancel").color(theme::ink(selected == 1, palette().text)),
                 ),
             );
             if cancel.clicked() {

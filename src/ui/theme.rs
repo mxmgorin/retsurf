@@ -322,6 +322,15 @@ pub fn corner(radius: impl Into<egui::CornerRadius>) -> egui::CornerRadius {
     }
 }
 
+/// `color` as ink on a selected row: under Retro the selection bar is the solid
+/// accent, so what sits on it takes the bar's own ink.
+pub fn ink(selected: bool, color: egui::Color32) -> egui::Color32 {
+    match selected && retro() {
+        true => palette().on_accent,
+        false => color,
+    }
+}
+
 /// The text-mode face's cell height: it draws crisp only at whole multiples of it.
 const CELL_H: f32 = 16.0;
 
@@ -539,9 +548,17 @@ pub fn apply_visuals(ctx: &egui::Context) {
         widget.bg_fill = fill;
         widget.weak_bg_fill = fill;
     }
-    // A low-alpha wash tints the row without swamping the text over it.
-    visuals.selection.bg_fill = p.accent.linear_multiply(0.30);
-    visuals.selection.stroke = egui::Stroke::new(1.0, p.accent);
+    // A low-alpha wash tints the row without swamping the text over it; Retro
+    // inverts it instead, a solid bar with no ring.
+    let (fill, stroke) = match retro() {
+        true => (p.accent, egui::Stroke::new(0.0, p.on_accent)),
+        false => (
+            p.accent.linear_multiply(0.30),
+            egui::Stroke::new(1.0, p.accent),
+        ),
+    };
+    visuals.selection.bg_fill = fill;
+    visuals.selection.stroke = stroke;
     visuals.hyperlink_color = p.accent;
     visuals.text_cursor.stroke.color = p.accent;
     // A blink asks for a frame twice a second, and without a GPU that is a full

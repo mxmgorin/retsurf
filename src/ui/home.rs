@@ -1016,6 +1016,7 @@ fn add_row(
         right,
         rect.center().y,
         width * TAGS_SHARE,
+        false,
     );
     let left = glyph.right() + ROW_PAD;
     let room = (tags_left - ROW_PAD - left).max(0.0);
@@ -1048,15 +1049,17 @@ pub(super) fn paint_tags(
     right: f32,
     y: f32,
     budget: f32,
+    selected: bool,
 ) -> f32 {
     let mut x = right;
     let letters = x_middle(painter, font(TAG_FONT));
-    for galley in tag_pills(painter, tags, budget).into_iter().rev() {
+    let ink = theme::ink(selected, palette().muted);
+    for galley in tag_pills(painter, tags, budget, ink).into_iter().rev() {
         let rect = egui::Rect::from_min_max(
             egui::pos2(x - pill_width(&galley), y - TAG_H / 2.0),
             egui::pos2(x, y + TAG_H / 2.0),
         );
-        let stroke = egui::Stroke::new(LINE_W, palette().border);
+        let stroke = egui::Stroke::new(LINE_W, theme::ink(selected, palette().border));
         painter.rect_stroke(
             rect,
             theme::corner(TAG_H / 2.0),
@@ -1064,7 +1067,7 @@ pub(super) fn paint_tags(
             egui::StrokeKind::Inside,
         );
         let at = egui::pos2(rect.center().x - galley.size().x / 2.0, y - letters);
-        painter.galley(at, galley, palette().muted);
+        painter.galley(at, galley, ink);
         x = rect.left() - TAG_GAP;
     }
     match x == right {
@@ -1093,8 +1096,9 @@ fn tag_pills(
     painter: &egui::Painter,
     tags: &[String],
     budget: f32,
+    ink: egui::Color32,
 ) -> Vec<std::sync::Arc<egui::Galley>> {
-    let pill = |text: String| painter.layout_no_wrap(text, font(TAG_FONT), palette().muted);
+    let pill = |text: String| painter.layout_no_wrap(text, font(TAG_FONT), ink);
     let mut pills: Vec<_> = Vec::new();
     let mut used = 0.0;
     for (at, tag) in tags.iter().enumerate() {

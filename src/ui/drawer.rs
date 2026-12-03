@@ -260,7 +260,7 @@ fn add_close(ui: &mut egui::Ui, row: egui::Rect, selected: bool) -> egui::Respon
         egui::vec2(CLOSE_ROOM, ROW_H),
     );
     let color = match selected {
-        true => palette().accent,
+        true => theme::ink(true, palette().accent),
         false => palette().dim,
     };
     let cross = egui::RichText::new(bold::X)

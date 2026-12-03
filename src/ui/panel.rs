@@ -3,7 +3,9 @@
 
 use super::keys::{centered_button_hints, ButtonHint, BUTTON_HINT_FONT};
 use super::mark::{self, Mark};
-use super::theme::{close_button, corner, icon_fill, palette, text_size, CLOSE_SIZE, ROW_FONT};
+use super::theme::{
+    close_button, corner, icon_fill, ink, palette, text_size, CLOSE_SIZE, ROW_FONT,
+};
 use egui_sdl2::egui;
 use egui_sdl2::egui::AtomExt as _;
 
@@ -115,7 +117,7 @@ pub(super) fn toned_named_row(
     value: &str,
     tone: Tone,
 ) -> egui::Response {
-    let (label, value) = toned_texts(label, value, tone);
+    let (label, value) = toned_texts(label, value, tone, selected);
     let value = value.atom_shrink(true);
     ui.add_sized(
         [width, ROW_H],
@@ -183,13 +185,19 @@ fn add_row_button(
     button: egui::Button<'_>,
     mark: Option<Mark>,
     tone: Tone,
+    selected: bool,
 ) -> egui::AtomLayoutResponse {
     let layout = egui::Layout::centered_and_justified(ui.layout().main_dir());
     let resp = ui
         .allocate_ui_with_layout(egui::vec2(width, ROW_H), layout, |ui| button.atom_ui(ui))
         .inner;
     if let (Some(mark), Some(rect)) = (mark, resp.rect(mark_id())) {
-        mark.paint(ui.painter(), rect, ROW_FONT, tone_color(tone));
+        mark.paint(
+            ui.painter(),
+            rect,
+            ROW_FONT,
+            ink(selected, tone_color(tone)),
+        );
     }
     resp
 }
@@ -218,10 +226,10 @@ pub(super) fn marked_row(
     )) + trail.room;
     let label_w = text_w(format!("{}{}", lead.label, lead.rest)) + icon_column().x;
     let label_gives = (selected && trail_w <= width * (1.0 - LABEL_KEEP)) || label_w > trail_w;
-    let value = value_text(trail.value);
+    let value = value_text(trail.value, selected);
     let mark = lead.mark();
     let icon_id = ui.next_auto_id().with("icon");
-    let mut atoms = lead_atoms(lead, tone, label_gives, icon_id);
+    let mut atoms = lead_atoms(lead, tone, label_gives, icon_id, selected);
     atoms.push_right(egui::Atom::grow());
     atoms.push_right(match label_gives {
         true => value.into(),
@@ -230,7 +238,7 @@ pub(super) fn marked_row(
     if let Some(glyph) = trail.after {
         atoms.push_right(
             egui::RichText::new(glyph)
-                .color(palette().accent)
+                .color(ink(selected, palette().accent))
                 .size(text_size(ROW_FONT)),
         );
     }
@@ -241,7 +249,7 @@ pub(super) fn marked_row(
     let button = egui::Button::selectable(selected, atoms)
         .corner_radius(corner(ROW_RADIUS))
         .truncate();
-    add_row_button(ui, width, button, mark, tone).response
+    add_row_button(ui, width, button, mark, tone, selected).response
 }
 
 /// The share of a [`stepper_row`]'s width its stepper takes: each side a
@@ -263,19 +271,19 @@ pub(super) fn stepper_row(
     let stepper_w = width * STEPPER_SHARE - ui.spacing().button_padding.x;
     let mark = lead.mark();
     let icon_id = ui.next_auto_id().with("icon");
-    let mut atoms = lead_atoms(lead, tone, true, icon_id);
+    let mut atoms = lead_atoms(lead, tone, true, icon_id, selected);
     atoms.push_right(egui::Atom::grow());
     atoms.push_right(egui::Atom::custom(id, egui::vec2(stepper_w, ROW_FONT)));
     let button = egui::Button::selectable(selected, atoms)
         .corner_radius(corner(ROW_RADIUS))
         .truncate();
-    let resp = add_row_button(ui, width, button, mark, tone);
+    let resp = add_row_button(ui, width, button, mark, tone, selected);
     let Some(rect) = resp.rect(id) else {
         return (resp.response, None);
     };
     let painter = ui.painter();
     let font = egui::FontId::proportional(text_size(ROW_FONT));
-    let accent = palette().accent;
+    let accent = ink(selected, palette().accent);
     let (left, right) = (
         egui::pos2(rect.left(), rect.center().y),
         egui::pos2(rect.right(), rect.center().y),
@@ -295,7 +303,7 @@ pub(super) fn stepper_row(
         accent,
     );
     let room = (after.left() - before.right() - 2.0 * ui.spacing().icon_spacing).max(0.0);
-    let galley = egui::WidgetText::from(value_text(value)).into_galley(
+    let galley = egui::WidgetText::from(value_text(value, selected)).into_galley(
         ui,
         Some(egui::TextWrapMode::Truncate),
         room,
@@ -313,10 +321,16 @@ pub(super) fn stepper_row(
 
 /// `lead`'s icon, label and dot, its label in `tone`'s colour and, when
 /// `shrink`, giving way to what follows; `icon_id` names the icon's box.
-fn lead_atoms<'a>(lead: Lead<'a>, tone: Tone, shrink: bool, icon_id: egui::Id) -> egui::Atoms<'a> {
+fn lead_atoms<'a>(
+    lead: Lead<'a>,
+    tone: Tone,
+    shrink: bool,
+    icon_id: egui::Id,
+    selected: bool,
+) -> egui::Atoms<'a> {
     // One job: the button sets a gap between atoms.
     let label: egui::WidgetText = match lead.rest {
-        "" => label_text(lead.label, tone).into(),
+        "" => label_text(lead.label, tone, selected).into(),
         rest => {
             let format = |color| egui::TextFormat {
                 font_id: egui::FontId::proportional(text_size(ROW_FONT)),
@@ -324,8 +338,8 @@ fn lead_atoms<'a>(lead: Lead<'a>, tone: Tone, shrink: bool, icon_id: egui::Id) -
                 ..Default::default()
             };
             let mut job = egui::text::LayoutJob::default();
-            job.append(lead.label, 0.0, format(tone_color(tone)));
-            job.append(rest, 0.0, format(palette().muted));
+            job.append(lead.label, 0.0, format(ink(selected, tone_color(tone))));
+            job.append(rest, 0.0, format(ink(selected, palette().muted)));
             job.into()
         }
     };
@@ -334,13 +348,13 @@ fn lead_atoms<'a>(lead: Lead<'a>, tone: Tone, shrink: bool, icon_id: egui::Id) -
     atoms.push_right(match lead.icon {
         RowIcon::Glyph(glyph) => {
             let glyph = egui::RichText::new(glyph)
-                .color(tone_color(tone))
+                .color(ink(selected, tone_color(tone)))
                 .size(text_size(ROW_FONT));
             centered(glyph.into(), column, icon_id)
         }
         RowIcon::Fill(glyph) => {
             let glyph = icon_fill(glyph)
-                .color(palette().accent)
+                .color(ink(selected, palette().accent))
                 .size(text_size(ROW_FONT));
             centered(glyph.into(), column, icon_id)
         }
@@ -354,7 +368,7 @@ fn lead_atoms<'a>(lead: Lead<'a>, tone: Tone, shrink: bool, icon_id: egui::Id) -
     if lead.dot {
         let dot = icon_fill(egui_phosphor::fill::CIRCLE)
             .size(text_size(DOT_SIZE))
-            .color(palette().accent);
+            .color(ink(selected, palette().accent));
         atoms.push_right(dot);
     }
     atoms
@@ -386,19 +400,27 @@ pub(super) fn tone_color(tone: Tone) -> egui::Color32 {
     }
 }
 
-fn toned_texts(label: &str, value: &str, tone: Tone) -> (egui::RichText, egui::RichText) {
-    (label_text(label, tone), value_text(value))
+fn toned_texts(
+    label: &str,
+    value: &str,
+    tone: Tone,
+    selected: bool,
+) -> (egui::RichText, egui::RichText) {
+    (
+        label_text(label, tone, selected),
+        value_text(value, selected),
+    )
 }
 
-fn label_text(label: &str, tone: Tone) -> egui::RichText {
+fn label_text(label: &str, tone: Tone, selected: bool) -> egui::RichText {
     egui::RichText::new(label)
-        .color(tone_color(tone))
+        .color(ink(selected, tone_color(tone)))
         .size(text_size(ROW_FONT))
 }
 
-fn value_text(value: &str) -> egui::RichText {
+fn value_text(value: &str, selected: bool) -> egui::RichText {
     egui::RichText::new(value)
-        .color(palette().accent)
+        .color(ink(selected, palette().accent))
         .size(text_size(ROW_FONT))
 }
 
@@ -508,7 +530,7 @@ fn toned_row(
     value: &str,
     tone: Tone,
 ) -> egui::Response {
-    let (label, value) = toned_texts(label, value, tone);
+    let (label, value) = toned_texts(label, value, tone, selected);
     ui.add_sized(
         [width, ROW_H],
         egui::Button::selectable(selected, (label, egui::Atom::grow(), value))
@@ -629,9 +651,9 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
     };
     let fits = wanted <= width;
     let labelled = |section: T| fits || section == active;
-    let text = |text: String| {
+    let text = |text: String, active: bool| {
         egui::RichText::new(text)
-            .color(palette().text)
+            .color(ink(active, palette().text))
             .size(text_size(ROW_FONT))
     };
     let mut add_tab = |ui: &mut egui::Ui, at: usize, min_w: f32| {
@@ -639,10 +661,10 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
         let mark = mark(section);
         let mut atoms = egui::Atoms::new(match mark {
             Some(mark) => egui::Atom::custom(mark_id(), mark.size(ROW_FONT)),
-            None => text(icon(section).to_string()).into(),
+            None => text(icon(section).to_string(), section == active).into(),
         });
         if labelled(section) {
-            atoms.push_right(text(spaced(section)));
+            atoms.push_right(text(spaced(section), section == active));
         }
         let tab = egui::Button::selectable(section == active, atoms)
             .corner_radius(corner(ROW_RADIUS))
@@ -650,7 +672,12 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
             .gap(0.0)
             .atom_ui(ui);
         if let (Some(mark), Some(rect)) = (mark, tab.rect(mark_id())) {
-            mark.paint(ui.painter(), rect, ROW_FONT, palette().text);
+            mark.paint(
+                ui.painter(),
+                rect,
+                ROW_FONT,
+                ink(section == active, palette().text),
+            );
         }
         if tab.response.clicked() {
             clicked = Some(section);

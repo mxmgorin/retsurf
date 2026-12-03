@@ -150,7 +150,8 @@ fn add_buttons(
         for &choice in choices(state).iter().rev() {
             let button = egui::Button::selectable(
                 selected == choice,
-                egui::RichText::new(label(choice)).color(palette().text),
+                egui::RichText::new(label(choice))
+                    .color(theme::ink(selected == choice, palette().text)),
             );
             if ui.add_sized(BUTTON, button).clicked() {
                 commands.push(AppCommand::UpdateNotice(UpdateNoticeAction::Choose(choice)));

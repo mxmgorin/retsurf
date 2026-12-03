@@ -36,7 +36,11 @@ fn delete_button(
     dim: egui::Color32,
 ) -> egui::Response {
     let color = if selected { palette().accent } else { dim };
-    row_action(ui, slot, theme::icon(bold::X).color(color))
+    row_action(
+        ui,
+        slot,
+        theme::icon(bold::X).color(theme::ink(selected, color)),
+    )
 }
 
 /// A row's bookmark toggle at `slot`.
@@ -44,12 +48,13 @@ fn bookmark_button(
     ui: &mut egui::Ui,
     slot: egui::Rect,
     bookmarked: bool,
+    selected: bool,
     dim: egui::Color32,
 ) -> egui::Response {
     let glyph = if bookmarked {
-        theme::icon_fill(fill::BOOKMARK_SIMPLE).color(palette().accent)
+        theme::icon_fill(fill::BOOKMARK_SIMPLE).color(theme::ink(selected, palette().accent))
     } else {
-        theme::icon(bold::BOOKMARK_SIMPLE).color(dim)
+        theme::icon(bold::BOOKMARK_SIMPLE).color(theme::ink(selected, dim))
     };
     row_action(ui, slot, glyph)
 }
@@ -114,7 +119,7 @@ fn action_row(
     note: &str,
     tone: Tone,
 ) -> egui::Response {
-    let color = panel::tone_color(tone);
+    let color = theme::ink(selected, panel::tone_color(tone));
     let text = |text: &str, color| {
         egui::RichText::new(text)
             .color(color)
@@ -124,7 +129,7 @@ fn action_row(
         text(glyph, color),
         text(label, color).atom_shrink(true),
         egui::Atom::grow(),
-        text(note, palette().accent),
+        text(note, theme::ink(selected, palette().accent)),
     );
     row_atoms(ui, width, selected, atoms)
 }
@@ -235,15 +240,16 @@ fn paint_line(
 }
 
 /// Paint `url` past its scheme, dim in `slot`, cut in the middle to fit.
-fn paint_url(ui: &egui::Ui, slot: egui::Rect, url: &str) {
+fn paint_url(ui: &egui::Ui, slot: egui::Rect, url: &str, selected: bool) {
     let font = egui::FontId::proportional(text_size(ROW_FONT));
     let url = url_without_scheme(url).trim_end_matches('/');
     let text = elide_middle(ui, url, &font, slot.width());
-    paint_line(ui.painter(), slot, &text, palette().dim, egui::Align::Min);
+    let color = theme::ink(selected, palette().dim);
+    paint_line(ui.painter(), slot, &text, color, egui::Align::Min);
 }
 
 /// Paint `icon` to fill the square `rect`, a picture keeping its shape.
-fn paint_icon(painter: &egui::Painter, rect: egui::Rect, icon: ListIcon) {
+fn paint_icon(painter: &egui::Painter, rect: egui::Rect, icon: ListIcon, selected: bool) {
     match icon {
         ListIcon::Image(texture) => {
             let size = texture.size * (rect.size() / texture.size).min_elem();
@@ -252,6 +258,7 @@ fn paint_icon(painter: &egui::Painter, rect: egui::Rect, icon: ListIcon) {
             painter.image(texture.id, at, uv, egui::Color32::WHITE);
         }
         ListIcon::Glyph(glyph, color) => {
+            let color = theme::ink(selected, color);
             let font = egui::FontId::proportional(text_size(rect.height()));
             painter.text(
                 rect.center(),
@@ -612,22 +619,22 @@ fn add_tabs_section(
             let slots = RowSlots::of(ui, text, icon.is_some(), !home);
             let painter = ui.painter();
             if let Some(icon) = icon {
-                paint_icon(painter, slots.icon, icon);
+                paint_icon(painter, slots.icon, icon, sel);
             }
             paint_line(
                 painter,
                 slots.title,
                 &tab.title,
-                palette().text,
+                theme::ink(sel, palette().text),
                 egui::Align::Min,
             );
             if !home {
-                paint_url(ui, slots.detail, &tab.url);
+                paint_url(ui, slots.detail, &tab.url, sel);
             }
             if tab.active {
                 let check = theme::icon(bold::CHECK)
                     .size(text_size(ICON))
-                    .color(palette().accent);
+                    .color(theme::ink(sel, palette().accent));
                 ui.put(
                     action_slot(resp.rect, 2),
                     egui::Label::new(check).selectable(false),
@@ -646,10 +653,10 @@ fn add_tabs_section(
                 if marked {
                     let glyph = theme::icon_fill(fill::BOOKMARK_SIMPLE)
                         .size(text_size(ICON))
-                        .color(palette().accent);
+                        .color(theme::ink(sel, palette().accent));
                     ui.put(bookmark_slot, egui::Label::new(glyph).selectable(false));
                 }
-            } else if bookmark_button(ui, bookmark_slot, marked, dim).clicked() {
+            } else if bookmark_button(ui, bookmark_slot, marked, sel, dim).clicked() {
                 commands.push(AppCommand::Hub(HubAction::ToggleBookmark(tab.url.clone())));
             }
             if delete_button(ui, action_slot(resp.rect, 0), sel, dim).clicked() {
@@ -753,7 +760,7 @@ fn add_tab_card(
     paint_tab_picture(ui, picture, tab, view, selected);
     let icon = tab_icon(view.icons, tab);
     let title = head.with_max_x(close.left());
-    paint_card_title(ui.painter(), title, icon, &tab.title, tab.active);
+    paint_card_title(ui.painter(), title, icon, &tab.title, tab.active, selected);
     let stroke = card_stroke(selected);
     ui.painter().hline(rect.x_range(), head.bottom(), stroke);
     ui.painter().rect_stroke(
@@ -794,7 +801,7 @@ fn close_cross(
 ) -> egui::Response {
     let resp = ui.interact(rect, id, egui::Sense::click());
     let color = if selected {
-        palette().accent
+        theme::ink(true, palette().accent)
     } else {
         palette().text
     };
@@ -881,13 +888,14 @@ fn paint_card_title(
     icon: Option<ListIcon>,
     title: &str,
     shown: bool,
+    selected: bool,
 ) {
     let mut left = rect.left() + ROW_GAP;
     if let Some(icon) = icon {
         let side = egui::Vec2::splat(ROW_FONT);
         let at =
             egui::Rect::from_center_size(egui::pos2(left + ROW_FONT / 2.0, rect.center().y), side);
-        paint_icon(painter, at, icon);
+        paint_icon(painter, at, icon, selected);
         left = at.right() + TEXT_GAP;
     }
     let mut line = rect.with_min_x(left).with_max_x(rect.right() - ROW_GAP);
@@ -896,12 +904,13 @@ fn paint_card_title(
             painter,
             line,
             bold::CHECK,
-            palette().accent,
+            theme::ink(selected, palette().accent),
             egui::Align::Max,
         );
         line.max.x = check.left() - TEXT_GAP;
     }
-    paint_line(painter, line, title, palette().text, egui::Align::Min);
+    let color = theme::ink(selected, palette().text);
+    paint_line(painter, line, title, color, egui::Align::Min);
 }
 
 /// A card's or row's icon: the site's picture, or a glyph in its colour.
@@ -1000,18 +1009,24 @@ fn add_bookmarks_section(
             let tags_budget = row_w * super::home::TAGS_SHARE;
             let y = resp.rect.center().y;
             let painter = ui.painter();
-            let tags_left =
-                super::home::paint_tags(painter, &bookmark.tags, tags_right, y, tags_budget);
+            let tags_left = super::home::paint_tags(
+                painter,
+                &bookmark.tags,
+                tags_right,
+                y,
+                tags_budget,
+                selected,
+            );
             if tags_left < tags_right {
                 text.max.x = tags_left - TEXT_GAP + pad;
             }
             let slots = RowSlots::of(ui, text, icon.is_some(), true);
             if let Some(icon) = icon {
-                paint_icon(painter, slots.icon, icon);
+                paint_icon(painter, slots.icon, icon, selected);
             }
             let title = slots.title;
             let label = labels::bookmark_label(bookmark);
-            let text = palette().text;
+            let text = theme::ink(selected, palette().text);
             match bookmark.launch {
                 // Sites are the default and go unmarked.
                 Launch::Site => {
@@ -1019,6 +1034,7 @@ fn add_bookmarks_section(
                 }
                 launch => {
                     let (glyph, color) = super::home::launch_glyph(launch);
+                    let color = theme::ink(selected, color);
                     let gap = ui.spacing().icon_spacing;
                     let mark_w = one_line(painter, glyph, color, f32::INFINITY).size().x;
                     let room = title.with_max_x(title.right() - mark_w - gap);
@@ -1027,7 +1043,7 @@ fn add_bookmarks_section(
                     paint_line(painter, at, glyph, color, egui::Align::Min);
                 }
             }
-            paint_url(ui, slots.detail, url);
+            paint_url(ui, slots.detail, url, selected);
             if selected {
                 center_selected(&resp);
             }
@@ -1100,24 +1116,24 @@ fn add_downloads_section(
             };
             let resp = two_line_row(ui, row_w, selected);
             if item.is_active() {
-                paint_progress(ui.painter(), resp.rect, item.received, item.total);
+                paint_progress(ui.painter(), resp.rect, item.received, item.total, selected);
             }
             let slots = RowSlots::of(ui, actions_start(resp.rect, 1), true, true);
             let painter = ui.painter();
             let glyph = ListIcon::Glyph(file_glyph(&item.filename), dim);
-            paint_icon(painter, slots.icon, glyph);
+            paint_icon(painter, slots.icon, glyph, selected);
             paint_line(
                 painter,
                 slots.title,
                 &item.filename,
-                name_color,
+                theme::ink(selected, name_color),
                 egui::Align::Min,
             );
             paint_line(
                 painter,
                 slots.detail,
                 &status,
-                status_color,
+                theme::ink(selected, status_color),
                 egui::Align::Min,
             );
             if selected {
@@ -1136,7 +1152,13 @@ fn add_downloads_section(
 
 /// A download row's bar along its foot: how much of `total` has arrived;
 /// none while the size is unknown.
-fn paint_progress(painter: &egui::Painter, row: egui::Rect, received: u64, total: u64) {
+fn paint_progress(
+    painter: &egui::Painter,
+    row: egui::Rect,
+    received: u64,
+    total: u64,
+    selected: bool,
+) {
     if total == 0 {
         return;
     }
@@ -1148,7 +1170,7 @@ fn paint_progress(painter: &egui::Painter, row: egui::Rect, received: u64, total
     painter.rect_filled(track, radius, palette().hairline);
     let share = received.min(total) as f32 / total as f32;
     let done = egui::Rect::from_min_size(track.min, egui::vec2(track.width() * share, PROGRESS_H));
-    painter.rect_filled(done, radius, palette().accent);
+    painter.rect_filled(done, radius, theme::ink(selected, palette().accent));
 }
 
 /// A download's progress bar height.
@@ -1216,7 +1238,7 @@ fn add_history_section(
             let slots = RowSlots::of(ui, text, icon.is_some(), true);
             let painter = ui.painter();
             if let Some(icon) = icon {
-                paint_icon(painter, slots.icon, icon);
+                paint_icon(painter, slots.icon, icon, selected);
             }
             let brand;
             let title = match entry.title.is_empty() {
@@ -1230,15 +1252,17 @@ fn add_history_section(
                 painter,
                 slots.title,
                 title,
-                palette().text,
+                theme::ink(selected, palette().text),
                 egui::Align::Min,
             );
             let time = labels::time_label(entry.time);
-            let time = paint_line(painter, slots.detail, &time, dim, egui::Align::Max);
+            let time_color = theme::ink(selected, dim);
+            let time = paint_line(painter, slots.detail, &time, time_color, egui::Align::Max);
             paint_url(
                 ui,
                 slots.detail.with_max_x(time.left() - TEXT_GAP),
                 &entry.url,
+                selected,
             );
             if selected {
                 center_selected(&resp);
@@ -1248,7 +1272,7 @@ fn add_history_section(
             }
             // Trailing actions: the bookmark toggle (same as Y), then delete.
             let marked = hub.is_bookmarked(&entry.url);
-            if bookmark_button(ui, action_slot(resp.rect, 1), marked, dim).clicked() {
+            if bookmark_button(ui, action_slot(resp.rect, 1), marked, selected, dim).clicked() {
                 commands.push(AppCommand::Hub(HubAction::ToggleBookmark(
                     entry.url.clone(),
                 )));
