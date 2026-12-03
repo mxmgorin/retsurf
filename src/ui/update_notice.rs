@@ -4,7 +4,7 @@
 //! the live [`UpdateState`], from the release summary through download and install
 //! to the quit that applies it.
 
-use super::theme::{self, palette};
+use super::theme::{self, palette, text_size};
 use crate::command::{AppCommand, UpdateNoticeAction};
 use crate::data::downloads::{format_progress, format_size};
 use crate::overlay::update_notice::{choices, Choice, UpdateNotice};
@@ -72,13 +72,13 @@ fn add_header(ui: &mut egui::Ui, version: &str, state: &UpdateState) {
     ui.horizontal(|ui| {
         ui.label(
             theme::icon(bold::ARROW_CIRCLE_UP)
-                .size(HEADER_ICON_SIZE)
+                .size(text_size(HEADER_ICON_SIZE))
                 .color(palette().accent),
         );
         ui.vertical(|ui| {
             ui.label(
                 egui::RichText::new(format!("retsurf {}", display_version(version)))
-                    .size(TITLE_FONT)
+                    .size(text_size(TITLE_FONT))
                     .color(palette().text)
                     .strong(),
             );

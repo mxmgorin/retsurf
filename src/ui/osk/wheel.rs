@@ -6,7 +6,7 @@ use super::osk_area;
 use crate::config::{Face, PadLayout};
 use crate::overlay::osk::wheel::{FACES, WHEEL_SECTORS};
 use crate::overlay::osk::Osk;
-use crate::ui::theme::palette;
+use crate::ui::theme::{palette, text_size};
 use egui_phosphor::bold;
 use egui_sdl2::egui;
 use std::f32::consts::TAU;
@@ -130,7 +130,7 @@ fn paint_tab(
         false => angle,
     };
     let format = |color| egui::TextFormat {
-        font_id: egui::FontId::proportional(TAB_FONT),
+        font_id: egui::FontId::proportional(text_size(TAB_FONT)),
         color,
         ..Default::default()
     };
@@ -161,7 +161,7 @@ pub(super) fn add_wheel(
                 at,
                 egui::Align2::CENTER_CENTER,
                 label,
-                egui::FontId::proportional(size),
+                egui::FontId::proportional(text_size(size)),
                 color,
             );
         };

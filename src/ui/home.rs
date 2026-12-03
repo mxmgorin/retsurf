@@ -12,7 +12,7 @@ use super::labels::{bookmark_label, site_label};
 use super::panel::{fade, scroll_offset, scrolls_on, settle, EPSILON, FADE};
 use super::search_picker::{search_button, SearchEngines};
 use super::svg::SvgTexture;
-use super::theme::{palette, ROW_FONT};
+use super::theme::{palette, text_size, ROW_FONT};
 use super::wordmark;
 use super::OskCaret;
 use crate::command::{AppCommand, DrawerAction, HomeAction, HubAction, InputCommand};
@@ -27,7 +27,7 @@ use egui_sdl2::egui;
 /// below to flip between them. The wordmark stays on Hack via [`wordmark`]
 /// regardless.
 fn font(size: f32) -> egui::FontId {
-    egui::FontId::proportional(size)
+    egui::FontId::proportional(text_size(size))
 }
 
 /// The banner scene without its plate; Home supplies the background.
@@ -840,7 +840,7 @@ fn filter_button(ui: &mut egui::Ui, text: &str, on: bool) -> egui::Response {
         (false, false) => palette().muted,
     };
     let center = egui::pos2(rect.center().x, rect.center().y - UNDERLINE_W / 2.0);
-    let font = egui::FontId::proportional(ROW_FONT);
+    let font = egui::FontId::proportional(text_size(ROW_FONT));
     ui.painter()
         .text(center, egui::Align2::CENTER_CENTER, text, font, color);
     if on {
@@ -852,7 +852,7 @@ fn filter_button(ui: &mut egui::Ui, text: &str, on: bool) -> egui::Response {
 }
 
 fn filter_text_width(ui: &egui::Ui, text: &str) -> f32 {
-    let font = egui::FontId::proportional(ROW_FONT);
+    let font = egui::FontId::proportional(text_size(ROW_FONT));
     ui.fonts_mut(|f| {
         f.layout_no_wrap(text.to_string(), font, palette().ink)
             .size()

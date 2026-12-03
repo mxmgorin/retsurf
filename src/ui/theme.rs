@@ -517,14 +517,14 @@ pub fn apply_visuals(ctx: &egui::Context) {
 /// An icon glyph (one of [`egui_phosphor::bold`]'s constants) as widget text at
 /// [`ICON_SIZE`]. Callers add color like any other [`egui::RichText`].
 pub fn icon(glyph: &str) -> egui::RichText {
-    egui::RichText::new(glyph).size(ICON_SIZE)
+    egui::RichText::new(glyph).size(text_size(ICON_SIZE))
 }
 
 /// The filled counterpart of [`icon`], for the "on" half of a pair (a saved
 /// bookmark against an unsaved one). Takes an [`egui_phosphor::fill`] constant.
 pub fn icon_fill(glyph: &str) -> egui::RichText {
     egui::RichText::new(glyph)
-        .size(ICON_SIZE)
+        .size(text_size(ICON_SIZE))
         .family(egui::FontFamily::Name(FILL_FAMILY.into()))
 }
 
@@ -565,7 +565,7 @@ pub fn close_button(ui: &mut egui::Ui, rect: egui::Rect, id: egui::Id) -> egui::
         rect.center(),
         egui::Align2::CENTER_CENTER,
         egui_phosphor::bold::X,
-        egui::FontId::proportional(ICON_SIZE),
+        egui::FontId::proportional(text_size(ICON_SIZE)),
         ink,
     );
     resp

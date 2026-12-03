@@ -17,7 +17,7 @@ use crate::ui::panel::{
     self, center_selected, Lead, RowIcon, Tone, Trail, DIVIDER_H, EPSILON, ROW_GAP, ROW_H,
     ROW_RADIUS,
 };
-use crate::ui::theme::{self, palette, ROW_FONT};
+use crate::ui::theme::{self, palette, text_size, ROW_FONT};
 use egui_phosphor::{bold, fill};
 use egui_sdl2::egui;
 
@@ -263,7 +263,9 @@ fn add_close(ui: &mut egui::Ui, row: egui::Rect, selected: bool) -> egui::Respon
         true => palette().accent,
         false => palette().dim,
     };
-    let cross = egui::RichText::new(bold::X).size(ROW_FONT).color(color);
+    let cross = egui::RichText::new(bold::X)
+        .size(text_size(ROW_FONT))
+        .color(color);
     let button = egui::Button::new(cross)
         .corner_radius(ROW_RADIUS)
         .frame_when_inactive(false);
@@ -315,7 +317,8 @@ fn tone(entry: Entry) -> Tone {
 /// The footer's height before it is first measured: one line of hints under
 /// its rule.
 fn footer_guess(ui: &egui::Ui) -> f32 {
-    let line = ui.fonts_mut(|f| f.row_height(&egui::FontId::proportional(BUTTON_HINT_FONT)));
+    let line =
+        ui.fonts_mut(|f| f.row_height(&egui::FontId::proportional(text_size(BUTTON_HINT_FONT))));
     DIVIDER_H + ROW_GAP + line
 }
 

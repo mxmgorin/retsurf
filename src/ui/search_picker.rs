@@ -2,7 +2,7 @@
 //! Home's field as a button that opens the engine list beside it.
 
 use super::panel::ROW_H;
-use super::theme::{palette, ROW_FONT};
+use super::theme::{palette, text_size, ROW_FONT};
 use crate::command::AppCommand;
 use crate::config::BrowserConfig;
 use egui_sdl2::egui;
@@ -63,7 +63,7 @@ pub(super) fn search_button(
             .max_height(room)
             .show(ui, |ui| {
                 for (i, name) in engines.names.iter().enumerate() {
-                    let name = egui::RichText::new(name).size(ROW_FONT);
+                    let name = egui::RichText::new(name).size(text_size(ROW_FONT));
                     let row = egui::Button::selectable(engines.in_use == Some(i), name)
                         .min_size(egui::vec2(0.0, ROW_H));
                     if ui.add(row).clicked() {

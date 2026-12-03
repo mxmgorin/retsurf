@@ -5,7 +5,7 @@
 use super::keys;
 use super::panel::{self, center_selected, section_scroll, Tone, ROW_GAP, ROW_RADIUS, SIDES};
 use super::svg::SvgTexture;
-use super::theme::{self, palette};
+use super::theme::{self, palette, text_size};
 use crate::command::{AppCommand, SettingsAction};
 use crate::config::FaceLabels;
 use crate::data::downloads::format_size;
@@ -175,7 +175,7 @@ fn add_update(
         ui.label(
             egui::RichText::new(notes_preview(body))
                 .color(palette().dim)
-                .size(12.0),
+                .size(text_size(12.0)),
         );
     }
     if let Some(page) = release_link(update) {
@@ -205,7 +205,7 @@ fn heading(ui: &mut egui::Ui, title: &str) {
         egui::RichText::new(title)
             .color(palette().accent)
             .strong()
-            .size(13.0),
+            .size(text_size(13.0)),
     );
 }
 
@@ -247,14 +247,14 @@ fn add_about(
                     egui::RichText::new(format!("retsurf {}", info.version))
                         .color(palette().text)
                         .strong()
-                        .size(20.0),
+                        .size(text_size(20.0)),
                 );
                 let build = format!(
                     "{}, {}, Servo {}",
                     info.git_hash, info.build_date, info.engine
                 );
                 for line in [info.tagline, &build] {
-                    ui.label(egui::RichText::new(line).color(dim).size(13.0));
+                    ui.label(egui::RichText::new(line).color(dim).size(text_size(13.0)));
                 }
             });
         });
@@ -266,7 +266,12 @@ fn add_about(
         heading(ui, "Data folder");
         let folder = crate::overlay::settings::data_folder();
         ui.add(
-            egui::Label::new(egui::RichText::new(folder).color(palette().text).size(13.0)).wrap(),
+            egui::Label::new(
+                egui::RichText::new(folder)
+                    .color(palette().text)
+                    .size(text_size(13.0)),
+            )
+            .wrap(),
         );
 
         // About focus rows `update_rows..`; indices follow `AboutInfo::focusable`.
@@ -296,7 +301,7 @@ fn add_about(
 
         heading(ui, "Legal");
         for line in info.legal {
-            ui.label(egui::RichText::new(line).color(dim).size(13.0));
+            ui.label(egui::RichText::new(line).color(dim).size(text_size(13.0)));
         }
         link_row(ui, info.links.len(), &info.license);
     });
@@ -364,7 +369,7 @@ fn add_controls(
                         egui::RichText::new(*name)
                             .color(palette().accent)
                             .strong()
-                            .size(13.0),
+                            .size(text_size(13.0)),
                     );
                     continue;
                 }
@@ -441,7 +446,7 @@ fn add_engines(
         egui::RichText::new(title)
             .color(palette().accent)
             .strong()
-            .size(13.0),
+            .size(text_size(13.0)),
     );
     let sel = settings.selected();
     let full_w = screen.width() - SIDES;
@@ -602,7 +607,7 @@ pub(super) fn add_settings(
             .collect();
         let multi_cat = rows.iter().any(|(_, f)| f.cat != rows[0].1.cat);
         if let Some(intro) = active.intro() {
-            ui.label(egui::RichText::new(intro).color(dim).size(13.0));
+            ui.label(egui::RichText::new(intro).color(dim).size(text_size(13.0)));
         }
 
         let full_w = screen.width() - SIDES;
@@ -619,7 +624,7 @@ pub(super) fn add_settings(
                         egui::RichText::new(field.cat)
                             .color(palette().accent)
                             .strong()
-                            .size(13.0),
+                            .size(text_size(13.0)),
                     );
                 }
 

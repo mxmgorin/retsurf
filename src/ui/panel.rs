@@ -3,7 +3,7 @@
 
 use super::keys::{centered_button_hints, ButtonHint, BUTTON_HINT_FONT};
 use super::mark::{self, Mark};
-use super::theme::{close_button, icon_fill, palette, CLOSE_SIZE, ROW_FONT};
+use super::theme::{close_button, icon_fill, palette, text_size, CLOSE_SIZE, ROW_FONT};
 use egui_sdl2::egui;
 use egui_sdl2::egui::AtomExt as _;
 
@@ -205,7 +205,7 @@ pub(super) fn marked_row(
     trail: Trail,
     tone: Tone,
 ) -> egui::Response {
-    let font = egui::FontId::proportional(ROW_FONT);
+    let font = egui::FontId::proportional(text_size(ROW_FONT));
     let text_w = |text: String| {
         ui.fonts_mut(|f| f.layout_no_wrap(text, font.clone(), egui::Color32::WHITE))
             .size()
@@ -231,7 +231,7 @@ pub(super) fn marked_row(
         atoms.push_right(
             egui::RichText::new(glyph)
                 .color(palette().accent)
-                .size(ROW_FONT),
+                .size(text_size(ROW_FONT)),
         );
     }
     if trail.room > 0.0 {
@@ -274,7 +274,7 @@ pub(super) fn stepper_row(
         return (resp.response, None);
     };
     let painter = ui.painter();
-    let font = egui::FontId::proportional(ROW_FONT);
+    let font = egui::FontId::proportional(text_size(ROW_FONT));
     let accent = palette().accent;
     let (left, right) = (
         egui::pos2(rect.left(), rect.center().y),
@@ -319,7 +319,7 @@ fn lead_atoms<'a>(lead: Lead<'a>, tone: Tone, shrink: bool, icon_id: egui::Id) -
         "" => label_text(lead.label, tone).into(),
         rest => {
             let format = |color| egui::TextFormat {
-                font_id: egui::FontId::proportional(ROW_FONT),
+                font_id: egui::FontId::proportional(text_size(ROW_FONT)),
                 color,
                 ..Default::default()
             };
@@ -335,11 +335,13 @@ fn lead_atoms<'a>(lead: Lead<'a>, tone: Tone, shrink: bool, icon_id: egui::Id) -
         RowIcon::Glyph(glyph) => {
             let glyph = egui::RichText::new(glyph)
                 .color(tone_color(tone))
-                .size(ROW_FONT);
+                .size(text_size(ROW_FONT));
             centered(glyph.into(), column, icon_id)
         }
         RowIcon::Fill(glyph) => {
-            let glyph = icon_fill(glyph).color(palette().accent).size(ROW_FONT);
+            let glyph = icon_fill(glyph)
+                .color(palette().accent)
+                .size(text_size(ROW_FONT));
             centered(glyph.into(), column, icon_id)
         }
         RowIcon::Image(image) => centered(image, column, icon_id),
@@ -351,7 +353,7 @@ fn lead_atoms<'a>(lead: Lead<'a>, tone: Tone, shrink: bool, icon_id: egui::Id) -
     });
     if lead.dot {
         let dot = icon_fill(egui_phosphor::fill::CIRCLE)
-            .size(DOT_SIZE)
+            .size(text_size(DOT_SIZE))
             .color(palette().accent);
         atoms.push_right(dot);
     }
@@ -391,13 +393,13 @@ fn toned_texts(label: &str, value: &str, tone: Tone) -> (egui::RichText, egui::R
 fn label_text(label: &str, tone: Tone) -> egui::RichText {
     egui::RichText::new(label)
         .color(tone_color(tone))
-        .size(ROW_FONT)
+        .size(text_size(ROW_FONT))
 }
 
 fn value_text(value: &str) -> egui::RichText {
     egui::RichText::new(value)
         .color(palette().accent)
-        .size(ROW_FONT)
+        .size(text_size(ROW_FONT))
 }
 
 /// How a row's label is coloured: a value to read, a verb, a verb that
@@ -463,7 +465,7 @@ pub(super) fn grouped_row_list_above(
         ui.label(
             egui::RichText::new(title)
                 .color(palette().accent)
-                .size(ROW_FONT)
+                .size(text_size(ROW_FONT))
                 .strong(),
         );
         ui.add_space(ROW_GAP * 3.0);
@@ -521,12 +523,14 @@ pub(super) fn head(ui: &mut egui::Ui, head: &str) {
     ui.add_space(HEAD_LEAD);
     let text = egui::RichText::new(head.to_uppercase())
         .color(palette().dim)
-        .font(HEAD_FONT);
+        .font(head_font());
     ui.add(egui::Label::new(text).truncate());
 }
 
 /// [`head`]s draw and measure in this font.
-pub(super) const HEAD_FONT: egui::FontId = egui::FontId::proportional(BUTTON_HINT_FONT);
+pub(super) fn head_font() -> egui::FontId {
+    egui::FontId::proportional(text_size(BUTTON_HINT_FONT))
+}
 
 /// The space a [`head`] leaves above itself.
 pub(super) const HEAD_LEAD: f32 = ROW_GAP;
@@ -554,7 +558,7 @@ fn heading(ui: &mut egui::Ui, text: &str) {
         ui.label(
             egui::RichText::new(text)
                 .color(palette().dim)
-                .size(HEADING_FONT)
+                .size(text_size(HEADING_FONT))
                 .strong(),
         );
     });
@@ -599,7 +603,7 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
     let mut clicked = None;
     // Split off its icon, so a painted one keeps the glyph's spacing.
     let spaced = |section: T| format!("  {}", label(section));
-    let font = egui::FontId::proportional(ROW_FONT);
+    let font = egui::FontId::proportional(text_size(ROW_FONT));
     let padding = ui.spacing().button_padding.x;
     let text_w = |text: String| {
         ui.fonts_mut(|f| f.layout_no_wrap(text, font.clone(), egui::Color32::WHITE))
@@ -628,7 +632,7 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
     let text = |text: String| {
         egui::RichText::new(text)
             .color(palette().text)
-            .size(ROW_FONT)
+            .size(text_size(ROW_FONT))
     };
     let mut add_tab = |ui: &mut egui::Ui, at: usize, min_w: f32| {
         let section = sections[at];
@@ -784,7 +788,8 @@ pub(super) fn section_scroll(ui: &egui::Ui, screen: egui::Rect, foot: f32) -> eg
 /// The room a panel's [`footer`] keeps under the list above it: its height as
 /// last drawn, one line of hints under its rule before then.
 pub(super) fn footer_room(ui: &egui::Ui, id: &str) -> f32 {
-    let line = ui.fonts_mut(|f| f.row_height(&egui::FontId::proportional(BUTTON_HINT_FONT)));
+    let line =
+        ui.fonts_mut(|f| f.row_height(&egui::FontId::proportional(text_size(BUTTON_HINT_FONT))));
     let measured = ui.ctx().data(|d| d.get_temp(footer_key(id)));
     measured.unwrap_or(DIVIDER_H + line) + ROW_GAP
 }

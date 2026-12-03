@@ -3,7 +3,7 @@
 //! longer one. Button-hint rows share one measure, so a row is laid out before
 //! it is drawn.
 
-use super::theme::palette;
+use super::theme::{palette, text_size};
 use egui_sdl2::egui;
 
 /// Type size of a button-hint row.
@@ -35,7 +35,7 @@ pub(super) fn key_cap(ui: &mut egui::Ui, key: &str, size: f32) {
         rect.center(),
         egui::Align2::CENTER_CENTER,
         key,
-        egui::FontId::proportional(size * CAP_FONT),
+        egui::FontId::proportional(text_size(size * CAP_FONT)),
         palette().bg,
     );
 }
@@ -131,7 +131,7 @@ fn add_button_hint(ui: &mut egui::Ui, (keys, action): &ButtonHint) {
     }
     let text = egui::RichText::new(*action)
         .color(palette().dim)
-        .size(BUTTON_HINT_FONT);
+        .size(text_size(BUTTON_HINT_FONT));
     ui.add(egui::Label::new(text).wrap_mode(egui::TextWrapMode::Extend));
 }
 
@@ -145,7 +145,7 @@ fn button_hint_width(ui: &egui::Ui, (keys, action): &ButtonHint) -> f32 {
 }
 
 fn text_width(ui: &egui::Ui, text: &str, size: f32) -> f32 {
-    let font = egui::FontId::proportional(size);
+    let font = egui::FontId::proportional(text_size(size));
     ui.fonts_mut(|f| {
         f.layout_no_wrap(text.to_string(), font, palette().dim)
             .size()

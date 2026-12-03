@@ -1,7 +1,7 @@
 //! Rendering of the on-screen keyboard (state and input handling live in
 //! [`crate::overlay::osk`]).
 
-use super::theme::palette;
+use super::theme::{palette, text_size};
 use crate::command::{AppCommand, InputCommand};
 use crate::config::PadLayout;
 use crate::overlay::osk::{Key, Osk, OskCommand};
@@ -166,7 +166,7 @@ pub(super) fn add_osk(
                         };
                         let button = egui::Button::new(
                             egui::RichText::new(osk.key_label(*key))
-                                .size(label_font)
+                                .size(text_size(label_font))
                                 .color(palette().text),
                         )
                         .fill(fill)
@@ -189,7 +189,7 @@ pub(super) fn add_osk(
                                         + egui::vec2(-CORNER_INSET.x, CORNER_INSET.y) * fit,
                                     egui::Align2::RIGHT_TOP,
                                     alt,
-                                    egui::FontId::proportional(CORNER_FONT * fit),
+                                    egui::FontId::proportional(text_size(CORNER_FONT * fit)),
                                     palette().dim,
                                 );
                             }
@@ -201,7 +201,7 @@ pub(super) fn add_osk(
                                 response.rect.left_top() + CORNER_INSET * fit,
                                 egui::Align2::LEFT_TOP,
                                 btn,
-                                egui::FontId::proportional(CORNER_FONT * fit),
+                                egui::FontId::proportional(text_size(CORNER_FONT * fit)),
                                 palette().dim,
                             );
                         }
@@ -217,7 +217,7 @@ pub(super) fn add_osk(
             egui::pos2(keys.center().x, keys.top() - CAPTION_GAP),
             egui::Align2::CENTER_BOTTOM,
             "Pick a key",
-            egui::FontId::proportional(CAPTION_FONT),
+            egui::FontId::proportional(text_size(CAPTION_FONT)),
             palette().accent,
         );
     }

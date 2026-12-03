@@ -11,7 +11,7 @@ use super::panel::{
     self, center_selected, section_scroll, Tone, ROW_GAP, ROW_H, ROW_RADIUS, SIDES,
 };
 use super::tab_thumbs::TabThumbs;
-use super::theme::{self, palette, ROW_FONT};
+use super::theme::{self, palette, text_size, ROW_FONT};
 use super::toolbar::{ICON, SLOT};
 use crate::browser::HOME_URL;
 use crate::clock;
@@ -57,7 +57,7 @@ fn bookmark_button(
 /// A row's action at `slot` inside the row: a bare glyph, framed under the
 /// pointer to show which action a click hits.
 fn row_action(ui: &mut egui::Ui, slot: egui::Rect, glyph: egui::RichText) -> egui::Response {
-    let button = egui::Button::new(glyph.size(ICON))
+    let button = egui::Button::new(glyph.size(text_size(ICON)))
         .corner_radius(ROW_RADIUS)
         .frame_when_inactive(false);
     ui.put(slot, button)
@@ -115,7 +115,11 @@ fn action_row(
     tone: Tone,
 ) -> egui::Response {
     let color = panel::tone_color(tone);
-    let text = |text: &str, color| egui::RichText::new(text).color(color).size(ROW_FONT);
+    let text = |text: &str, color| {
+        egui::RichText::new(text)
+            .color(color)
+            .size(text_size(ROW_FONT))
+    };
     let atoms = (
         text(glyph, color),
         text(label, color).atom_shrink(true),
@@ -200,7 +204,7 @@ fn one_line(
     color: egui::Color32,
     max_w: f32,
 ) -> Arc<egui::Galley> {
-    let font = egui::FontId::proportional(ROW_FONT);
+    let font = egui::FontId::proportional(text_size(ROW_FONT));
     let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, color);
     job.wrap.max_width = max_w.max(0.0);
     job.wrap.max_rows = 1;
@@ -231,7 +235,7 @@ fn paint_line(
 
 /// Paint `url` past its scheme, dim in `slot`, cut in the middle to fit.
 fn paint_url(ui: &egui::Ui, slot: egui::Rect, url: &str) {
-    let font = egui::FontId::proportional(ROW_FONT);
+    let font = egui::FontId::proportional(text_size(ROW_FONT));
     let url = url_without_scheme(url).trim_end_matches('/');
     let text = elide_middle(ui, url, &font, slot.width());
     paint_line(ui.painter(), slot, &text, palette().dim, egui::Align::Min);
@@ -247,7 +251,7 @@ fn paint_icon(painter: &egui::Painter, rect: egui::Rect, icon: ListIcon) {
             painter.image(texture.id, at, uv, egui::Color32::WHITE);
         }
         ListIcon::Glyph(glyph, color) => {
-            let font = egui::FontId::proportional(rect.height());
+            let font = egui::FontId::proportional(text_size(rect.height()));
             painter.text(
                 rect.center(),
                 egui::Align2::CENTER_CENTER,
@@ -620,7 +624,9 @@ fn add_tabs_section(
                 paint_url(ui, slots.detail, &tab.url);
             }
             if tab.active {
-                let check = theme::icon(bold::CHECK).size(ICON).color(palette().accent);
+                let check = theme::icon(bold::CHECK)
+                    .size(text_size(ICON))
+                    .color(palette().accent);
                 ui.put(
                     action_slot(resp.rect, 2),
                     egui::Label::new(check).selectable(false),
@@ -638,7 +644,7 @@ fn add_tabs_section(
             if !hub.can_toggle_bookmark(tab) {
                 if marked {
                     let glyph = theme::icon_fill(fill::BOOKMARK_SIMPLE)
-                        .size(ICON)
+                        .size(text_size(ICON))
                         .color(palette().accent);
                     ui.put(bookmark_slot, egui::Label::new(glyph).selectable(false));
                 }
@@ -849,7 +855,7 @@ fn paint_card_glyph(painter: &egui::Painter, rect: egui::Rect, glyph: &str) {
         rect.center(),
         egui::Align2::CENTER_CENTER,
         glyph,
-        egui::FontId::proportional(CARD_GLYPH),
+        egui::FontId::proportional(text_size(CARD_GLYPH)),
         palette().dim,
     );
 }
@@ -922,7 +928,7 @@ pub(super) fn site_icon(icons: &PageIcons, url: &str) -> Option<egui::Atom<'stat
     Some(match icons.icon(url) {
         Some(icon) => egui::Image::new(icon.row).fit_to_exact_size(side).into(),
         None => egui::RichText::new(bold::GLOBE)
-            .size(ROW_FONT)
+            .size(text_size(ROW_FONT))
             .color(palette().dim)
             .into(),
     })

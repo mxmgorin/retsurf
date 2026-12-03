@@ -44,7 +44,7 @@ const INDICATOR_FONT: f32 = 9.0;
 const INDICATOR_CAP: usize = 9;
 
 fn icon(glyph: &str) -> egui::RichText {
-    theme::icon(glyph).size(ICON)
+    theme::icon(glyph).size(theme::text_size(ICON))
 }
 
 /// The address field's inner margin across; its rounded ends need the air.
@@ -69,7 +69,7 @@ fn new_text_edit<'a>(text: &'a mut String, id: &str) -> egui::TextEdit<'a> {
     egui::TextEdit::singleline(text)
         .id(egui::Id::new(id))
         .vertical_align(egui::Align::Center)
-        .font(egui::FontId::proportional(FIELD_FONT))
+        .font(egui::FontId::proportional(theme::text_size(FIELD_FONT)))
 }
 
 /// A frameless button inside the address field, its glyph muted unless `lit`.
@@ -79,7 +79,7 @@ fn add_field_button(ui: &mut egui::Ui, glyph: egui::RichText, lit: bool) -> egui
     } else {
         theme::palette().muted
     };
-    let button = egui::Button::new(glyph.size(FIELD_ICON).color(color))
+    let button = egui::Button::new(glyph.size(theme::text_size(FIELD_ICON)).color(color))
         .frame(false)
         .min_size(Vec2 {
             x: FIELD_BUTTON_W,
@@ -138,7 +138,7 @@ fn paint_display_address(ui: &egui::Ui, rect: egui::Rect, location: &str, hint: 
         parts => parts,
     };
     let format = |color| egui::TextFormat {
-        font_id: egui::FontId::proportional(FIELD_FONT),
+        font_id: egui::FontId::proportional(theme::text_size(FIELD_FONT)),
         color,
         ..Default::default()
     };
@@ -209,14 +209,14 @@ fn add_address_field(
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     let (glyph, color) = site_glyph(state.page_url(), editing);
                     if glyph == bold::MAGNIFYING_GLASS {
-                        let font = egui::FontId::proportional(FIELD_ICON);
+                        let font = egui::FontId::proportional(theme::text_size(FIELD_ICON));
                         let engines = inputs.search_engines;
                         // A click took focus off the edit; hand it back.
                         if search_button(ui, glyph, font, engines, commands) && editing {
                             refocus = true;
                         }
                     } else {
-                        ui.label(icon(glyph).size(FIELD_ICON).color(color));
+                        ui.label(icon(glyph).size(theme::text_size(FIELD_ICON)).color(color));
                     }
                     if let Some(pos) = inputs.osk_caret {
                         super::park_caret(ui.ctx(), id, pos, state.location.chars().count());
@@ -309,7 +309,7 @@ fn add_downloads_button(ui: &mut egui::Ui, chip: Chip) -> egui::Response {
                 at,
                 egui::Align2::CENTER_CENTER,
                 label,
-                egui::FontId::proportional(INDICATOR_FONT),
+                egui::FontId::proportional(theme::text_size(INDICATOR_FONT)),
                 palette.on_accent,
             );
         }
@@ -319,7 +319,7 @@ fn add_downloads_button(ui: &mut egui::Ui, chip: Chip) -> egui::Response {
 
 /// The page zoom as a pill inside the address field.
 fn add_zoom_pill(ui: &mut egui::Ui, pct: u16) -> egui::Response {
-    let label = egui::RichText::new(format!("{pct}%")).size(ZOOM_FONT);
+    let label = egui::RichText::new(format!("{pct}%")).size(theme::text_size(ZOOM_FONT));
     let pill = egui::Button::new(label)
         .fill(ui.visuals().widgets.inactive.weak_bg_fill)
         .corner_radius(ZOOM_PILL_H / 2.0)
