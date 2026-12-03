@@ -4,7 +4,7 @@
 use super::keys::{centered_button_hints, ButtonHint, BUTTON_HINT_FONT};
 use super::mark::{self, Mark};
 use super::theme::{
-    close_button, corner, icon_fill, ink, palette, text_size, CLOSE_SIZE, ROW_FONT,
+    close_button, corner, icon_fill, ink, palette, retro_box, text_size, CLOSE_SIZE, ROW_FONT,
 };
 use egui_sdl2::egui;
 use egui_sdl2::egui::AtomExt as _;
@@ -65,6 +65,7 @@ pub(super) fn panel(
                     closed = close_button(ui, close_rect, egui::Id::new((id, "close"))).clicked();
                     add_contents(ui);
                 });
+            retro_box(ui.painter(), screen);
         });
     closed
 }

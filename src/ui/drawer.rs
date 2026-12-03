@@ -75,12 +75,27 @@ pub(in crate::ui) fn add_drawer(
         face, button_hints, ..
     } = *view;
     let screen = ctx.content_rect();
+    let toward_page: i8 = match panel.drawer() {
+        Drawer::QuickAccess => -1,
+        Drawer::QuickTabs => 1,
+    };
     // A shadow rather than a line: the edges on the screen's border cast it off
     // screen, so only the one facing the page shows.
+    let shadow = match theme::retro() {
+        true => egui::Shadow {
+            offset: [toward_page * theme::RETRO_SHADOW.offset[0], 0],
+            ..theme::RETRO_SHADOW
+        },
+        false => STRIP_SHADOW,
+    };
+    let fill = theme::palette().panel_fill;
     let frame = theme::card_frame()
-        .fill(theme::palette().panel_fill.gamma_multiply(STRIP_OPACITY))
+        .fill(match theme::retro() {
+            true => fill,
+            false => fill.gamma_multiply(STRIP_OPACITY),
+        })
         .stroke(egui::Stroke::NONE)
-        .shadow(STRIP_SHADOW)
+        .shadow(shadow)
         .corner_radius(0.0);
     let range = panel.list();
     let list = &panel.rows()[range.clone()];
@@ -100,7 +115,7 @@ pub(in crate::ui) fn add_drawer(
         // A fit shift would feed back into the list's height bound below.
         .constrain(false)
         .show(ctx, |ui| {
-            frame.show(ui, |ui| {
+            let drawer = frame.show(ui, |ui| {
                 ui.set_width(width);
                 ui.set_min_height(screen.height() - margin.y);
                 ui.spacing_mut().item_spacing.y = ROW_GAP;
@@ -174,6 +189,7 @@ pub(in crate::ui) fn add_drawer(
                     }
                 });
             });
+            theme::retro_box(ui.painter(), drawer.response.rect);
         });
 }
 

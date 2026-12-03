@@ -55,7 +55,7 @@ pub(super) fn add_prompt(
         .order(egui::Order::Tooltip)
         .anchor(egui::Align2::CENTER_CENTER, offset)
         .show(ctx, |ui| {
-            theme::card_frame().show(ui, |ui| {
+            let card = theme::card_frame().show(ui, |ui| {
                 ui.set_max_width((screen.width() - 64.0).min(480.0));
                 if let Some((message, has_input, has_cancel)) = dialog {
                     add_dialog(
@@ -65,6 +65,7 @@ pub(super) fn add_prompt(
                     add_select(ui, screen, prompt, select, face, commands);
                 }
             });
+            theme::retro_box(ui.painter(), card.response.rect);
         });
 }
 

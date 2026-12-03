@@ -55,7 +55,7 @@ pub(super) fn add_update_notice(
         .order(egui::Order::Foreground)
         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
         .show(ctx, |ui| {
-            theme::card_frame().show(ui, |ui| {
+            let card = theme::card_frame().show(ui, |ui| {
                 ui.set_width(width);
                 add_header(ui, version, state);
                 ui.separator();
@@ -63,6 +63,7 @@ pub(super) fn add_update_notice(
                 ui.add_space(10.0);
                 add_buttons(ui, notice, state, commands);
             });
+            theme::retro_box(ui.painter(), card.response.rect);
         });
 }
 

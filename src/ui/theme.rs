@@ -33,6 +33,8 @@ pub struct Palette {
     pub surf_warm: egui::Color32,
     /// Hairline ring around a floating card, and the memory overlay's border.
     pub hairline: egui::Color32,
+    /// The line Retro boxes a card or panel in.
+    pub frame: egui::Color32,
     /// Text on the overlays: rows, labels, buttons.
     pub text: egui::Color32,
     /// A row or action that cannot be taken now.
@@ -111,6 +113,7 @@ const NIGHT: Palette = Palette {
     deep_teal: rgb(0x26, 0x57, 0x50),
     surf_warm: rgb(0xff, 0x8c, 0x69),
     hairline: gray(0x55),
+    frame: rgb(0x3f, 0xb8, 0xa0),
     text: egui::Color32::WHITE,
     disabled: gray(0x66),
     window: gray(0x1b),
@@ -206,6 +209,7 @@ const SAND: Palette = Palette {
     deep_teal: rgb(0x10, 0x46, 0x3d),
     surf_warm: rgb(0xd9, 0x66, 0x45),
     hairline: rgb(0xbd, 0xb0, 0x98),
+    frame: rgb(0x19, 0x66, 0x57),
     text: rgb(0x16, 0x17, 0x1a),
     disabled: rgb(0xa3, 0x99, 0x88),
     window: rgb(0xef, 0xe7, 0xd9),
@@ -251,6 +255,7 @@ const DMG: Palette = Palette {
     deep_teal: rgb(0x0f, 0x38, 0x0f),
     surf_warm: rgb(0x0f, 0x38, 0x0f),
     hairline: rgb(0x30, 0x62, 0x30),
+    frame: rgb(0x30, 0x62, 0x30),
     text: rgb(0x0f, 0x38, 0x0f),
     disabled: rgb(0x5a, 0x7a, 0x1a),
     window: rgb(0x9b, 0xbc, 0x0f),
@@ -333,6 +338,8 @@ pub fn ink(selected: bool, color: egui::Color32) -> egui::Color32 {
 
 /// The text-mode face's cell height: it draws crisp only at whole multiples of it.
 const CELL_H: f32 = 16.0;
+/// The text-mode face's cell width.
+const CELL_W: f32 = CELL_H / 2.0;
 
 /// The size text set at `size` draws at: as given, or under Retro the largest
 /// whole multiple of the cell height within it, one cell at least.
@@ -344,13 +351,50 @@ pub fn text_size(size: f32) -> f32 {
 }
 
 /// The floating card (modal prompt, update notice, the drawers): one frame, so
-/// they read as the same surface.
+/// they read as the same surface. Under Retro it casts [`RETRO_SHADOW`]; the caller
+/// boxes it with [`retro_box`].
 pub fn card_frame() -> egui::Frame {
-    egui::Frame::default()
+    let frame = egui::Frame::default()
         .fill(palette().panel_fill)
-        .stroke(egui::Stroke::new(1.0, palette().hairline))
         .corner_radius(corner(10.0))
-        .inner_margin(14.0)
+        .inner_margin(14.0);
+    match retro() {
+        true => frame.shadow(RETRO_SHADOW),
+        false => frame.stroke(egui::Stroke::new(1.0, palette().hairline)),
+    }
+}
+
+/// The shadow a Retro card casts: hard, one cell across and half a cell down,
+/// as text mode darkens the cells beside a window.
+pub const RETRO_SHADOW: egui::Shadow = egui::Shadow {
+    offset: [CELL_W as i8, CELL_W as i8],
+    blur: 0,
+    spread: 0,
+    color: egui::Color32::from_black_alpha(110),
+};
+
+/// A Retro box's line inset from its edge, across and down. The upright lines
+/// are [`BOX_UPRIGHT`] wide, the level ones a point, as the text face draws them.
+const BOX_INSET: egui::Vec2 = egui::vec2(3.0, 5.0);
+const BOX_UPRIGHT: f32 = 2.0;
+
+/// Under Retro, box `rect` in the single-line frame VGA text mode draws, in the
+/// palette's frame color; nothing in the modern look.
+pub fn retro_box(painter: &egui::Painter, rect: egui::Rect) {
+    if !retro() {
+        return;
+    }
+    let r = rect.shrink2(BOX_INSET);
+    let level = |y: f32| egui::Rect::from_x_y_ranges(r.x_range(), y..=y + 1.0);
+    let upright = |x: f32| egui::Rect::from_x_y_ranges(x..=x + BOX_UPRIGHT, r.y_range());
+    for line in [
+        level(r.top()),
+        level(r.bottom() - 1.0),
+        upright(r.left()),
+        upright(r.right() - BOX_UPRIGHT),
+    ] {
+        painter.rect_filled(line, 0.0, palette().frame);
+    }
 }
 
 /// Row / section-bar font size shared across the full-screen overlays.
