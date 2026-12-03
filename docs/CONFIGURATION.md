@@ -64,6 +64,7 @@ async_clipboard = false       # Async Clipboard API              full
 permissions = false           # Permissions API                  full
 
 [interface]
+theme = "modern"           # "modern" or "retro" (DOS text mode: VGA font, box-line frames)
 palette = "dusk"           # "dusk" (plum), "night", "oled" (black), "sand" (light) or "dmg" (Game Boy green)
 scale = 1.0                # UI size, 0.6 to 1.6
 toolbar_position = "top"   # "top" or "bottom"

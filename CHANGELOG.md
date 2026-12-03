@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Retro theme (Settings > Interface > Theme): DOS text mode with a VGA font, in any palette
+
 ### Changed
 
 - `[interface] theme` is `palette` (Settings > Interface > Palette); the old key is ignored and the palette resets to Dusk

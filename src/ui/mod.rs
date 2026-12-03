@@ -70,6 +70,11 @@ use std::time::{Duration, Instant};
 /// How often a fading toast is redrawn.
 const FADE_FRAME: Duration = Duration::from_millis(33);
 
+/// Pick the look before any context is styled with it.
+pub fn set_theme(ui_theme: crate::config::UiTheme) {
+    theme::set_look(ui_theme);
+}
+
 /// Pick the palette before any context is styled with it.
 pub fn set_palette(palette: crate::config::UiPalette) {
     theme::set(palette);
@@ -773,6 +778,13 @@ impl AppUi {
     /// `[interface] tab_layout`, applied live.
     pub fn set_tab_layout(&mut self, layout: TabLayout) {
         self.tab_layout = layout;
+    }
+
+    /// `[interface] theme`, applied live: fonts, text sizes and visuals change together.
+    pub fn set_theme(&mut self, ui_theme: crate::config::UiTheme) {
+        if theme::set_look(ui_theme) {
+            theme::apply(&self.egui_ctx);
+        }
     }
 
     /// `[interface] palette`, applied live; the brand images redraw in it on their next use.

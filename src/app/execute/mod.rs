@@ -541,6 +541,7 @@ impl App {
         self.ui.set_page_icons(self.config.interface.page_icons);
         self.ui.set_button_hints(self.config.interface.button_hints);
         self.ui.set_tab_layout(self.config.interface.tab_layout);
+        self.ui.set_theme(self.config.interface.theme);
         self.ui.set_palette(self.config.interface.palette);
         self.ui.set_home(&self.config.home);
         self.ui.set_search_engines(&self.config.browser);

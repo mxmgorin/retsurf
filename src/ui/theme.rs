@@ -3,7 +3,7 @@
 //! selection and link picks the accent up without per-widget styling. [`set`]
 //! switches the palette; [`apply_visuals`] pushes it onto a live context.
 
-use crate::config::UiPalette;
+use crate::config::{UiPalette, UiTheme};
 use egui_phosphor::Variant;
 use egui_sdl2::egui;
 use std::sync::{PoisonError, RwLock};
@@ -281,7 +281,7 @@ const DMG: Palette = Palette {
     },
 };
 
-/// The theme in force; [`palette`] reads it on every draw.
+/// The palette in force; [`palette`] reads it on every draw.
 static CURRENT: RwLock<UiPalette> = RwLock::new(UiPalette::Dusk);
 
 /// Switch the palette. A live context also needs [`apply_visuals`].
@@ -289,7 +289,7 @@ pub fn set(palette: UiPalette) {
     *CURRENT.write().unwrap_or_else(PoisonError::into_inner) = palette;
 }
 
-/// The colors of the theme in force.
+/// The colors of the palette in force.
 pub fn palette() -> &'static Palette {
     match *CURRENT.read().unwrap_or_else(PoisonError::into_inner) {
         UiPalette::Night => &NIGHT,
@@ -297,6 +297,32 @@ pub fn palette() -> &'static Palette {
         UiPalette::Dusk => &DUSK,
         UiPalette::Sand => &SAND,
         UiPalette::Dmg => &DMG,
+    }
+}
+
+/// The look in force; [`retro`] reads it on every draw.
+static LOOK: RwLock<UiTheme> = RwLock::new(UiTheme::Modern);
+
+/// Switch the look; returns whether it changed. A live context also needs [`apply`].
+pub fn set_look(theme: UiTheme) -> bool {
+    let mut look = LOOK.write().unwrap_or_else(PoisonError::into_inner);
+    std::mem::replace(&mut *look, theme) != theme
+}
+
+/// Whether the chrome draws in the text-mode look.
+pub fn retro() -> bool {
+    *LOOK.read().unwrap_or_else(PoisonError::into_inner) == UiTheme::Retro
+}
+
+/// The text-mode face's cell height: it draws crisp only at whole multiples of it.
+const CELL_H: f32 = 16.0;
+
+/// The size text set at `size` draws at: as given, or under Retro the largest
+/// whole multiple of the cell height within it, one cell at least.
+pub fn text_size(size: f32) -> f32 {
+    match retro() {
+        true => (size / CELL_H).floor().max(1.0) * CELL_H,
+        false => size,
     }
 }
 
@@ -326,6 +352,9 @@ const FILL_FAMILY: &str = "phosphor-fill";
 /// the rows; it maps U+ECE0, so Phosphor's `DOT_OUTLINE` would draw as its
 /// glyph instead.
 const UI_FONT: &str = "IBMPlexSans-Regular";
+
+/// The Retro look's text face, VGA text mode's; see [`CELL_H`].
+const RETRO_FONT: &str = "PxPlus-IBM-VGA-8x16";
 
 /// Icon size for buttons and rows. Phosphor draws its artwork inset in the em
 /// box, so an icon needs a few points over the body text to match it optically.
@@ -400,21 +429,35 @@ fn hex(color: egui::Color32) -> String {
     format!("#{:02x}{:02x}{:02x}", color.r(), color.g(), color.b())
 }
 
-/// Install the icon font and the palette's visuals (see [`apply_visuals`]).
+/// Install the look's fonts and text sizes, the icon font and the palette's
+/// visuals (see [`apply_visuals`]).
 pub fn apply(ctx: &egui::Context) {
+    let (face, bytes): (&str, &'static [u8]) = match retro() {
+        true => (
+            RETRO_FONT,
+            include_bytes!("../../resources/fonts/PxPlus_IBM_VGA_8x16.ttf"),
+        ),
+        false => (
+            UI_FONT,
+            include_bytes!("../../resources/fonts/IBMPlexSans-Regular.ttf"),
+        ),
+    };
     let mut fonts = egui::FontDefinitions::default();
-    fonts.font_data.insert(
-        UI_FONT.to_owned(),
-        egui::FontData::from_static(include_bytes!(
-            "../../resources/fonts/IBMPlexSans-Regular.ttf"
-        ))
-        .into(),
-    );
+    fonts
+        .font_data
+        .insert(face.to_owned(), egui::FontData::from_static(bytes).into());
     fonts
         .families
         .entry(egui::FontFamily::Proportional)
         .or_default()
-        .insert(0, UI_FONT.to_owned());
+        .insert(0, face.to_owned());
+    if retro() {
+        fonts
+            .families
+            .entry(egui::FontFamily::Monospace)
+            .or_default()
+            .insert(0, face.to_owned());
+    }
     // `add_to_fonts` puts Phosphor *second*: the UI face keeps the family's
     // metrics, and Phosphor still wins the private-use range the emoji faces map.
     egui_phosphor::add_to_fonts(&mut fonts, ICON_VARIANT);
@@ -425,9 +468,17 @@ pub fn apply(ctx: &egui::Context) {
     // to the outlined one it swaps with.
     fonts.families.insert(
         egui::FontFamily::Name(FILL_FAMILY.into()),
-        vec![UI_FONT.to_owned(), FILL_FAMILY.to_owned()],
+        vec![face.to_owned(), FILL_FAMILY.to_owned()],
     );
     ctx.set_fonts(fonts);
+    let defaults = egui::Style::default().text_styles;
+    ctx.all_styles_mut(|style| {
+        for (text_style, font) in style.text_styles.iter_mut() {
+            if let Some(default) = defaults.get(text_style) {
+                font.size = text_size(default.size);
+            }
+        }
+    });
     apply_visuals(ctx);
 }
 
