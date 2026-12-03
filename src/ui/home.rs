@@ -12,7 +12,7 @@ use super::labels::{bookmark_label, site_label};
 use super::panel::{fade, scroll_offset, scrolls_on, settle, EPSILON, FADE};
 use super::search_picker::{search_button, SearchEngines};
 use super::svg::SvgTexture;
-use super::theme::{palette, text_size, ROW_FONT};
+use super::theme::{self, palette, text_size, ROW_FONT};
 use super::wordmark;
 use super::OskCaret;
 use crate::command::{AppCommand, DrawerAction, HomeAction, HubAction, InputCommand};
@@ -574,7 +574,7 @@ fn add_search_bar(
     let frame = egui::Frame::default()
         .fill(palette().surface)
         .inner_margin(egui::Margin::symmetric(BAR_MARGIN_X, 0))
-        .corner_radius(BAR_RADIUS)
+        .corner_radius(theme::corner(BAR_RADIUS))
         .stroke(egui::Stroke::new(
             if selected { BAR_STROKE } else { LINE_W },
             if selected {
@@ -997,7 +997,7 @@ fn add_row(
     let active = selected || resp.hovered();
     let painter = ui.painter();
     if active {
-        painter.rect_filled(rect, ROW_RADIUS, palette().surface);
+        painter.rect_filled(rect, theme::corner(ROW_RADIUS), palette().surface);
     }
     let glyph = egui::Rect::from_min_size(
         egui::pos2(
@@ -1057,7 +1057,12 @@ pub(super) fn paint_tags(
             egui::pos2(x, y + TAG_H / 2.0),
         );
         let stroke = egui::Stroke::new(LINE_W, palette().border);
-        painter.rect_stroke(rect, TAG_H / 2.0, stroke, egui::StrokeKind::Inside);
+        painter.rect_stroke(
+            rect,
+            theme::corner(TAG_H / 2.0),
+            stroke,
+            egui::StrokeKind::Inside,
+        );
         let at = egui::pos2(rect.center().x - galley.size().x / 2.0, y - letters);
         painter.galley(at, galley, palette().muted);
         x = rect.left() - TAG_GAP;
@@ -1315,6 +1320,7 @@ fn paint_glyph_square(
     active: bool,
     fill: egui::Color32,
 ) {
+    let radius = theme::corner(radius);
     painter.rect_filled(glyph, radius, fill);
     painter.rect_stroke(
         glyph,

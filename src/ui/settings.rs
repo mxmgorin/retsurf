@@ -49,7 +49,7 @@ fn step_button(
     let color = if selected { palette().accent } else { dim };
     ui.add_sized(
         [STEP_W, panel::ROW_H],
-        egui::Button::new(theme::icon(glyph).color(color)).corner_radius(ROW_RADIUS),
+        egui::Button::new(theme::icon(glyph).color(color)).corner_radius(theme::corner(ROW_RADIUS)),
     )
 }
 

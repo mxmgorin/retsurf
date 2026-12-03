@@ -163,7 +163,7 @@ fn add_address_field(
     let id = egui::Id::new(super::ids::LOCATION);
     let editing = ui.memory(|m| m.has_focus(id)) || inputs.osk_caret.is_some();
     let avail = ui.available_size();
-    let radius = FIELD_H / 2.0;
+    let radius = theme::corner(FIELD_H / 2.0);
     let mut refocus = false;
     let field = egui::Frame::new()
         .fill(ui.visuals().text_edit_bg_color())
@@ -322,7 +322,7 @@ fn add_zoom_pill(ui: &mut egui::Ui, pct: u16) -> egui::Response {
     let label = egui::RichText::new(format!("{pct}%")).size(theme::text_size(ZOOM_FONT));
     let pill = egui::Button::new(label)
         .fill(ui.visuals().widgets.inactive.weak_bg_fill)
-        .corner_radius(ZOOM_PILL_H / 2.0)
+        .corner_radius(theme::corner(ZOOM_PILL_H / 2.0))
         .min_size(Vec2 {
             x: 0.0,
             y: ZOOM_PILL_H,

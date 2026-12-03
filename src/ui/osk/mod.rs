@@ -1,7 +1,7 @@
 //! Rendering of the on-screen keyboard (state and input handling live in
 //! [`crate::overlay::osk`]).
 
-use super::theme::{palette, text_size};
+use super::theme::{corner, palette, text_size};
 use crate::command::{AppCommand, InputCommand};
 use crate::config::PadLayout;
 use crate::overlay::osk::{Key, Osk, OskCommand};
@@ -71,7 +71,7 @@ fn panel(fit: f32) -> egui::Frame {
             let fill = palette().panel_fill;
             egui::Color32::from_rgba_unmultiplied(fill.r(), fill.g(), fill.b(), PANEL_ALPHA)
         })
-        .corner_radius(PANEL_RADIUS * fit)
+        .corner_radius(corner(PANEL_RADIUS * fit))
         .inner_margin(PANEL_MARGIN * fit)
 }
 
@@ -170,7 +170,7 @@ pub(super) fn add_osk(
                                 .color(palette().text),
                         )
                         .fill(fill)
-                        .corner_radius(KEY_RADIUS * fit)
+                        .corner_radius(corner(KEY_RADIUS * fit))
                         .min_size(size);
                         let response = ui.add(button);
                         if response.clicked() {

@@ -314,6 +314,14 @@ pub fn retro() -> bool {
     *LOOK.read().unwrap_or_else(PoisonError::into_inner) == UiTheme::Retro
 }
 
+/// `radius` as the look draws it: square under Retro, where nothing is rounded.
+pub fn corner(radius: impl Into<egui::CornerRadius>) -> egui::CornerRadius {
+    match retro() {
+        true => egui::CornerRadius::ZERO,
+        false => radius.into(),
+    }
+}
+
 /// The text-mode face's cell height: it draws crisp only at whole multiples of it.
 const CELL_H: f32 = 16.0;
 
@@ -332,7 +340,7 @@ pub fn card_frame() -> egui::Frame {
     egui::Frame::default()
         .fill(palette().panel_fill)
         .stroke(egui::Stroke::new(1.0, palette().hairline))
-        .corner_radius(10.0)
+        .corner_radius(corner(10.0))
         .inner_margin(14.0)
 }
 
@@ -539,6 +547,20 @@ pub fn apply_visuals(ctx: &egui::Context) {
     // A blink asks for a frame twice a second, and without a GPU that is a full
     // software rasterization of the chrome (80 ms on a Miyoo).
     visuals.text_cursor.blink = false;
+    if retro() {
+        let widgets = &mut visuals.widgets;
+        for widget in [
+            &mut widgets.noninteractive,
+            &mut widgets.inactive,
+            &mut widgets.hovered,
+            &mut widgets.active,
+            &mut widgets.open,
+        ] {
+            widget.corner_radius = egui::CornerRadius::ZERO;
+        }
+        visuals.window_corner_radius = egui::CornerRadius::ZERO;
+        visuals.menu_corner_radius = egui::CornerRadius::ZERO;
+    }
     ctx.set_visuals(visuals);
 }
 
@@ -585,7 +607,7 @@ pub fn close_button(ui: &mut egui::Ui, rect: egui::Rect, id: egui::Id) -> egui::
     let painter = ui.painter();
     painter.rect_stroke(
         rect,
-        6.0,
+        corner(6.0),
         egui::Stroke::new(1.0, line),
         egui::StrokeKind::Inside,
     );

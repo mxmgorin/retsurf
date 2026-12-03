@@ -3,7 +3,7 @@
 //! one replaces whatever is up. Every toast is a pill at the bottom centre: an
 //! icon, then words and key caps, fading out at the end of its time.
 
-use super::theme::{palette, text_size, ROW_FONT};
+use super::theme::{corner, palette, text_size, ROW_FONT};
 use super::AppUi;
 use crate::browser::BrowserToast;
 use crate::config::ToolbarPosition;
@@ -144,7 +144,7 @@ fn add_pill(ui: &mut egui::Ui, toast: &Toast, content: f32) {
     egui::Frame::new()
         .fill(palette().panel_fill)
         .stroke(egui::Stroke::new(1.0, palette().border))
-        .corner_radius(egui::CornerRadius::same(u8::MAX))
+        .corner_radius(corner(egui::CornerRadius::same(u8::MAX)))
         .inner_margin(egui::Margin::symmetric(16, 8))
         .show(ui, |ui| {
             ui.multiply_opacity(content);

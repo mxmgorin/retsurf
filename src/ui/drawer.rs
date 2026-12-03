@@ -267,7 +267,7 @@ fn add_close(ui: &mut egui::Ui, row: egui::Rect, selected: bool) -> egui::Respon
         .size(text_size(ROW_FONT))
         .color(color);
     let button = egui::Button::new(cross)
-        .corner_radius(ROW_RADIUS)
+        .corner_radius(theme::corner(ROW_RADIUS))
         .frame_when_inactive(false);
     ui.put(slot, button)
 }

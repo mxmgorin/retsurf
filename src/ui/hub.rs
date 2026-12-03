@@ -58,7 +58,7 @@ fn bookmark_button(
 /// pointer to show which action a click hits.
 fn row_action(ui: &mut egui::Ui, slot: egui::Rect, glyph: egui::RichText) -> egui::Response {
     let button = egui::Button::new(glyph.size(text_size(ICON)))
-        .corner_radius(ROW_RADIUS)
+        .corner_radius(theme::corner(ROW_RADIUS))
         .frame_when_inactive(false);
     ui.put(slot, button)
 }
@@ -139,7 +139,7 @@ fn row_atoms<'a>(
     atoms: impl egui::IntoAtoms<'a>,
 ) -> egui::Response {
     let button = egui::Button::selectable(selected, atoms)
-        .corner_radius(ROW_RADIUS)
+        .corner_radius(theme::corner(ROW_RADIUS))
         .truncate();
     ui.add_sized([width, ROW_H], unframed_unless(button, selected))
 }
@@ -158,7 +158,8 @@ const TEXT_GAP: f32 = 2.0 * ROW_GAP;
 
 /// A selectable two-line row; the caller paints its content over it.
 fn two_line_row(ui: &mut egui::Ui, width: f32, selected: bool) -> egui::Response {
-    let button = egui::Button::selectable(selected, egui::Atom::grow()).corner_radius(ROW_RADIUS);
+    let button = egui::Button::selectable(selected, egui::Atom::grow())
+        .corner_radius(theme::corner(ROW_RADIUS));
     ui.add_sized([width, ROW2_H], unframed_unless(button, selected))
 }
 
@@ -741,7 +742,8 @@ fn add_tab_card(
         true => ui.visuals().selection.bg_fill,
         false => palette().surface,
     };
-    ui.painter().rect_filled(head, HEAD_CORNERS, head_fill);
+    ui.painter()
+        .rect_filled(head, theme::corner(HEAD_CORNERS), head_fill);
     // Centred in the header, as far from its right edge as from its top.
     let inset = (ROW_H - CARD_CLOSE) / 2.0;
     let close = egui::Rect::from_min_size(
@@ -754,8 +756,12 @@ fn add_tab_card(
     paint_card_title(ui.painter(), title, icon, &tab.title, tab.active);
     let stroke = card_stroke(selected);
     ui.painter().hline(rect.x_range(), head.bottom(), stroke);
-    ui.painter()
-        .rect_stroke(rect, ROW_RADIUS, stroke, egui::StrokeKind::Inside);
+    ui.painter().rect_stroke(
+        rect,
+        theme::corner(ROW_RADIUS),
+        stroke,
+        egui::StrokeKind::Inside,
+    );
     if selected {
         center_selected(&resp);
     }
@@ -827,7 +833,7 @@ fn paint_tab_picture(
         Some(texture) => {
             egui::Image::new(texture)
                 .uv(cover_uv(texture.size_vec2(), rect.size()))
-                .corner_radius(PICTURE_CORNERS)
+                .corner_radius(theme::corner(PICTURE_CORNERS))
                 .paint_at(ui, rect);
         }
         None if tab.url == HOME_URL => paint_card_glyph(ui.painter(), rect, bold::BROWSER),
@@ -835,7 +841,14 @@ fn paint_tab_picture(
             let label = labels::brand_label(&tab.url);
             let icon = view.icons.icon(&tab.url);
             let painter = ui.painter();
-            super::home::paint_site_card(painter, rect, PICTURE_CORNERS, &label, icon, selected);
+            super::home::paint_site_card(
+                painter,
+                rect,
+                theme::corner(PICTURE_CORNERS),
+                &label,
+                icon,
+                selected,
+            );
         }
     }
 }
@@ -850,7 +863,7 @@ fn cover_uv(texture: egui::Vec2, frame: egui::Vec2) -> egui::Rect {
 
 /// A card's lower `rect` with no picture: `glyph` centred on the surface.
 fn paint_card_glyph(painter: &egui::Painter, rect: egui::Rect, glyph: &str) {
-    painter.rect_filled(rect, PICTURE_CORNERS, palette().surface);
+    painter.rect_filled(rect, theme::corner(PICTURE_CORNERS), palette().surface);
     painter.text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
@@ -1131,7 +1144,7 @@ fn paint_progress(painter: &egui::Painter, row: egui::Rect, received: u64, total
         egui::pos2(row.left() + ROW_RADIUS, row.bottom() - PROGRESS_H),
         egui::pos2(row.right() - ROW_RADIUS, row.bottom()),
     );
-    let radius = PROGRESS_H / 2.0;
+    let radius = theme::corner(PROGRESS_H / 2.0);
     painter.rect_filled(track, radius, palette().hairline);
     let share = received.min(total) as f32 / total as f32;
     let done = egui::Rect::from_min_size(track.min, egui::vec2(track.width() * share, PROGRESS_H));

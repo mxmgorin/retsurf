@@ -3,7 +3,7 @@
 
 use super::keys::{centered_button_hints, ButtonHint, BUTTON_HINT_FONT};
 use super::mark::{self, Mark};
-use super::theme::{close_button, icon_fill, palette, text_size, CLOSE_SIZE, ROW_FONT};
+use super::theme::{close_button, corner, icon_fill, palette, text_size, CLOSE_SIZE, ROW_FONT};
 use egui_sdl2::egui;
 use egui_sdl2::egui::AtomExt as _;
 
@@ -120,7 +120,7 @@ pub(super) fn toned_named_row(
     ui.add_sized(
         [width, ROW_H],
         egui::Button::selectable(selected, (label, egui::Atom::grow(), value))
-            .corner_radius(ROW_RADIUS)
+            .corner_radius(corner(ROW_RADIUS))
             .truncate(),
     )
 }
@@ -239,7 +239,7 @@ pub(super) fn marked_row(
         atoms.push_right(egui::Atom::custom(ui.next_auto_id().with("room"), room));
     }
     let button = egui::Button::selectable(selected, atoms)
-        .corner_radius(ROW_RADIUS)
+        .corner_radius(corner(ROW_RADIUS))
         .truncate();
     add_row_button(ui, width, button, mark, tone).response
 }
@@ -267,7 +267,7 @@ pub(super) fn stepper_row(
     atoms.push_right(egui::Atom::grow());
     atoms.push_right(egui::Atom::custom(id, egui::vec2(stepper_w, ROW_FONT)));
     let button = egui::Button::selectable(selected, atoms)
-        .corner_radius(ROW_RADIUS)
+        .corner_radius(corner(ROW_RADIUS))
         .truncate();
     let resp = add_row_button(ui, width, button, mark, tone);
     let Some(rect) = resp.rect(id) else {
@@ -512,7 +512,7 @@ fn toned_row(
     ui.add_sized(
         [width, ROW_H],
         egui::Button::selectable(selected, (label, egui::Atom::grow(), value))
-            .corner_radius(ROW_RADIUS)
+            .corner_radius(corner(ROW_RADIUS))
             .truncate(),
     )
 }
@@ -645,7 +645,7 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
             atoms.push_right(text(spaced(section)));
         }
         let tab = egui::Button::selectable(section == active, atoms)
-            .corner_radius(ROW_RADIUS)
+            .corner_radius(corner(ROW_RADIUS))
             .min_size(egui::vec2(min_w, SECTION_H))
             .gap(0.0)
             .atom_ui(ui);
