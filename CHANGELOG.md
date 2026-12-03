@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-03
+
 ### Added
 
 - [Glossary](docs/GLOSSARY.md) of the screens, controls and modes
@@ -39,10 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New tab is a plus in the Hub and Quick Tabs
 - Hub: New tab, Clear all and Clear finished are one-line rows that stay above the scrolling list; the tab grid has no New tab card
 - Quick Access on a Home tile: no Open row
+- Quick Access: a tap on the left or right side of the selected value row, such as Font size, steps it down or up
 - Engine on Servo `main` as of 2026-12-02
 - ResizeObserver always on, `[experimental] resize_observer` removed
 - Faster promise chains and async functions, canvas text and PNG decoding
 - Faster page scripts and layout on Android
+- Faster `%` on fractional numbers in page scripts on Linux and handhelds
 
 ### Fixed
 
@@ -53,6 +57,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Interface text came out stretched and cut off at the bottom with `software_render` at some `[interface] scale` values (Miyoo Mini)
 - Arrow keys bound to another action, such as the cursor, did nothing in the Hub, page dialogs, the update notice, link hints and the on-screen keyboard
 - Keys bound to `nav_up` / `nav_down` / `nav_left` / `nav_right` did nothing on Home
+- A user agent change did not reach a site while its page was still in the cache
+- retsurf did not start when a connected gamepad could not be opened
 
 ## [0.11.0] - 2026-11-18
 
@@ -1090,6 +1096,7 @@ use (Knulli, muOS, ROCKNIX), with desktop and Android builds.
 - Deferred history writes (dirty flag with flush on close, throttle, and shutdown).
 - Color-only FBO with in-place readback flip and NEAREST composite.
 
+[0.12.0]: https://github.com/mxmgorin/retsurf/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/mxmgorin/retsurf/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/mxmgorin/retsurf/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/mxmgorin/retsurf/compare/v0.8.0...v0.9.0
