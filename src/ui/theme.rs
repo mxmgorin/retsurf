@@ -356,6 +356,11 @@ const UI_FONT: &str = "IBMPlexSans-Regular";
 /// The Retro look's text face, VGA text mode's; see [`CELL_H`].
 const RETRO_FONT: &str = "PxPlus-IBM-VGA-8x16";
 
+/// The Retro look's icons, outlined and filled: Phosphor on the text face's cell
+/// grid, from `tools/pixel-icons.py`.
+const PIXEL_ICONS: &str = "PhosphorPixel-Bold";
+const PIXEL_ICONS_FILL: &str = "PhosphorPixel-Fill";
+
 /// Icon size for buttons and rows. Phosphor draws its artwork inset in the em
 /// box, so an icon needs a few points over the body text to match it optically.
 pub const ICON_SIZE: f32 = 15.0;
@@ -466,10 +471,33 @@ pub fn apply(ctx: &egui::Context) {
         .insert(FILL_FAMILY.to_owned(), Variant::Fill.font_data().into());
     // The UI face leads this family too, so a filled icon lays out identically
     // to the outlined one it swaps with.
-    fonts.families.insert(
-        egui::FontFamily::Name(FILL_FAMILY.into()),
-        vec![face.to_owned(), FILL_FAMILY.to_owned()],
-    );
+    let mut fill = vec![face.to_owned(), FILL_FAMILY.to_owned()];
+    if retro() {
+        for (name, bytes) in [
+            (
+                PIXEL_ICONS,
+                &include_bytes!("../../resources/fonts/PhosphorPixel-Bold.ttf")[..],
+            ),
+            (
+                PIXEL_ICONS_FILL,
+                &include_bytes!("../../resources/fonts/PhosphorPixel-Fill.ttf")[..],
+            ),
+        ] {
+            fonts
+                .font_data
+                .insert(name.to_owned(), egui::FontData::from_static(bytes).into());
+        }
+        // Ahead of Phosphor, which still draws an icon they lack.
+        fonts
+            .families
+            .entry(egui::FontFamily::Proportional)
+            .or_default()
+            .insert(1, PIXEL_ICONS.to_owned());
+        fill.insert(1, PIXEL_ICONS_FILL.to_owned());
+    }
+    fonts
+        .families
+        .insert(egui::FontFamily::Name(FILL_FAMILY.into()), fill);
     ctx.set_fonts(fonts);
     let defaults = egui::Style::default().text_styles;
     ctx.all_styles_mut(|style| {
