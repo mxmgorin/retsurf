@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Cross-build the aarch64 handheld binaries the way the Linux ARM workflow does,
-# and print their paths.
+# Cross-build the aarch64 handheld binaries as the Linux ARM workflow does, into
+# dist/arm64/.
 #
 #   tools/arm64/build.sh [variant...]    # default: aarch64, the handheld binary
 #   tools/arm64/build.sh universal       # the generic non-PortMaster binary
 #
-# Caches live outside the repo so container-root files never mix with host
-# builds. RETSURF_ARM64_LTO=thin trades a slower binary for a link that fits in
-# less RAM; the default matches CI.
+# Caches live outside the repo: container-root files stay out of host builds.
+# RETSURF_ARM64_LTO=thin links in less RAM for a slower binary; RETSURF_ARM64_OPT
+# sets the opt-level. Defaults match CI.
 set -euo pipefail
 
 target=aarch64-unknown-linux-gnu
@@ -23,28 +23,25 @@ variants=("$@")
 [ ${#variants[@]} -eq 0 ] && variants=(aarch64)
 
 mkdir -p "$cache/target" "$cache/cargo"
-# --network host for the same reason as the run below: the Debian indexes and
-# the Rust toolchain are fetched from the network, and the bridge is not always
-# a route out.
+# --network host: the default bridge is not always routed out.
 docker build -q -t "$image" --network host -f "$here/Dockerfile" "$here" >/dev/null
 
-# A local Servo checkout, mounted at the path a `[patch]` in Cargo.toml names, so
-# a fix can be built for a device before it reaches the fork. Unset normally.
+# A local Servo checkout for a device build of an unpushed fix, mounted at the
+# path a Cargo.toml `[patch]` names.
 servo_mount=()
 if [ -n "${RETSURF_SERVO_SRC:-}" ]; then
   src=$(cd "$RETSURF_SERVO_SRC" && pwd)
   servo_mount=(-v "$src":"$src")
 fi
 
-# The same, for a surfman checkout: the GLES config bit a Mali blob needs is not
-# in any published surfman. Unset normally.
+# The same for a local surfman checkout.
 surfman_mount=()
 if [ -n "${RETSURF_SURFMAN_SRC:-}" ]; then
   src=$(cd "$RETSURF_SURFMAN_SRC" && pwd)
   surfman_mount=(-v "$src":"$src")
 fi
 
-# --network host: the Servo fork and inputbind are fetched from git.
+# --network host: the default bridge is not always routed out.
 docker run --rm -i --network host \
   -v "$repo":/repo \
   "${servo_mount[@]}" \
@@ -60,52 +57,43 @@ docker run --rm -i --network host \
     export PATH="/cargo/bin:$PATH"
     command -v cargo >/dev/null || curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs \
       | sh -s -- -y --no-modify-path --default-toolchain none
-    # build.rs stamps the About screen from git; without this the mounted repo
-    # belongs to another user and git refuses it, leaving "unknown".
+    # build.rs reads git for the About screen; the mounted repo has another owner.
     git config --global --add safe.directory /repo
     cd /repo
     rustup target add "$TARGET"
 
-    # GCC 10 and not focal's 9.3: SpiderMonkey wants >= 10.1, and 12's libstdc++
-    # names __libc_single_threaded, a glibc 2.32 symbol above the floor.
+    # GCC 10: SpiderMonkey's minimum, and newer libstdc++ needs glibc above the floor.
     export CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc-10
     export CXX_aarch64_unknown_linux_gnu=aarch64-linux-gnu-g++-10
     export AR_aarch64_unknown_linux_gnu=aarch64-linux-gnu-ar
     export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc-10
 
-    # bindgen runs the host libclang against target headers, so it needs the
-    # triple and the multiarch include dir by hand -- it inherits nothing from
-    # the cross gcc. The C++ headers are the cross compiler's: focal's own are
-    # libstdc++ 9 and SpiderMonkey requires 10 or newer.
+    # bindgen's host libclang inherits nothing from the cross gcc: target, multiarch
+    # includes and the cross compiler's C++ headers are given by hand.
     export BINDGEN_EXTRA_CLANG_ARGS_aarch64_unknown_linux_gnu="\
       --target=$TARGET -I/usr/include/$LIBDIR \
       -isystem /usr/$LIBDIR/include/c++/10 \
       -isystem /usr/$LIBDIR/include/c++/10/$LIBDIR \
       -isystem /usr/lib/gcc-cross/$LIBDIR/10/include"
-    # Not the distro's clang: focal carries 10 and mozjs_sys 153 needs 19.
+    # libclang 19 from LLVM's apt: mozjs_sys and SpiderMonkey require it.
     export LIBCLANG_PATH=/usr/lib/llvm-19/lib
     export CLANG_PATH=/usr/bin/clang-19
-    # SpiderMonkey's configure gives up if there is no llvm-objdump beside the
-    # clang it found, and the compiler here is GCC.
+    # SpiderMonkey's configure requires llvm-objdump and finds none beside GCC.
     export LLVM_OBJDUMP=/usr/lib/llvm-19/bin/llvm-objdump
 
-    # SpiderMonkey builds tools that run on the build machine, and its configure
-    # falls back to the target compiler when these are unset. GCC 10 for the same
-    # _GLIBCXX_RELEASE reason as the target side.
+    # SpiderMonkey's build-machine tools; unset, its configure takes the target
+    # compiler. GCC 10 for SpiderMonkey's minimum.
     export HOST_CC=gcc-10
     export HOST_CXX=g++-10
 
-    # Unset, mozjs_sys downloads a prebuilt SpiderMonkey built on Ubuntu 22.04:
-    # symbols above the floor, and a libstdc++ 11 GCC 10 cannot answer.
+    # The prebuilt SpiderMonkey links above the glibc floor.
     export MOZJS_FROM_SOURCE=1
 
-    # Multiarch means the sysroot is `/`: only the library path differs, so
-    # PKG_CONFIG_SYSROOT_DIR must stay unset or every -I would be doubled.
+    # Multiarch: the sysroot is `/`, so PKG_CONFIG_SYSROOT_DIR stays unset.
     export PKG_CONFIG_ALLOW_CROSS=1
     export PKG_CONFIG_LIBDIR="/usr/lib/$LIBDIR/pkgconfig:/usr/share/pkgconfig"
 
-    # CI performance build, kept out of Cargo.toml so a local `cargo build
-    # --release` stays fast.
+    # CI's release settings, outside Cargo.toml to keep local release builds fast.
     export CARGO_PROFILE_RELEASE_LTO="$LTO"
     export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 
@@ -114,32 +102,25 @@ docker run --rm -i --network host \
     for variant in $VARIANTS; do
       case "$variant" in
         universal) atomics="" ; features="" ; panic=unwind ;;
-        # LL/SC atomics even where the core has LSE, which is slower on Cortex-A55.
-        # -outline-atomics is not a stable target feature, so rustc warns about it.
+        # LL/SC atomics even on LSE cores: LSE is slow on Cortex-A55.
         aarch64) atomics="-C target-feature=-outline-atomics" ; features="--features llsc-atomics" ; panic=abort ;;
         *) echo "unknown variant: $variant" >&2; exit 2 ;;
       esac
 
-      # Nothing in retsurf catches an unwind any more, so `universal` keeping
-      # unwind is a trade about Servo worker panics, not about our own code.
+      # Unwinding in `universal` serves Servo's worker panics; retsurf catches none.
       export CARGO_PROFILE_RELEASE_PANIC="$panic"
 
-      # The binary is ~100 MB of demand-paged text off the same card the device
-      # swaps to: an OOM-killed session showed 212 MB of file-backed resident.
-      # The armhf build took these two with opt-level s and went 95 -> 76 MB with
-      # major faults 191k -> 931 and no regression in the frame.
-      #   --gc-sections drops what the C/C++ halves never reference;
-      #   relocation-model=static skips a PIE's relocation work at every launch.
-      # Static libstdc++: the devices at the floor carry a GCC-9 C++ runtime.
-      # /opt/cxx-static covers cc-rs's own -lstdc++, which the flag does not.
+      # Text is demand-paged off the card the device swaps to: --gc-sections drops
+      # unreferenced C/C++ code, relocation-model=static skips launch relocations.
+      # Static libstdc++: devices at the floor carry an older C++ runtime;
+      # /opt/cxx-static makes cc-rs's own -lstdc++ static too.
       export RUSTFLAGS="$atomics \
         -C link-arg=-L/opt/cxx-static -C link-arg=-static-libstdc++ \
         -C link-arg=-Wl,--gc-sections \
         -C relocation-model=static -C link-arg=-no-pie"
-      # One section per function/datum, so the link above can drop the unreached.
+      # Per-function and per-datum sections for --gc-sections.
       export CFLAGS_aarch64_unknown_linux_gnu="-ffunction-sections -fdata-sections"
       export CXXFLAGS_aarch64_unknown_linux_gnu="$CFLAGS_aarch64_unknown_linux_gnu"
-      # The release default, as CI builds it; RETSURF_ARM64_OPT=s builds for size.
       export CARGO_PROFILE_RELEASE_OPT_LEVEL="$OPT"
 
       cargo build --release --target "$TARGET" $features
@@ -148,7 +129,7 @@ docker run --rm -i --network host \
 
       file "/repo/dist/arm64/retsurf.$variant"
       aarch64-linux-gnu-readelf -d "/repo/dist/arm64/retsurf.$variant" | grep NEEDED
-      # Above the floor the loader on the device refuses it, so fail here instead.
+      # The device loader refuses symbols above the floor.
       newer=$(aarch64-linux-gnu-readelf -V "/repo/dist/arm64/retsurf.$variant" \
         | grep -o "GLIBC_2\.[0-9]*" | sort -uV \
         | awk -F. -v f="${FLOOR#2.}" "\$2 > f" | tr "\n" " ")
@@ -159,13 +140,11 @@ docker run --rm -i --network host \
         exit 1
       fi
 
-      # A variant differs from the last only in codegen flags, so cargo
-      # would otherwise reuse the previous binary wholesale.
+      # Variants differ only in codegen flags; cargo would reuse the last binary.
       cargo clean --release --target "$TARGET" -p retsurf
     done
 
-    # The caches too: SpiderMonkey's build state is written as the container's
-    # root, and the host cannot even delete it otherwise.
+    # The caches too: the host cannot delete container-root build state.
     chown -R "$HOST_UID:$HOST_GID" /repo/dist/arm64 /target /cargo
 CONTAINER
 

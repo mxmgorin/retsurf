@@ -33,14 +33,13 @@ cp "$repo/LICENSE" "$repo/NOTICE" "$pm/retsurf/licenses/"
 cp "$bins/retsurf.aarch64" "$pm/retsurf/"
 chmod +x "$pm/Retsurf.sh" "$pm/retsurf/retsurf.aarch64"
 
-# Bundled libraries and fontconfig, reached only where the firmware carries none
-# of its own (see tools/arm64/runtime-libs.sh).
+# The bundled fontconfig chain, used only where the firmware lacks one.
 "$here/runtime-libs.sh" "$pm/retsurf/libs" >/dev/null
 mkdir -p "$pm/retsurf/etc/fonts"
 cp "$pkg/fonts.conf.in" "$pm/retsurf/etc/fonts/"
 
-# A device without fontconfig may register no fonts either, so the port carries
-# the three families its config names. RETSURF_FONTS_DIR overrides the search.
+# The families the port's config names: a device without fontconfig may have no
+# fonts. RETSURF_FONTS_DIR overrides the search.
 fonts=${RETSURF_FONTS_DIR:-}
 if [ -z "$fonts" ]; then
   for d in /usr/share/fonts/truetype/dejavu /usr/share/fonts/TTF /usr/share/fonts/dejavu; do

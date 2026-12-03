@@ -1,22 +1,17 @@
 #!/usr/bin/env bash
-# What does retsurf need to browse a page, and does it survive a hard ceiling?
+# Measure retsurf's memory on one page, optionally under a cgroup ceiling.
 #
 #   tools/memory-gate.sh <url> [mem_max] [swap_max] [seconds]
-#
-# With no ceiling it reports peak RSS. With one it runs the binary inside a
-# cgroup scope and reports how the working set splits between RAM and swap —
-# which is the number that matters for a 128 MB handheld, because the working
-# set barely moves with the ceiling; only the swap share does.
 #
 #   tools/memory-gate.sh https://example.com            # peak RSS, no limit
 #   tools/memory-gate.sh https://example.com 80M 250M    # the gate
 #
-# Headless on its own X server at the device's 640x480, against a throwaway data
-# dir, on the `embedded` profile — `RETSURF_GATE_PROFILE=micro` for the tier
-# below it, which is what the Miyoo Mini runs. Reading the result on a desktop build:
-# x86_64 pointers, `webgl` on and llvmpipe in RSS all make it worse than an
-# armv7 device build, so fitting here is a floor, not a forecast. What does not
-# transfer at all is the stall figure — swap is NVMe here and an SD card there.
+# Without a ceiling it reports peak RSS; with one, the working set split between
+# RAM and swap, as only the swap share moves with the ceiling.
+# Headless at the device's resolution with a throwaway data dir, on the `embedded`
+# profile; `RETSURF_GATE_PROFILE=micro` selects the Miyoo Mini tier.
+# A desktop build overstates a device build's memory; the stall figure does not
+# transfer, as the swap media differ.
 set -uo pipefail
 
 url=${1:?usage: memory-gate.sh <url> [mem_max] [swap_max] [seconds]}
@@ -46,8 +41,7 @@ xvfb=$!
 trap 'kill $xvfb 2>/dev/null; rm -rf "$profile"' EXIT
 sleep 2
 
-# LIBGL_ALWAYS_SOFTWARE: GL renders into a buffer XGetImage cannot read otherwise,
-# which turns every screenshot into a uniform 286-byte file.
+# LIBGL_ALWAYS_SOFTWARE: otherwise GL renders into a buffer XGetImage cannot read.
 run=(env -u WAYLAND_DISPLAY DISPLAY=$display SDL_VIDEODRIVER=x11
      LIBGL_ALWAYS_SOFTWARE=1 RETSURF_DATA_DIR="$profile" RUST_LOG=warn "$bin")
 
@@ -84,7 +78,7 @@ shot=${TMPDIR:-/tmp}/retsurf-memory-gate.png
 pid=$(pgrep -f "target/release/retsurf" | head -1)
 if [ -n "$pid" ]; then
   verdict="alive after ${secs}s"
-  # Survival proves nothing on its own — check the page actually drew.
+  # Survival alone does not show the page drew.
   import -display $display -window root "$shot" 2>/dev/null && verdict="$verdict, screenshot at $shot"
   kill -TERM "$pid" 2>/dev/null
 else

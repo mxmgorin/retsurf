@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# The libraries the Kindle package brings, the firmware having no hard-float
-# userland: glibc and its loader from the Miyoo sysroot (2.28, the binary's
-# floor), an SDL2 with only the dummy and offscreen drivers, and the fontconfig
-# chain. Run where the Miyoo toolchain is: inside the build image, or on a host
-# that unpacked it (CI).
+# Stage the hard-float userland the Kindle firmware lacks: glibc and its loader
+# from the Miyoo sysroot, an SDL2 with only the dummy and offscreen drivers, and
+# the fontconfig chain. Runs where the Miyoo toolchain is: inside the build image,
+# or on a host that unpacked it (CI).
 #
 #   userland.sh <lib-dir> <runtime-libs.sh>
 #

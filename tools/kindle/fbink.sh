@@ -17,7 +17,7 @@ if [ ! -d "$src/.git" ]; then
   git clone https://github.com/NiLuJe/FBInk.git "$src"
 fi
 git -C "$src" checkout -q "$rev"
-# i2c-tools (Kobo) and libevdev (a demo) go unused; skipped to fetch from GitHub alone.
+# Unused submodules hosted off GitHub: i2c-tools (Kobo) and libevdev (a demo).
 for unused in i2c-tools libevdev; do
   git -C "$src" config "submodule.$unused.update" none
 done

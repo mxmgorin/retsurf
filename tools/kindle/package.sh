@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Assemble the Kindle package around a built binary, and its zip beside it.
-# <out-dir> (default dist/kindle) mirrors the root of the Kindle's USB storage:
-# the app, its KUAL extension and its KOReader plugin each land where the device
-# looks for them, so the zip unpacks straight onto it.
+# <out-dir> (default dist/kindle) mirrors the Kindle's USB storage root: the app,
+# its KUAL extension and KOReader plugin where the device looks for them.
 #
 #   tools/kindle/package.sh <binary> [out-dir]
 #

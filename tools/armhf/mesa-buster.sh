@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# Stage Mesa's software GL for the Miyoo into a directory: libEGL (glvnd), the
-# Mesa EGL vendor, the swrast DRI driver (llvmpipe and softpipe) and every
-# library they load, as Debian buster built them for armhf.
+# Stage Debian buster's armhf Mesa software GL into a directory: libEGL (glvnd),
+# the Mesa EGL vendor, the swrast DRI driver (llvmpipe and softpipe) and every
+# library they load.
 #
 #   tools/armhf/mesa-buster.sh OUT_DIR
 #
-# buster because it is the glibc-2.28 era, the device's floor. The launchers put
-# OUT_DIR last on the library path, so libraries the firmware already has win;
-# libstdc++ is left out because the package ships a newer one.
+# Debian buster: its glibc is within the floor. Launchers put OUT_DIR last on the
+# library path, so the firmware's own libraries win.
 set -euo pipefail
 
 out=${1:?usage: $(basename "$0") OUT_DIR}
@@ -90,7 +89,7 @@ while [ ${#todo[@]} -gt 0 ]; do
   while read -r dep; do todo+=("$dep"); done < <(readelf -d "$path" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p')
 done
 
-# glvnd finds the vendor through this file; `library_path` is a bare soname, so
-# the library path the launcher sets is what resolves it.
+# glvnd's vendor file; its bare-soname `library_path` resolves through the
+# launcher's library path.
 cp "$work/root/usr/share/glvnd/egl_vendor.d/50_mesa.json" "$out/"
 du -sh "$out"

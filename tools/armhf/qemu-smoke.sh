@@ -1,14 +1,11 @@
 #!/bin/bash
-# Does the armhf binary actually run? Answers it against a runtime the device
-# would recognise: the toolchain's own glibc 2.28 and SigmaStar MI libraries,
-# plus the Miyoo SDL2 build that retleaf already carries.
+# Run the armhf binary under qemu against the device's runtime: the toolchain's
+# glibc and SigmaStar MI libraries, plus retleaf's Miyoo SDL2 build.
 #
-# It rules out a broken cross build, nothing more — qemu has no panel, no MI
-# hardware and no memory pressure. Expect it to fall back past GL (the driver
-# refuses the attributes), bring up swgl and WebRender, and then die in the
-# panel driver it has no hardware for. Anything short of that is the build.
+# Catches a broken cross build only. A good build falls back past GL, brings up
+# swgl and WebRender, then dies in the panel driver; dying earlier is the build.
 #
-# Runs inside the build image, so it wants three mounts:
+# Runs inside the build image with these mounts:
 #
 #   docker run --rm --network host \
 #     -v "$PWD/tools/armhf":/s \
@@ -34,12 +31,11 @@ cp -a "$SYS/usr/lib" "$RT/usr/lib"
 # libstdc++ 6.0.25, the one this compiler pairs with.
 cp -a "$TC/arm-linux-gnueabihf/lib/libstdc++.so.6"* "$RT/lib/"
 
-# SDL2 as the device runs it, from retleaf's OnionOS package, plus the shims it
-# ships for the two firmware libraries it does not carry.
+# The device's SDL2 from retleaf's OnionOS package, with its firmware shims.
 cp -a /leaf/libSDL2-2.0.so.0 /leaf/libEGL.so /leaf/libjson-c.so.5 "$RT/lib/"
 cp -a /leaf/fallback/libGLESv2.so /leaf/fallback/libshmvar.so "$RT/lib/"
 
-# fontconfig is on neither side; buster is the glibc-2.28 era.
+# fontconfig from Debian buster: its glibc is within the floor.
 pool=http://archive.debian.org/debian/pool/main
 cd /tmp && mkdir -p debs && cd debs
 curl --retry 5 -fsSLO "$pool/f/fontconfig/libfontconfig1_2.13.1-2_armhf.deb"
@@ -61,19 +57,16 @@ export LD_LIBRARY_PATH="$RT/lib:$RT/usr/lib"
 export SDL_VIDEODRIVER=dummy
 export SDL_AUDIODRIVER=dummy
 export RETSURF_DATA_DIR=/tmp/data
-# `RETSURF_LOG_LEVEL`, not `RUST_LOG`: the app builds its env_logger with that
-# name (`src/lib.rs`), so `RUST_LOG` here was doing nothing at all. Overridable —
-# `info` says which renderer came up, `debug` how far engine startup got, which
-# is the question when it comes up and then stops.
+# The app's logger reads `RETSURF_LOG_LEVEL`, not `RUST_LOG`; `debug` shows how
+# far engine startup got.
 : "${RETSURF_LOG_LEVEL:=info}"
 export RETSURF_LOG_LEVEL
 export HOME=/tmp
 
 echo "=== run ==="
 set +e
-# -k, or the deadline is advisory: TERM goes to the emulated program, which
-# installs handlers of its own and ignores it, and qemu outlives the timeout.
-# Startup under emulation is minutes, so RETSURF_SMOKE_SECS raises the deadline.
+# -k: the emulated program ignores TERM. RETSURF_SMOKE_SECS raises the deadline
+# for slow emulated startup.
 timeout -k 10 "${RETSURF_SMOKE_SECS:-120}" qemu-arm -L "$RT" /work/retsurf > /tmp/run.log 2>&1
 rc=$?
 set -e
