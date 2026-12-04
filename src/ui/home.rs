@@ -13,7 +13,7 @@ use super::labels::{bookmark_label, site_label};
 use super::panel::{fade, scroll_offset, scrolls_on, settle, EPSILON, FADE};
 use super::search_picker::{search_button, SearchEngines};
 use super::svg::SvgTexture;
-use super::theme::{self, palette, text_size, ROW_FONT};
+use super::theme::{self, palette, text_size, RETRO_CELL, ROW_FONT};
 use super::wordmark;
 use super::OskCaret;
 use crate::command::{AppCommand, DrawerAction, HomeAction, HubAction, InputCommand};
@@ -578,18 +578,18 @@ fn add_search_bar(
     commands: &mut Vec<AppCommand>,
 ) {
     let selected = home.search_focused();
+    // Selected under Retro, the bar is boxed in the frame line instead.
+    let boxed = selected && theme::retro();
+    let stroke = match (boxed, selected) {
+        (true, _) => egui::Stroke::NONE,
+        (false, true) => egui::Stroke::new(BAR_STROKE, palette().accent),
+        (false, false) => egui::Stroke::new(LINE_W, palette().border),
+    };
     let frame = egui::Frame::default()
         .fill(palette().surface)
         .inner_margin(egui::Margin::symmetric(BAR_MARGIN_X, 0))
         .corner_radius(theme::corner(BAR_RADIUS))
-        .stroke(egui::Stroke::new(
-            if selected { BAR_STROKE } else { LINE_W },
-            if selected {
-                palette().accent
-            } else {
-                palette().border
-            },
-        ));
+        .stroke(stroke);
     let inner_w = width - 2.0 * (BAR_MARGIN_X as f32 + BAR_STROKE);
     let bar = frame.show(ui, |ui| {
         ui.set_width(inner_w);
@@ -613,6 +613,9 @@ fn add_search_bar(
             }
         });
     });
+    if boxed {
+        theme::retro_box(ui.painter(), bar.response.rect);
+    }
     keep_visible(ui, bar.response.id, bar.response.rect, selected);
 }
 
@@ -847,10 +850,20 @@ fn filter_button(ui: &mut egui::Ui, text: &str, on: bool) -> egui::Response {
         (false, false) => palette().muted,
     };
     let center = egui::pos2(rect.center().x, rect.center().y - UNDERLINE_W / 2.0);
+    // Under Retro the active filter is an inverse run of cells, not underlined.
+    if on && theme::retro() {
+        let cell = egui::Rect::from_center_size(center, egui::vec2(rect.width(), RETRO_CELL.y));
+        ui.painter().rect_filled(cell, 0.0, palette().accent);
+    }
     let font = egui::FontId::proportional(text_size(ROW_FONT));
-    ui.painter()
-        .text(center, egui::Align2::CENTER_CENTER, text, font, color);
-    if on {
+    ui.painter().text(
+        center,
+        egui::Align2::CENTER_CENTER,
+        text,
+        font,
+        theme::ink(on, color),
+    );
+    if on && !theme::retro() {
         let y = rect.bottom() - UNDERLINE_W / 2.0;
         let stroke = egui::Stroke::new(UNDERLINE_W, palette().accent);
         ui.painter().hline(rect.x_range(), y, stroke);
