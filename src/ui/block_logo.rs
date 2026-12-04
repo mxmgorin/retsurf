@@ -61,8 +61,8 @@ const LETTER_STEP: usize = LETTER_W + LETTER_GAP;
 const WIDTH_PX: usize = LETTERS_AT + LETTER_STEP * (LETTERS.len() - 1) + LETTER_W + SHADOW;
 /// The mark's pixels down, the letters' shadow included.
 const HEIGHT_PX: usize = R.len() + SHADOW;
-/// The wave under the mark, one period, in pixels half the letters' size;
-/// it repeats across the mark a pixel below it.
+/// One period of the wave under the mark, in pixels half the letters' size,
+/// and under the strips' sun.
 const WAVE: [&str; 2] = ["..####..", "##....##"];
 
 /// One pixel's side across `width`: a text cell, or less where the mark would not fit.
@@ -83,24 +83,7 @@ pub(super) fn add(ui: &mut egui::Ui) {
     let origin = rect.min.round();
     let painter = ui.painter();
     let p = palette();
-    let pixel = |x: usize, y: usize, color: egui::Color32| {
-        let at = origin + egui::vec2(x as f32, y as f32) * unit;
-        painter.rect_filled(
-            egui::Rect::from_min_size(at, egui::Vec2::splat(unit)),
-            0.0,
-            color,
-        );
-    };
-    for (y, row) in SUN.iter().enumerate() {
-        let color = if y < WARM_ROWS {
-            p.sun_top
-        } else {
-            p.surf_warm
-        };
-        for x in lit(row) {
-            pixel(x, y, color);
-        }
-    }
+    paint_sun(painter, origin, unit);
     for shadow in [true, false] {
         let fall = if shadow { SHADOW } else { 0 };
         for (i, letter) in LETTERS.iter().enumerate() {
@@ -113,20 +96,74 @@ pub(super) fn add(ui: &mut egui::Ui) {
                     (false, false, false) => p.accent,
                 };
                 for x in lit(row) {
-                    pixel(left + x, y + fall, color);
+                    pixel(painter, origin, unit, left + x, y + fall, color);
                 }
             }
         }
     }
-    let half = unit / 2.0;
     let sea = origin + egui::vec2(0.0, unit * (HEIGHT_PX + 1) as f32);
-    for (y, row) in WAVE.iter().enumerate() {
-        for x in (0..2 * WIDTH_PX).filter(|x| row.as_bytes()[x % row.len()] == b'#') {
-            let at = sea + egui::vec2(x as f32, y as f32) * half;
-            let pixel = egui::Rect::from_min_size(at, egui::Vec2::splat(half));
-            painter.rect_filled(pixel, 0.0, p.accent);
+    paint_wave(painter, sea, unit / 2.0, size.x);
+}
+
+/// The Retro strips' horizon: the sun in pixels half a text cell across, centred
+/// on `sun_x`, over a wave in the same pixels run across `x_range` to `bottom`.
+pub(super) fn paint_horizon(
+    painter: &egui::Painter,
+    x_range: egui::Rangef,
+    bottom: f32,
+    sun_x: f32,
+) {
+    let unit = RETRO_CELL.x / 2.0;
+    let sea = egui::pos2(x_range.min, bottom - unit * WAVE.len() as f32).round();
+    paint_wave(painter, sea, unit, x_range.span());
+    let sun = egui::vec2(SUN[0].len() as f32, (SUN.len() + 1) as f32) * unit;
+    paint_sun(
+        painter,
+        (egui::pos2(sun_x - sun.x / 2.0, sea.y - sun.y)).round(),
+        unit,
+    );
+}
+
+/// The sun with its top-left at `origin`, warm over its top rows.
+fn paint_sun(painter: &egui::Painter, origin: egui::Pos2, unit: f32) {
+    let p = palette();
+    for (y, row) in SUN.iter().enumerate() {
+        let color = if y < WARM_ROWS {
+            p.sun_top
+        } else {
+            p.surf_warm
+        };
+        for x in lit(row) {
+            pixel(painter, origin, unit, x, y, color);
         }
     }
+}
+
+/// [`WAVE`] repeated from `origin` across `width`, in the accent.
+fn paint_wave(painter: &egui::Painter, origin: egui::Pos2, unit: f32, width: f32) {
+    let across = (width / unit) as usize;
+    for (y, row) in WAVE.iter().enumerate() {
+        for x in (0..across).filter(|x| row.as_bytes()[x % row.len()] == b'#') {
+            pixel(painter, origin, unit, x, y, palette().accent);
+        }
+    }
+}
+
+/// A square `unit` across at pixel `x`, `y` from `origin`.
+fn pixel(
+    painter: &egui::Painter,
+    origin: egui::Pos2,
+    unit: f32,
+    x: usize,
+    y: usize,
+    color: egui::Color32,
+) {
+    let at = origin + egui::vec2(x as f32, y as f32) * unit;
+    painter.rect_filled(
+        egui::Rect::from_min_size(at, egui::Vec2::splat(unit)),
+        0.0,
+        color,
+    );
 }
 
 /// The columns of `row` lit by a `#`.

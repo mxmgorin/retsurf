@@ -8,6 +8,7 @@ use crate::data::session::TabInfo;
 use crate::event::bindings::Action;
 use crate::overlay::drawer::{AccessSection, Drawer, Drawers, Entry, OptionsRow, Row};
 use crate::overlay::settings::Settings;
+use crate::ui::block_logo;
 use crate::ui::brand;
 use crate::ui::download_chip::Chip;
 use crate::ui::favicon::PageIcons;
@@ -378,6 +379,12 @@ fn add_horizon(ui: &mut egui::Ui, width: f32, margin: egui::Margin) {
     );
     let bottom = rect.bottom() + margin.bottom as f32;
     let clip = egui::Rect::from_x_y_ranges(x_range, rect.top()..=bottom);
+    if theme::retro() {
+        // Inside the margin, clear of the drawer's box.
+        let sun_x = rect.left() + rect.width() * SUN_AT;
+        block_logo::paint_horizon(ui.painter(), rect.x_range(), rect.bottom(), sun_x);
+        return;
+    }
     brand::paint_horizon(
         &ui.painter_at(clip),
         x_range,
