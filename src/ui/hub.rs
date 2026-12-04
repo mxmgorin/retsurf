@@ -808,7 +808,10 @@ fn close_cross(
     let painter = ui.painter();
     let center = rect.center();
     if resp.hovered() {
-        painter.circle_filled(center, rect.width() / 2.0, palette().panel_fill);
+        match theme::retro() {
+            true => painter.rect_filled(rect, 0.0, palette().panel_fill),
+            false => painter.circle_filled(center, rect.width() / 2.0, palette().panel_fill),
+        };
     }
     let arm = rect.width() * CROSS_ARM;
     let stroke = egui::Stroke::new(CROSS_STROKE, color);

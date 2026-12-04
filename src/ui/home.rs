@@ -1264,13 +1264,18 @@ fn paint_launch_mark(painter: &egui::Painter, glyph: egui::Rect, radius: f32, la
     let (mark, ink) = launch_glyph(launch);
     let radius = radius * MARK_SCALE;
     let inset = radius * MARK_INSET;
-    let center = glyph.right_bottom() - egui::vec2(inset, inset);
-    painter.circle(
-        center,
-        radius,
-        palette().bg,
-        egui::Stroke::new(LINE_W, palette().border),
-    );
+    let mut center = glyph.right_bottom() - egui::vec2(inset, inset);
+    let stroke = egui::Stroke::new(LINE_W, palette().border);
+    if theme::retro() {
+        // A cell-high square with the glyph's pixels on whole ones.
+        let side = theme::RETRO_CELL.y + 2.0 * LINE_W;
+        let min = (center - egui::Vec2::splat(side / 2.0)).round();
+        let square = egui::Rect::from_min_size(min, egui::Vec2::splat(side));
+        painter.rect(square, 0.0, palette().bg, stroke, egui::StrokeKind::Inside);
+        center = square.center();
+    } else {
+        painter.circle(center, radius, palette().bg, stroke);
+    }
     painter.text(
         center,
         egui::Align2::CENTER_CENTER,
