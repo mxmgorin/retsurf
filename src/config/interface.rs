@@ -89,6 +89,12 @@ mod ui_palette {
             Sand => "sand", "Sand",
             /// The original Game Boy's four greens.
             Dmg => "dmg", "DMG",
+            /// DOS text mode's blue.
+            Blue => "blue", "Blue",
+            /// An amber monochrome monitor.
+            Amber => "amber", "Amber",
+            /// A green monochrome monitor.
+            Green => "green", "Green",
         }
     }
 }

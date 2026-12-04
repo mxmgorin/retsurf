@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Retro theme (Settings > Interface > Theme): DOS text mode with a VGA font, in any palette
+- Palettes Blue (DOS), Amber and Green (monochrome monitors)
 
 ### Changed
 

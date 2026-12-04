@@ -65,7 +65,8 @@ permissions = false           # Permissions API                  full
 
 [interface]
 theme = "modern"           # "modern" or "retro" (DOS text mode: VGA font, box-line frames)
-palette = "dusk"           # "dusk" (plum), "night", "oled" (black), "sand" (light) or "dmg" (Game Boy green)
+palette = "dusk"           # "dusk" (plum), "night", "oled" (black), "sand" (light), "dmg" (Game Boy green),
+                           # "blue" (DOS), "amber" or "green" (monochrome monitors)
 scale = 1.0                # UI size, 0.6 to 1.6
 toolbar_position = "top"   # "top" or "bottom"
 toolbar_autohide = false   # hide on scroll down, show on scroll up

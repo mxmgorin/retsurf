@@ -286,6 +286,129 @@ const DMG: Palette = Palette {
     },
 };
 
+/// DOS text mode's blue: white and light cyan on CGA blue, gray keycaps.
+const BLUE: Palette = Palette {
+    accent: rgb(0x55, 0xff, 0xff),
+    panel_fill: rgb(0x00, 0x00, 0xaa),
+    dim: gray(0xaa),
+    scrim: egui::Color32::from_black_alpha(140),
+    warn: rgb(0xff, 0x55, 0x55),
+    bg: rgb(0x00, 0x00, 0xaa),
+    surface: rgb(0x10, 0x10, 0xb8),
+    border: rgb(0x55, 0x55, 0xff),
+    ink: egui::Color32::WHITE,
+    muted: gray(0xaa),
+    deep_teal: rgb(0x00, 0xaa, 0xaa),
+    surf_warm: rgb(0xff, 0x55, 0x55),
+    hairline: rgb(0x55, 0x55, 0xff),
+    frame: egui::Color32::WHITE,
+    text: egui::Color32::WHITE,
+    disabled: rgb(0x55, 0x55, 0xff),
+    window: rgb(0x00, 0x00, 0xaa),
+    field: rgb(0x00, 0x00, 0x60),
+    button: rgb(0x55, 0x55, 0xff),
+    button_hover: rgb(0x77, 0x77, 0xff),
+    key: rgb(0x22, 0x22, 0xcc),
+    cap: gray(0xaa),
+    on_accent: egui::Color32::BLACK,
+    spent: rgb(0x55, 0x55, 0xff),
+    spent_ink: gray(0xaa),
+    control_line: rgb(0x55, 0x55, 0xff),
+    control_ink: egui::Color32::WHITE,
+    sun_top: rgb(0xff, 0xff, 0x55),
+    wave_mid: rgb(0x00, 0xaa, 0xaa),
+    sea: rgb(0x00, 0x00, 0x80),
+    sun_drop: 0.0,
+    light: false,
+    wheel: Wheel {
+        rim: egui::Color32::from_rgba_premultiplied(0x00, 0x00, 0x70, 0xe0),
+        core: egui::Color32::from_rgba_premultiplied(0x00, 0x00, 0x50, 0xa0),
+        group: rgb(0x22, 0x22, 0xcc),
+        aimed: rgb(0x55, 0x55, 0xff),
+        face_idle: rgb(0x10, 0x10, 0x90),
+        tab: rgb(0x18, 0x18, 0xb0),
+        tab_action: gray(0xaa),
+        core_dim: gray(0xaa),
+    },
+};
+
+/// A monochrome phosphor screen in one hue, brightest first: `peak` the hottest
+/// trace, `glow` the trace, `faint` a dim one, `line` barely lit, `raised` a lit
+/// panel, `ground` the dark tube.
+const fn phosphor(
+    peak: egui::Color32,
+    glow: egui::Color32,
+    faint: egui::Color32,
+    line: egui::Color32,
+    raised: egui::Color32,
+    ground: egui::Color32,
+) -> Palette {
+    Palette {
+        accent: glow,
+        panel_fill: ground,
+        dim: faint,
+        scrim: egui::Color32::from_black_alpha(140),
+        warn: peak,
+        bg: ground,
+        surface: raised,
+        border: line,
+        ink: peak,
+        muted: faint,
+        deep_teal: line,
+        surf_warm: peak,
+        hairline: line,
+        frame: glow,
+        text: glow,
+        disabled: line,
+        window: ground,
+        field: egui::Color32::BLACK,
+        button: raised,
+        button_hover: line,
+        key: raised,
+        cap: faint,
+        on_accent: ground,
+        spent: raised,
+        spent_ink: faint,
+        control_line: line,
+        control_ink: glow,
+        sun_top: peak,
+        wave_mid: faint,
+        sea: raised,
+        sun_drop: 0.12,
+        light: false,
+        wheel: Wheel {
+            rim: egui::Color32::from_rgba_premultiplied(ground.r(), ground.g(), ground.b(), 0xe0),
+            core: egui::Color32::from_rgba_premultiplied(raised.r(), raised.g(), raised.b(), 0xa0),
+            group: raised,
+            aimed: line,
+            face_idle: ground,
+            tab: raised,
+            tab_action: faint,
+            core_dim: faint,
+        },
+    }
+}
+
+/// An amber monochrome monitor.
+const AMBER: Palette = phosphor(
+    rgb(0xff, 0xdc, 0x8a),
+    rgb(0xff, 0xb0, 0x00),
+    rgb(0xb3, 0x7b, 0x00),
+    rgb(0x66, 0x46, 0x00),
+    rgb(0x26, 0x18, 0x00),
+    rgb(0x14, 0x0c, 0x00),
+);
+
+/// A green monochrome monitor.
+const GREEN: Palette = phosphor(
+    rgb(0xb3, 0xff, 0xb3),
+    rgb(0x33, 0xff, 0x33),
+    rgb(0x1f, 0x99, 0x1f),
+    rgb(0x1a, 0x66, 0x1a),
+    rgb(0x06, 0x24, 0x06),
+    rgb(0x03, 0x12, 0x03),
+);
+
 /// The palette in force; [`palette`] reads it on every draw.
 static CURRENT: RwLock<UiPalette> = RwLock::new(UiPalette::Dusk);
 
@@ -302,6 +425,9 @@ pub fn palette() -> &'static Palette {
         UiPalette::Dusk => &DUSK,
         UiPalette::Sand => &SAND,
         UiPalette::Dmg => &DMG,
+        UiPalette::Blue => &BLUE,
+        UiPalette::Amber => &AMBER,
+        UiPalette::Green => &GREEN,
     }
 }
 
