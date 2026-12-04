@@ -340,6 +340,8 @@ pub fn ink(selected: bool, color: egui::Color32) -> egui::Color32 {
 const CELL_H: f32 = 16.0;
 /// The text-mode face's cell width.
 const CELL_W: f32 = CELL_H / 2.0;
+/// One cell of the text-mode face, for what Retro lays out on its grid.
+pub const RETRO_CELL: egui::Vec2 = egui::vec2(CELL_W, CELL_H);
 
 /// The size text set at `size` draws at: as given, or under Retro the largest
 /// whole multiple of the cell height within it, one cell at least.

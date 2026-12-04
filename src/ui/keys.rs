@@ -3,7 +3,7 @@
 //! longer one. Button-hint rows share one measure, so a row is laid out before
 //! it is drawn.
 
-use super::theme::{palette, text_size};
+use super::theme::{palette, retro, text_size, RETRO_CELL};
 use egui_sdl2::egui;
 
 /// Type size of a button-hint row.
@@ -27,9 +27,10 @@ pub(super) fn key_cap(ui: &mut egui::Ui, key: &str, size: f32) {
     let (rect, _) = ui.allocate_exact_size(cap_size(ui, key, size), egui::Sense::hover());
     let painter = ui.painter();
     let radius = rect.height() / 2.0;
-    match is_round(key) {
-        true => painter.circle_filled(rect.center(), radius, palette().cap),
-        false => painter.rect_filled(rect, radius, palette().cap),
+    match (retro(), is_round(key)) {
+        (true, _) => painter.rect_filled(rect, 0.0, palette().cap),
+        (false, true) => painter.circle_filled(rect.center(), radius, palette().cap),
+        (false, false) => painter.rect_filled(rect, radius, palette().cap),
     };
     painter.text(
         rect.center(),
@@ -47,6 +48,11 @@ fn is_round(key: &str) -> bool {
 
 /// The size [`key_cap`] takes.
 pub(super) fn cap_size(ui: &egui::Ui, key: &str, size: f32) -> egui::Vec2 {
+    if retro() {
+        // Half a cell of air either side, so a one-glyph cap comes out square.
+        let width = text_width(ui, key, size * CAP_FONT) + RETRO_CELL.x;
+        return egui::vec2(width, text_size(size));
+    }
     let height = size * CAP_HEIGHT;
     let width = match is_round(key) {
         true => height,

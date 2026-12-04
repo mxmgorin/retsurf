@@ -3,7 +3,7 @@
 //! painted shapes, since the fonts have no pad button glyphs. Hints whose code
 //! no longer matches what is typed fade out, the selected frame excepted.
 
-use super::theme::palette;
+use super::theme::{corner, palette, retro, text_size, RETRO_CELL};
 use crate::config::FaceLabels;
 use crate::overlay::hints::{Hints, Label, Sym};
 use egui_sdl2::egui;
@@ -56,7 +56,7 @@ pub(super) fn add_hints(
         if i == hints.selected() {
             painter.rect(
                 rect.expand(2.0),
-                3.0,
+                corner(3.0),
                 selected_fill.gamma_multiply(fade),
                 egui::Stroke::new(2.0, palette().accent.gamma_multiply(fade)),
                 egui::StrokeKind::Outside,
@@ -64,7 +64,7 @@ pub(super) fn add_hints(
         } else {
             painter.rect_stroke(
                 rect,
-                3.0,
+                corner(3.0),
                 egui::Stroke::new(1.0, frame.gamma_multiply(fade)),
                 egui::StrokeKind::Outside,
             );
@@ -91,11 +91,11 @@ fn draw_code(
 ) {
     let mut x = rect.left();
     // The selected hint's frame is drawn 2px outside the rect; clear it too.
-    let top = (rect.top() - CELL_H - 3.0).max(webview.top());
+    let top = (rect.top() - cell_h() - 3.0).max(webview.top());
     let last = code.len().saturating_sub(1);
     for (j, &label) in code.iter().enumerate() {
         let w = cell_width(label);
-        let cell = egui::Rect::from_min_size(egui::pos2(x, top), egui::vec2(w, CELL_H));
+        let cell = egui::Rect::from_min_size(egui::pos2(x, top), egui::vec2(w, cell_h()));
         let (pill, ink) = if j < done {
             (palette().spent, palette().spent_ink)
         } else {
@@ -103,7 +103,7 @@ fn draw_code(
         };
         // Cells abut with no gap; round only the row's outer corners so a code
         // reads as one pill.
-        painter.rect_filled(cell, group_corners(j, last), pill);
+        painter.rect_filled(cell, corner(group_corners(j, last)), pill);
         draw_label(painter, cell, label, ink, face);
         x += w;
     }
@@ -122,10 +122,22 @@ fn group_corners(j: usize, last: usize) -> egui::CornerRadius {
     }
 }
 
+/// A code cell's height: under Retro the text face's cell.
+fn cell_h() -> f32 {
+    match retro() {
+        true => RETRO_CELL.y,
+        false => CELL_H,
+    }
+}
+
+/// A code cell's width: under Retro a text cell per glyph.
 fn cell_width(label: Label) -> f32 {
-    match label {
-        Label::Sym(Sym::L1) | Label::Sym(Sym::R1) => CELL_W_WIDE,
-        _ => CELL_W,
+    let wide = matches!(label, Label::Sym(Sym::L1) | Label::Sym(Sym::R1));
+    match (retro(), wide) {
+        (true, true) => 2.0 * RETRO_CELL.x,
+        (true, false) => RETRO_CELL.x,
+        (false, true) => CELL_W_WIDE,
+        (false, false) => CELL_W,
     }
 }
 
@@ -155,7 +167,7 @@ fn draw_label(
         cell.center(),
         egui::Align2::CENTER_CENTER,
         text,
-        egui::FontId::proportional(size),
+        egui::FontId::proportional(text_size(size)),
         ink,
     );
 }
