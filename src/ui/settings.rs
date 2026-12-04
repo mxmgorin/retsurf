@@ -657,7 +657,7 @@ pub(super) fn add_settings(
                     let row_w = if steppable { num_w } else { full_w };
                     let resp = setting_row(ui, row_w, selected, label, value);
                     if let Some(on) = flag {
-                        panel::paint_switch(ui, resp.rect, on);
+                        panel::paint_switch(ui, resp.rect, on, selected);
                     }
                     // Keep the focused row in view — no cursor to drag the bar.
                     if selected {

@@ -250,7 +250,7 @@ fn add_rows(
             ),
         };
         if let Some(on) = flag {
-            panel::paint_switch(ui, resp.rect, on);
+            panel::paint_switch(ui, resp.rect, on, selected);
         }
         // A pinned row is in view already, outside the list that would scroll to it.
         if selected && index >= panel.pinned() {

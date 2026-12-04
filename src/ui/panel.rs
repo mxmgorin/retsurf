@@ -4,7 +4,8 @@
 use super::keys::{centered_button_hints, ButtonHint, BUTTON_HINT_FONT};
 use super::mark::{self, Mark};
 use super::theme::{
-    close_button, corner, icon_fill, ink, palette, retro_box, text_size, CLOSE_SIZE, ROW_FONT,
+    close_button, corner, icon_fill, ink, palette, retro, retro_box, text_size, CLOSE_SIZE,
+    ROW_FONT,
 };
 use egui_sdl2::egui;
 use egui_sdl2::egui::AtomExt as _;
@@ -83,8 +84,23 @@ pub(super) fn row(
 }
 
 /// An on/off switch at the trailing edge of `row`, where a value would sit.
-pub(super) fn paint_switch(ui: &egui::Ui, row: egui::Rect, on: bool) {
+/// Under Retro a check box, `[x]` or `[ ]`, inked as a value on a `selected` row.
+pub(super) fn paint_switch(ui: &egui::Ui, row: egui::Rect, on: bool, selected: bool) {
     let right = row.right() - ui.spacing().button_padding.x;
+    if retro() {
+        let (mark, color) = match on {
+            true => ("[x]", palette().accent),
+            false => ("[ ]", palette().dim),
+        };
+        ui.painter().text(
+            egui::pos2(right, row.center().y),
+            egui::Align2::RIGHT_CENTER,
+            mark,
+            egui::FontId::proportional(text_size(ROW_FONT)),
+            ink(selected, color),
+        );
+        return;
+    }
     let track = egui::Rect::from_min_size(
         egui::pos2(right - SWITCH_W, row.center().y - SWITCH_H / 2.0),
         egui::vec2(SWITCH_W, SWITCH_H),
