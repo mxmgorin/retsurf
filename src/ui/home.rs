@@ -5,6 +5,7 @@
 //! buttons do. Navigation is routed by [`crate::app`]; tiles open via
 //! [`HomeAction::Open`].
 
+use super::block_logo;
 use super::brand::{self, Horizon};
 use super::favicon::{Icon, PageIcons};
 use super::keys;
@@ -384,6 +385,9 @@ pub(super) fn add_home(
                         size * (area.width() / size.x).min(1.0)
                     };
                     let (mark_h, gap_top) = match view.mark {
+                        Mark::Banner(_) | Mark::Wordmark if theme::retro() => {
+                            (block_logo::height(block_w), BANNER_GAP)
+                        }
                         Mark::Banner(t) => (banner_size(t).y, BANNER_GAP),
                         Mark::Wordmark => {
                             let h = wordmark::wordmark_height(ui);
@@ -418,6 +422,9 @@ pub(super) fn add_home(
                             ui.vertical_centered(|ui| {
                                 ui.add_space(top);
                                 match view.mark {
+                                    Mark::Banner(_) | Mark::Wordmark if theme::retro() => {
+                                        block_logo::add(ui)
+                                    }
                                     Mark::Banner(t) => {
                                         let image = egui::Image::new(t);
                                         ui.add(image.fit_to_exact_size(banner_size(t)));
