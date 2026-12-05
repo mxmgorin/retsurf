@@ -78,6 +78,9 @@ More screenshots and device photos are on the [website](https://retsurf.app/).
 - **Dark mode**<br>
   Respect sites' own dark themes through `prefers-color-scheme`, or force a dark appearance on pages without one.
 
+- **Themes**<br>
+  Pick the modern look or Retro, a DOS text mode with a VGA font and box-line frames. Pair either with one of eight palettes, from OLED black and Game Boy green to DOS blue and amber.
+
 - **Ad and tracker blocking**<br>
   Block network requests using Brave's [`adblock-rust`](https://github.com/brave/adblock-rust), with EasyList and EasyPrivacy filters. Strip tracking parameters such as `fbclid`, `gclid` and YouTube's `si` from addresses before pages load.
 
