@@ -116,7 +116,7 @@ pub(super) fn paint_wordmark_text(ui: &egui::Ui, pos: egui::Pos2, size: f32) {
     for v in mesh.vertices.iter_mut().filter(|v| v.color == p.accent) {
         let frac = ((bot - v.pos.y) / span).clamp(0.0, 1.0); // 0 baseline, 1 x-height+
         let t = ((frac - WARM_FROM) / (1.0 - WARM_FROM)).clamp(0.0, 1.0);
-        v.color = lerp_color(p.accent, p.surf_warm, t);
+        v.color = lerp_color(p.accent, p.brand.warm, t);
     }
     ui.painter().add(egui::Shape::mesh(mesh));
 }

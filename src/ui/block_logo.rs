@@ -99,9 +99,9 @@ pub(super) fn paint(painter: &egui::Painter, origin: egui::Pos2, width: f32) {
             let left = LETTERS_AT + i * LETTER_STEP + fall;
             for (y, row) in letter.iter().enumerate() {
                 let color = match (shadow, i < RET, y < WARM_ROWS) {
-                    (true, _, _) => p.deep_teal,
+                    (true, _, _) => p.brand.far_wave,
                     (false, true, _) => p.ink,
-                    (false, false, true) => p.surf_warm,
+                    (false, false, true) => p.brand.warm,
                     (false, false, false) => p.accent,
                 };
                 for x in lit(row) {
@@ -138,9 +138,9 @@ fn paint_sun(painter: &egui::Painter, origin: egui::Pos2, unit: f32) {
     let p = palette();
     for (y, row) in SUN.iter().enumerate() {
         let color = if y < WARM_ROWS {
-            p.sun_top
+            p.brand.sun_top
         } else {
-            p.surf_warm
+            p.brand.warm
         };
         for x in lit(row) {
             pixel(painter, origin, unit, x, y, color);

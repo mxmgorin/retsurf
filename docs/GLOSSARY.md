@@ -41,6 +41,15 @@ Kinds of things, written in lowercase.
 | **on-screen keyboard** | retsurf's keyboard for typing with a pad (OSK) |
 | **system keyboard** | Android's own keyboard |
 
+## Look
+
+| Term | What it is |
+| --- | --- |
+| **theme** | How the browser's own screens look: a built-in or a theme file |
+| **style** | A theme's look apart from its colors: font, icons, corners, frames |
+| **color scheme** | One of a theme's sets of colors |
+| **page theme** | Whether pages show light, dark or forced dark; apart from the theme |
+
 ## Controls
 
 | Term | What it is |

@@ -7,6 +7,7 @@
 //! ([`data_dir`], [`device_scale`], …) lives in [`paths`].
 
 use crate::platform::render::shaders;
+use crate::ui::theme;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -53,7 +54,7 @@ pub use experimental::{ExperimentalConfig, ExperimentalPreset};
 pub use game_mode::{GameModeConfig, Scaling};
 pub use history::HistoryConfig;
 pub use home::{HomeBookmarksConfig, HomeConfig, HomeLayout, HomeSearch, HomeSize, HomeSort};
-pub use interface::{InterfaceConfig, TabLayout, ToolbarPosition, UiPalette, UiTheme};
+pub use interface::{InterfaceConfig, TabLayout, ToolbarPosition};
 pub use osk::{OskConfig, OskStyle};
 pub use pad_layout::{Face, FaceLabels, FacePlaces, PadLayout};
 pub use paths::{cache_dir, data_dir, device_scale, servo_data_dir};
@@ -272,6 +273,25 @@ impl AppConfig {
         if !js_preset::exists(&self.js_presets, preset) {
             log::warn!("config: performance.js_preset = {preset} unknown; using auto");
             *preset = js_preset::AUTO.to_string();
+        }
+
+        let interface = &mut self.interface;
+        if !theme::exists(&interface.theme) {
+            log::warn!(
+                "config: interface.theme = {} unknown; using the default",
+                interface.theme
+            );
+            interface.theme = theme::DEFAULT.to_string();
+            interface.color_scheme = theme::DEFAULT_SCHEME.to_string();
+        }
+        if !theme::has_scheme(&interface.theme, &interface.color_scheme) {
+            let first = theme::first_scheme(&interface.theme).unwrap_or_default();
+            log::warn!(
+                "config: interface.color_scheme = {} not in {}; using {first}",
+                interface.color_scheme,
+                interface.theme
+            );
+            interface.color_scheme = first;
         }
 
         let shader = &mut self.game_mode.view.shader;

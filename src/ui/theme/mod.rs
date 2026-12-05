@@ -1,455 +1,97 @@
-//! Shared UI palette, icon font, and the egui visual theme. [`apply`] installs
-//! them on the egui context at startup, so every `selectable` widget, text
-//! selection and link picks the accent up without per-widget styling. [`set`]
-//! switches the palette; [`apply_visuals`] pushes it onto a live context.
+//! The chrome's theme: its [`Style`] and [`Palette`], read from a theme file
+//! (see [`file`]), plus the icon font and egui's visuals. [`set`] switches the
+//! theme; [`apply`] installs its fonts and visuals on an egui context, so every
+//! `selectable` widget, text selection and link picks the accent up without
+//! per-widget styling, and [`apply_visuals`] pushes a new palette alone.
 
+mod color;
+mod file;
+mod palette;
 mod style;
 
+pub use file::{
+    check, exists, first_scheme, has_scheme, label, list, scheme_label, schemes, DEFAULT,
+    DEFAULT_SCHEME,
+};
+pub use palette::Palette;
 pub use style::{Font, Frames, Icons, Logo, Selection, Shadows, Style, Switch, VGA_CELL};
 
-use crate::config::{UiPalette, UiTheme};
 use egui_phosphor::Variant;
 use egui_sdl2::egui;
-use std::sync::{PoisonError, RwLock};
+use std::sync::{Mutex, PoisonError, RwLock};
 
-/// The chrome's colors under one [`UiPalette`].
-pub struct Palette {
-    /// The brand accent (teal-green) — selected/active emphasis across the UI.
-    pub accent: egui::Color32,
-    /// Dark chrome panel fill, shared by the Hub / settings / prompt overlays.
-    pub panel_fill: egui::Color32,
-    /// Secondary / label text: hints, dates, statuses, mouse-only actions.
-    pub dim: egui::Color32,
-    /// Backdrop under something that blocks: what it covers reads as inactive.
-    pub scrim: egui::Color32,
-    /// A refused or destructive action: the success teal cannot read as either.
-    pub warn: egui::Color32,
-    // The Home palette.
-    pub bg: egui::Color32,
-    pub surface: egui::Color32,
-    pub border: egui::Color32,
-    pub ink: egui::Color32,
-    pub muted: egui::Color32,
-    /// The icon's far wave: the accent darkened, for edges that must read on light
-    /// pages without the weight of black.
-    pub deep_teal: egui::Color32,
-    /// The wordmark gradient's warm (coral) end, paired with `accent`.
-    pub surf_warm: egui::Color32,
-    /// Hairline ring around a floating card, and the memory overlay's border.
-    pub hairline: egui::Color32,
-    /// The line Retro boxes a card or panel in.
-    pub frame: egui::Color32,
-    /// Text on the overlays: rows, labels, buttons.
-    pub text: egui::Color32,
-    /// A row or action that cannot be taken now.
-    pub disabled: egui::Color32,
-    /// egui's own window and panel fill, under the widgets it draws.
-    pub window: egui::Color32,
-    /// egui's text field background.
-    pub field: egui::Color32,
-    /// egui's buttons and switch tracks, at rest and hovered.
-    pub button: egui::Color32,
-    pub button_hover: egui::Color32,
-    /// A key or chip raised off a panel: the on-screen keyboard's keys.
-    pub key: egui::Color32,
-    /// A button cap's fill: dimmer than the words beside it, its label in `bg`.
-    pub cap: egui::Color32,
-    /// Ink over an accent fill: a link hint's code.
-    pub on_accent: egui::Color32,
-    /// An already-pressed hint cell, and its ink.
-    pub spent: egui::Color32,
-    pub spent_ink: egui::Color32,
-    /// A mouse-only control at rest: its ring, and its mark.
-    pub control_line: egui::Color32,
-    pub control_ink: egui::Color32,
-    /// The brand sun gradient's top stop, warmer than `surf_warm`.
-    pub sun_top: egui::Color32,
-    /// The brand's middle wave; the far one is `deep_teal`.
-    pub wave_mid: egui::Color32,
-    /// The painted sea under the brand's horizon wave.
-    pub sea: egui::Color32,
-    /// How far the brand sun sits below its Night height, as a share of its
-    /// diameter; below zero it has risen.
-    pub sun_drop: f32,
-    /// Whether egui's light visuals underlie the theme.
-    pub light: bool,
-    /// The wheel keyboard's colors.
-    pub wheel: Wheel,
+/// A theme as the chrome draws it.
+#[derive(Debug, PartialEq)]
+struct Theme {
+    style: Style,
+    palette: Palette,
 }
 
-/// The wheel keyboard's colors; its face buttons keep the pad's own.
-pub struct Wheel {
-    /// The ring the groups sit on, and the core at its center.
-    pub rim: egui::Color32,
-    pub core: egui::Color32,
-    /// A group of four characters, and the one the stick aims at.
-    pub group: egui::Color32,
-    pub aimed: egui::Color32,
-    /// A face button outside the aimed group: muted, so only the aimed one reads.
-    pub face_idle: egui::Color32,
-    /// A tab's fill, and its action, dimmer than its button so the two read as a pair.
-    pub tab: egui::Color32,
-    pub tab_action: egui::Color32,
-    /// Core marks while a group is aimed.
-    pub core_dim: egui::Color32,
+/// The theme in force; [`style`] and [`palette`] read it on every draw.
+static CURRENT: RwLock<Option<&'static Theme>> = RwLock::new(None);
+
+/// What [`set`] changed, and the problems with the theme's files.
+pub struct Applied {
+    pub style: bool,
+    pub palette: bool,
+    pub problems: Vec<String>,
 }
 
-const fn rgb(r: u8, g: u8, b: u8) -> egui::Color32 {
-    egui::Color32::from_rgb(r, g, b)
-}
-
-const fn gray(l: u8) -> egui::Color32 {
-    egui::Color32::from_gray(l)
-}
-
-/// The brand's dark slate, whose colors the bundled brand SVGs are drawn in.
-const NIGHT: Palette = Palette {
-    accent: rgb(0x3f, 0xb8, 0xa0),
-    panel_fill: rgb(0x18, 0x18, 0x1c),
-    dim: gray(0x99),
-    scrim: egui::Color32::from_black_alpha(140),
-    warn: rgb(0xe8, 0x73, 0x5a),
-    bg: rgb(0x16, 0x17, 0x1a),
-    surface: rgb(0x1e, 0x20, 0x24),
-    border: rgb(0x2a, 0x2d, 0x33),
-    ink: rgb(0xec, 0xec, 0xea),
-    muted: rgb(0x8a, 0x8f, 0x98),
-    deep_teal: rgb(0x26, 0x57, 0x50),
-    surf_warm: rgb(0xff, 0x8c, 0x69),
-    hairline: gray(0x55),
-    frame: rgb(0x3f, 0xb8, 0xa0),
-    text: egui::Color32::WHITE,
-    disabled: gray(0x66),
-    window: gray(0x1b),
-    field: gray(0x0a),
-    button: gray(0x3c),
-    button_hover: gray(0x46),
-    key: rgb(0x3a, 0x3a, 0x40),
-    cap: gray(0x5c),
-    on_accent: rgb(0x10, 0x16, 0x14),
-    spent: gray(0x3a),
-    spent_ink: gray(0xc0),
-    control_line: gray(0x44),
-    control_ink: gray(0xe0),
-    sun_top: rgb(0xff, 0xb8, 0x70),
-    wave_mid: rgb(0x33, 0x88, 0x78),
-    sea: rgb(0x1a, 0x2a, 0x2a),
-    sun_drop: 0.0,
-    light: false,
-    wheel: Wheel {
-        rim: egui::Color32::from_rgba_premultiplied(0x1c, 0x1c, 0x1e, 0xe0),
-        core: egui::Color32::from_rgba_premultiplied(0x34, 0x34, 0x36, 0xa0),
-        group: gray(0x48),
-        aimed: gray(0x62),
-        face_idle: gray(0x2c),
-        tab: gray(0x36),
-        tab_action: gray(0xa8),
-        core_dim: gray(0x80),
-    },
-};
-
-/// Black under everything, for OLED screens, whose black pixels stay unlit; the
-/// sun has nearly set.
-const OLED: Palette = Palette {
-    panel_fill: egui::Color32::BLACK,
-    bg: egui::Color32::BLACK,
-    surface: rgb(0x10, 0x11, 0x13),
-    border: rgb(0x22, 0x24, 0x28),
-    window: egui::Color32::BLACK,
-    field: egui::Color32::BLACK,
-    sea: rgb(0x08, 0x12, 0x12),
-    sun_drop: 0.25,
-    ..NIGHT
-};
-
-/// Night warmed toward plum, the sun lower.
-const DUSK: Palette = Palette {
-    panel_fill: rgb(0x1e, 0x18, 0x21),
-    dim: rgb(0xa8, 0x9a, 0xa0),
-    bg: rgb(0x1c, 0x16, 0x1f),
-    surface: rgb(0x26, 0x1e, 0x29),
-    border: rgb(0x36, 0x2c, 0x3a),
-    ink: rgb(0xf0, 0xe6, 0xe2),
-    muted: rgb(0x9e, 0x8f, 0x98),
-    hairline: rgb(0x5a, 0x4c, 0x58),
-    text: rgb(0xfa, 0xf2, 0xee),
-    disabled: rgb(0x6e, 0x60, 0x6a),
-    window: rgb(0x22, 0x1b, 0x25),
-    field: rgb(0x12, 0x0e, 0x14),
-    button: rgb(0x44, 0x38, 0x48),
-    button_hover: rgb(0x4e, 0x42, 0x52),
-    key: rgb(0x3e, 0x33, 0x42),
-    cap: rgb(0x62, 0x55, 0x63),
-    spent: rgb(0x3e, 0x33, 0x42),
-    control_line: rgb(0x4a, 0x3d, 0x4c),
-    sea: rgb(0x2a, 0x1e, 0x2c),
-    sun_drop: 0.12,
-    wheel: Wheel {
-        rim: egui::Color32::from_rgba_premultiplied(0x1c, 0x15, 0x1e, 0xe0),
-        core: egui::Color32::from_rgba_premultiplied(0x23, 0x1d, 0x24, 0xa0),
-        group: rgb(0x4c, 0x40, 0x4e),
-        aimed: rgb(0x66, 0x58, 0x68),
-        face_idle: rgb(0x30, 0x26, 0x32),
-        tab: rgb(0x3a, 0x2f, 0x3c),
-        tab_action: rgb(0xae, 0xa0, 0xa8),
-        core_dim: rgb(0x86, 0x78, 0x82),
-    },
-    ..NIGHT
-};
-
-/// Daylight on the beach: dark ink on sand, the accent deepened to read on it,
-/// the sun high.
-const SAND: Palette = Palette {
-    accent: rgb(0x19, 0x66, 0x57),
-    panel_fill: rgb(0xef, 0xe7, 0xd9),
-    dim: rgb(0x5c, 0x5f, 0x66),
-    scrim: egui::Color32::from_black_alpha(90),
-    warn: rgb(0xb4, 0x43, 0x2a),
-    bg: rgb(0xe6, 0xdc, 0xcb),
-    surface: rgb(0xf1, 0xea, 0xdf),
-    border: rgb(0xcf, 0xc2, 0xab),
-    ink: rgb(0x16, 0x17, 0x1a),
-    muted: rgb(0x5c, 0x5f, 0x66),
-    deep_teal: rgb(0x10, 0x46, 0x3d),
-    surf_warm: rgb(0xd9, 0x66, 0x45),
-    hairline: rgb(0xbd, 0xb0, 0x98),
-    frame: rgb(0x19, 0x66, 0x57),
-    text: rgb(0x16, 0x17, 0x1a),
-    disabled: rgb(0xa3, 0x99, 0x88),
-    window: rgb(0xef, 0xe7, 0xd9),
-    field: rgb(0xfb, 0xf7, 0xf0),
-    button: rgb(0xdd, 0xd2, 0xbe),
-    button_hover: rgb(0xd3, 0xc6, 0xae),
-    key: rgb(0xdd, 0xd2, 0xbe),
-    cap: rgb(0x8a, 0x80, 0x70),
-    on_accent: rgb(0xf4, 0xef, 0xe6),
-    spent: rgb(0xd6, 0xcb, 0xb8),
-    spent_ink: rgb(0x5c, 0x5f, 0x66),
-    control_line: rgb(0xbd, 0xb0, 0x98),
-    control_ink: rgb(0x2a, 0x2b, 0x2e),
-    sun_top: rgb(0xff, 0xb8, 0x70),
-    wave_mid: rgb(0x2f, 0x7d, 0x6f),
-    sea: rgb(0xd5, 0xe2, 0xda),
-    sun_drop: -0.45,
-    light: true,
-    wheel: Wheel {
-        rim: egui::Color32::from_rgba_premultiplied(0xd2, 0xcb, 0xbf, 0xe0),
-        core: egui::Color32::from_rgba_premultiplied(0x87, 0x80, 0x74, 0xa0),
-        group: rgb(0xd8, 0xcd, 0xb9),
-        aimed: rgb(0xc4, 0xb7, 0x9f),
-        face_idle: rgb(0xe8, 0xe0, 0xd2),
-        tab: rgb(0xdd, 0xd2, 0xbf),
-        tab_action: rgb(0x5c, 0x5f, 0x66),
-        core_dim: rgb(0x8a, 0x80, 0x70),
-    },
-};
-
-/// The original Game Boy's four greens, dark on light like its screen.
-const DMG: Palette = Palette {
-    accent: rgb(0x30, 0x62, 0x30),
-    panel_fill: rgb(0x9b, 0xbc, 0x0f),
-    dim: rgb(0x30, 0x62, 0x30),
-    scrim: egui::Color32::from_black_alpha(80),
-    warn: rgb(0x0f, 0x38, 0x0f),
-    bg: rgb(0x9b, 0xbc, 0x0f),
-    surface: rgb(0x8b, 0xac, 0x0f),
-    border: rgb(0x30, 0x62, 0x30),
-    ink: rgb(0x0f, 0x38, 0x0f),
-    muted: rgb(0x30, 0x62, 0x30),
-    deep_teal: rgb(0x0f, 0x38, 0x0f),
-    surf_warm: rgb(0x0f, 0x38, 0x0f),
-    hairline: rgb(0x30, 0x62, 0x30),
-    frame: rgb(0x30, 0x62, 0x30),
-    text: rgb(0x0f, 0x38, 0x0f),
-    disabled: rgb(0x5a, 0x7a, 0x1a),
-    window: rgb(0x9b, 0xbc, 0x0f),
-    field: rgb(0x8b, 0xac, 0x0f),
-    button: rgb(0x8b, 0xac, 0x0f),
-    button_hover: rgb(0x7f, 0x9f, 0x10),
-    key: rgb(0x8b, 0xac, 0x0f),
-    cap: rgb(0x30, 0x62, 0x30),
-    on_accent: rgb(0x9b, 0xbc, 0x0f),
-    spent: rgb(0x8b, 0xac, 0x0f),
-    spent_ink: rgb(0x30, 0x62, 0x30),
-    control_line: rgb(0x30, 0x62, 0x30),
-    control_ink: rgb(0x0f, 0x38, 0x0f),
-    sun_top: rgb(0x30, 0x62, 0x30),
-    wave_mid: rgb(0x30, 0x62, 0x30),
-    sea: rgb(0x8b, 0xac, 0x0f),
-    sun_drop: 0.0,
-    light: true,
-    wheel: Wheel {
-        rim: egui::Color32::from_rgba_premultiplied(0x2a, 0x56, 0x2a, 0xe0),
-        core: egui::Color32::from_rgba_premultiplied(0x09, 0x23, 0x09, 0xa0),
-        group: rgb(0x8b, 0xac, 0x0f),
-        aimed: rgb(0x9b, 0xbc, 0x0f),
-        face_idle: rgb(0x9b, 0xbc, 0x0f),
-        tab: rgb(0x8b, 0xac, 0x0f),
-        tab_action: rgb(0x30, 0x62, 0x30),
-        core_dim: rgb(0x8b, 0xac, 0x0f),
-    },
-};
-
-/// DOS text mode's blue: white and light cyan on CGA blue, gray keycaps.
-const BLUE: Palette = Palette {
-    accent: rgb(0x55, 0xff, 0xff),
-    panel_fill: rgb(0x00, 0x00, 0xaa),
-    dim: gray(0xaa),
-    scrim: egui::Color32::from_black_alpha(140),
-    warn: rgb(0xff, 0x55, 0x55),
-    bg: rgb(0x00, 0x00, 0xaa),
-    surface: rgb(0x10, 0x10, 0xb8),
-    border: rgb(0x55, 0x55, 0xff),
-    ink: egui::Color32::WHITE,
-    muted: gray(0xaa),
-    deep_teal: rgb(0x00, 0xaa, 0xaa),
-    surf_warm: rgb(0xff, 0x55, 0x55),
-    hairline: rgb(0x55, 0x55, 0xff),
-    frame: egui::Color32::WHITE,
-    text: egui::Color32::WHITE,
-    disabled: rgb(0x55, 0x55, 0xff),
-    window: rgb(0x00, 0x00, 0xaa),
-    field: rgb(0x00, 0x00, 0x60),
-    button: rgb(0x55, 0x55, 0xff),
-    button_hover: rgb(0x77, 0x77, 0xff),
-    key: rgb(0x22, 0x22, 0xcc),
-    cap: gray(0xaa),
-    on_accent: egui::Color32::BLACK,
-    spent: rgb(0x55, 0x55, 0xff),
-    spent_ink: gray(0xaa),
-    control_line: rgb(0x55, 0x55, 0xff),
-    control_ink: egui::Color32::WHITE,
-    sun_top: rgb(0xff, 0xff, 0x55),
-    wave_mid: rgb(0x00, 0xaa, 0xaa),
-    sea: rgb(0x00, 0x00, 0x80),
-    sun_drop: 0.0,
-    light: false,
-    wheel: Wheel {
-        rim: egui::Color32::from_rgba_premultiplied(0x00, 0x00, 0x70, 0xe0),
-        core: egui::Color32::from_rgba_premultiplied(0x00, 0x00, 0x50, 0xa0),
-        group: rgb(0x22, 0x22, 0xcc),
-        aimed: rgb(0x55, 0x55, 0xff),
-        face_idle: rgb(0x10, 0x10, 0x90),
-        tab: rgb(0x18, 0x18, 0xb0),
-        tab_action: gray(0xaa),
-        core_dim: gray(0xaa),
-    },
-};
-
-/// A monochrome phosphor screen in one hue, brightest first: `peak` the hottest
-/// trace, `glow` the trace, `faint` a dim one, `line` barely lit, `raised` a lit
-/// panel, `ground` the dark tube.
-const fn phosphor(
-    peak: egui::Color32,
-    glow: egui::Color32,
-    faint: egui::Color32,
-    line: egui::Color32,
-    raised: egui::Color32,
-    ground: egui::Color32,
-) -> Palette {
-    Palette {
-        accent: glow,
-        panel_fill: ground,
-        dim: faint,
-        scrim: egui::Color32::from_black_alpha(140),
-        warn: peak,
-        bg: ground,
-        surface: raised,
-        border: line,
-        ink: peak,
-        muted: faint,
-        deep_teal: line,
-        surf_warm: peak,
-        hairline: line,
-        frame: glow,
-        text: glow,
-        disabled: line,
-        window: ground,
-        field: egui::Color32::BLACK,
-        button: raised,
-        button_hover: line,
-        key: raised,
-        cap: faint,
-        on_accent: ground,
-        spent: raised,
-        spent_ink: faint,
-        control_line: line,
-        control_ink: glow,
-        sun_top: peak,
-        wave_mid: faint,
-        sea: raised,
-        sun_drop: 0.12,
-        light: false,
-        wheel: Wheel {
-            rim: egui::Color32::from_rgba_premultiplied(ground.r(), ground.g(), ground.b(), 0xe0),
-            core: egui::Color32::from_rgba_premultiplied(raised.r(), raised.g(), raised.b(), 0xa0),
-            group: raised,
-            aimed: line,
-            face_idle: ground,
-            tab: raised,
-            tab_action: faint,
-            core_dim: faint,
-        },
+/// Switch to `theme` in its color scheme `scheme`. A live context also needs
+/// [`apply`] when the style changed, or [`apply_visuals`] when only the palette did.
+pub fn set(theme: &str, scheme: &str) -> Applied {
+    let loaded = file::load(theme, scheme);
+    let theme = Theme {
+        style: loaded.style,
+        palette: loaded.palette,
+    };
+    let mut current = CURRENT.write().unwrap_or_else(PoisonError::into_inner);
+    let (style, palette) = match *current {
+        Some(old) => (old.style != theme.style, old.palette != theme.palette),
+        None => (true, true),
+    };
+    if style || palette {
+        *current = Some(intern(theme));
+    }
+    Applied {
+        style,
+        palette,
+        problems: loaded.problems,
     }
 }
 
-/// An amber monochrome monitor.
-const AMBER: Palette = phosphor(
-    rgb(0xff, 0xdc, 0x8a),
-    rgb(0xff, 0xb0, 0x00),
-    rgb(0xb3, 0x7b, 0x00),
-    rgb(0x66, 0x46, 0x00),
-    rgb(0x26, 0x18, 0x00),
-    rgb(0x14, 0x0c, 0x00),
-);
-
-/// A green monochrome monitor.
-const GREEN: Palette = phosphor(
-    rgb(0xb3, 0xff, 0xb3),
-    rgb(0x33, 0xff, 0x33),
-    rgb(0x1f, 0x99, 0x1f),
-    rgb(0x1a, 0x66, 0x1a),
-    rgb(0x06, 0x24, 0x06),
-    rgb(0x03, 0x12, 0x03),
-);
-
-/// The palette in force; [`palette`] reads it on every draw.
-static CURRENT: RwLock<UiPalette> = RwLock::new(UiPalette::Dusk);
-
-/// Switch the palette. A live context also needs [`apply_visuals`].
-pub fn set(palette: UiPalette) {
-    *CURRENT.write().unwrap_or_else(PoisonError::into_inner) = palette;
-}
-
-/// The colors of the palette in force.
-pub fn palette() -> &'static Palette {
-    match *CURRENT.read().unwrap_or_else(PoisonError::into_inner) {
-        UiPalette::Night => &NIGHT,
-        UiPalette::Oled => &OLED,
-        UiPalette::Dusk => &DUSK,
-        UiPalette::Sand => &SAND,
-        UiPalette::Dmg => &DMG,
-        UiPalette::Blue => &BLUE,
-        UiPalette::Amber => &AMBER,
-        UiPalette::Green => &GREEN,
+/// `theme` for the rest of the run: draws hold its colors across frames. Each
+/// distinct theme is stored once, however often it is switched back to.
+fn intern(theme: Theme) -> &'static Theme {
+    static SEEN: Mutex<Vec<&'static Theme>> = Mutex::new(Vec::new());
+    let mut seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(known) = seen.iter().find(|known| ***known == theme) {
+        return known;
     }
+    let theme: &'static Theme = Box::leak(Box::new(theme));
+    seen.push(theme);
+    theme
 }
 
-/// The look in force; [`style`] reads it on every draw.
-static LOOK: RwLock<UiTheme> = RwLock::new(UiTheme::Modern);
-
-/// Switch the look; returns whether it changed. A live context also needs [`apply`].
-pub fn set_look(theme: UiTheme) -> bool {
-    let mut look = LOOK.write().unwrap_or_else(PoisonError::into_inner);
-    std::mem::replace(&mut *look, theme) != theme
+fn current() -> &'static Theme {
+    if let Some(theme) = *CURRENT.read().unwrap_or_else(PoisonError::into_inner) {
+        return theme;
+    }
+    set(DEFAULT, DEFAULT_SCHEME);
+    CURRENT
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .expect("set stores a theme")
 }
 
 /// The style in force.
 pub fn style() -> &'static Style {
-    match *LOOK.read().unwrap_or_else(PoisonError::into_inner) {
-        UiTheme::Modern => &style::MODERN,
-        UiTheme::Retro => &style::RETRO,
-    }
+    &current().style
+}
+
+/// The colors in force.
+pub fn palette() -> &'static Palette {
+    &current().palette
 }
 
 /// The cell grid the face in force draws crisp on, if it has one.
@@ -513,7 +155,7 @@ pub fn text_size(size: f32) -> f32 {
 /// boxes it with [`frame_box`].
 pub fn card_frame() -> egui::Frame {
     let frame = egui::Frame::default()
-        .fill(palette().panel_fill)
+        .fill(palette().panel)
         .corner_radius(corner(10.0))
         .inner_margin(14.0);
     match style().shadows {
@@ -584,29 +226,42 @@ const PIXEL_ICONS_FILL: &str = "PhosphorPixel-Fill";
 /// box, so an icon needs a few points over the body text to match it optically.
 pub const ICON_SIZE: f32 = 15.0;
 
-/// `svg` with each of Night's brand colors swapped for the palette in force's,
+/// The brand colors the bundled brand SVGs are drawn in, as lowercase `#rrggbb`.
+mod drawn {
+    use egui_sdl2::egui::Color32;
+    pub const BACKGROUND: Color32 = Color32::from_rgb(0x16, 0x17, 0x1a);
+    pub const INK: Color32 = Color32::from_rgb(0xec, 0xec, 0xea);
+    pub const ACCENT: Color32 = Color32::from_rgb(0x3f, 0xb8, 0xa0);
+    pub const WARM: Color32 = Color32::from_rgb(0xff, 0x8c, 0x69);
+    pub const FAR_WAVE: Color32 = Color32::from_rgb(0x26, 0x57, 0x50);
+    pub const SUN_TOP: Color32 = Color32::from_rgb(0xff, 0xb8, 0x70);
+    pub const MID_WAVE: Color32 = Color32::from_rgb(0x33, 0x88, 0x78);
+}
+
+/// `svg` with each of its drawn brand colors swapped for the palette in force's,
 /// and its sun, of `sun_diameter` in the SVG's units, moved by the palette's drop.
-/// The bundled brand SVGs are drawn in Night's colors, as lowercase `#rrggbb`; the
-/// sun is the group with `id="sun"` and a `translate(x y)` first in its transform.
+/// The sun is the group with `id="sun"` and a `translate(x y)` first in its transform.
 pub fn recolor_svg(svg: &[u8], sun_diameter: Option<f32>) -> std::borrow::Cow<'_, [u8]> {
     let p = palette();
-    if std::ptr::eq(p, &NIGHT) {
+    let swaps = [
+        (drawn::BACKGROUND, p.background),
+        (drawn::INK, p.ink),
+        (drawn::ACCENT, p.accent),
+        (drawn::WARM, p.brand.warm),
+        (drawn::FAR_WAVE, p.brand.far_wave),
+        (drawn::SUN_TOP, p.brand.sun_top),
+        (drawn::MID_WAVE, p.brand.mid_wave),
+    ];
+    if p.brand.sun_drop == 0.0 && swaps.iter().all(|(from, to)| from == to) {
         return std::borrow::Cow::Borrowed(svg);
     }
     let svg = match sun_diameter {
-        Some(d) if p.sun_drop != 0.0 => std::borrow::Cow::Owned(drop_sun(svg, p.sun_drop * d)),
+        Some(d) if p.brand.sun_drop != 0.0 => {
+            std::borrow::Cow::Owned(drop_sun(svg, p.brand.sun_drop * d))
+        }
         _ => std::borrow::Cow::Borrowed(svg),
     };
-    let swaps = [
-        (NIGHT.bg, p.bg),
-        (NIGHT.ink, p.ink),
-        (NIGHT.accent, p.accent),
-        (NIGHT.surf_warm, p.surf_warm),
-        (NIGHT.deep_teal, p.deep_teal),
-        (NIGHT.sun_top, p.sun_top),
-        (NIGHT.wave_mid, p.wave_mid),
-    ]
-    .map(|(from, to)| (hex(from), hex(to)));
+    let swaps = swaps.map(|(from, to)| (hex(from), hex(to)));
     // One pass, so a color swapped in is never swapped again.
     let mut out = Vec::with_capacity(svg.len());
     let mut rest: &[u8] = &svg;
@@ -769,6 +424,15 @@ pub fn apply_visuals(ctx: &egui::Context) {
     // software rasterization of the chrome (80 ms on a Miyoo).
     visuals.text_cursor.blink = false;
     let widgets = &mut visuals.widgets;
+    widgets.noninteractive.fg_stroke.color = p.dim;
+    widgets.noninteractive.bg_stroke.color = p.border;
+    widgets.inactive.fg_stroke.color = p.icon;
+    widgets.hovered.fg_stroke.color = p.text;
+    widgets.hovered.bg_stroke.color = p.muted;
+    widgets.active.fg_stroke.color = p.text;
+    widgets.active.bg_stroke.color = p.text;
+    widgets.open.fg_stroke.color = p.text;
+    widgets.open.bg_stroke.color = p.border;
     for widget in [
         &mut widgets.noninteractive,
         &mut widgets.inactive,
@@ -778,6 +442,11 @@ pub fn apply_visuals(ctx: &egui::Context) {
     ] {
         widget.corner_radius = corner(widget.corner_radius);
     }
+    visuals.faint_bg_color = p.surface;
+    visuals.code_bg_color = p.field;
+    visuals.warn_fg_color = p.warn;
+    visuals.error_fg_color = p.warn;
+    visuals.window_stroke.color = p.hairline;
     visuals.window_corner_radius = corner(visuals.window_corner_radius);
     visuals.menu_corner_radius = corner(visuals.menu_corner_radius);
     ctx.set_visuals(visuals);

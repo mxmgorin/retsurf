@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 const USAGE: &str = "\
 Usage: retsurf [--game-mode | --kiosk] [PATH | --open ID]
+       retsurf --check-theme FILE
 
   PATH          a game folder (opens its index.html) or an HTML file in one,
                 served as http://<folder>.localhost/
@@ -12,11 +13,15 @@ Usage: retsurf [--game-mode | --kiosk] [PATH | --open ID]
   --game-mode   start in Game Mode
   --kiosk       run PATH or the bookmark in Game Mode with no browser UI;
                 Start+Select quits
+  --check-theme FILE
+                print the problems in a theme file and exit
   -h, --help    print this help
   -V, --version print the version";
 
 /// `sysexits.h`'s status for a bad command line.
 const EX_USAGE: i32 = 64;
+/// `sysexits.h`'s status for an input file that cannot be read.
+const EX_NOINPUT: i32 = 66;
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Args {
@@ -34,6 +39,7 @@ enum Parsed {
     Run(Args),
     Help,
     Version,
+    CheckTheme(PathBuf),
 }
 
 /// Exits after printing help, the version or an error.
@@ -48,6 +54,22 @@ pub fn from_env(version: &str) -> Args {
             println!("retsurf {version}");
             std::process::exit(0);
         }
+        Ok(Parsed::CheckTheme(path)) => match crate::ui::theme::check(&path) {
+            Ok(problems) if problems.is_empty() => {
+                println!("{}: ok", path.display());
+                std::process::exit(0);
+            }
+            Ok(problems) => {
+                for problem in problems {
+                    println!("{problem}");
+                }
+                std::process::exit(1);
+            }
+            Err(err) => {
+                eprintln!("retsurf: {err}");
+                std::process::exit(EX_NOINPUT);
+            }
+        },
         Err(err) => fail(&err),
     }
 }
@@ -65,6 +87,10 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Parsed, String> {
             Some("--") if !only_paths => only_paths = true,
             Some("-h" | "--help") if !only_paths => return Ok(Parsed::Help),
             Some("-V" | "--version") if !only_paths => return Ok(Parsed::Version),
+            Some("--check-theme") if !only_paths => {
+                let file = args.next().ok_or("`--check-theme` needs a file")?;
+                return Ok(Parsed::CheckTheme(PathBuf::from(file)));
+            }
             Some("--game-mode") if !only_paths => out.game_mode = true,
             Some("--kiosk") if !only_paths => (out.kiosk, out.game_mode) = (true, true),
             Some("--open") if !only_paths => {
@@ -167,5 +193,12 @@ mod tests {
     fn help_and_version() {
         assert_eq!(run(&["--help"]), Ok(Parsed::Help));
         assert_eq!(run(&["-V"]), Ok(Parsed::Version));
+    }
+
+    #[test]
+    fn check_theme_takes_a_file() {
+        let want = Parsed::CheckTheme(PathBuf::from("themes/mine.toml"));
+        assert_eq!(run(&["--check-theme", "themes/mine.toml"]), Ok(want));
+        assert!(run(&["--check-theme"]).is_err());
     }
 }

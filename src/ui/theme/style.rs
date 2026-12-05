@@ -20,13 +20,37 @@ pub struct Style {
     pub drawer_opacity: f32,
 }
 
-/// The text face.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Font {
-    /// IBM Plex Sans, set at any size.
-    Plex,
-    /// VGA text mode's 8x16 face: crisp only on its cell grid.
-    Vga,
+/// A style choice a theme file names by text.
+pub(super) trait Named: Copy + 'static {
+    /// Each variant with its name.
+    const NAMES: &'static [(&'static str, Self)];
+}
+
+/// Declares a [`Named`] enum whose every variant carries its name.
+macro_rules! named {
+    ($(#[$meta:meta])* $name:ident {
+        $($(#[$variant_meta:meta])* $variant:ident = $text:literal,)+
+    }) => {
+        $(#[$meta])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum $name {
+            $($(#[$variant_meta])* $variant,)+
+        }
+
+        impl Named for $name {
+            const NAMES: &'static [(&'static str, Self)] = &[$(($text, Self::$variant),)+];
+        }
+    };
+}
+
+named! {
+    /// The text face.
+    Font {
+        /// IBM Plex Sans, set at any size.
+        Plex = "plex",
+        /// VGA text mode's 8x16 face: crisp only on its cell grid.
+        Vga = "vga",
+    }
 }
 
 /// The VGA face's cell height: it draws crisp only at whole multiples of it.
@@ -44,39 +68,43 @@ impl Font {
     }
 }
 
-/// The icon set.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Icons {
-    /// Phosphor's outlines.
-    Phosphor,
-    /// Phosphor redrawn on the VGA cell grid.
-    Pixel,
+named! {
+    /// The icon set.
+    Icons {
+        /// Phosphor's outlines.
+        Phosphor = "phosphor",
+        /// Phosphor redrawn on the VGA cell grid.
+        Pixel = "pixel",
+    }
 }
 
-/// The line boxing a surface.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Frames {
-    None,
-    /// The single-line frame VGA text mode draws.
-    Single,
+named! {
+    /// The line boxing a surface.
+    Frames {
+        None = "none",
+        /// The single-line frame VGA text mode draws.
+        Single = "single",
+    }
 }
 
-/// What lifts a surface off what it covers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Shadows {
-    /// Blurred shadows and hairline edges.
-    Soft,
-    /// A solid shadow a cell across, as text mode darkens the cells beside a window.
-    Hard,
+named! {
+    /// What lifts a surface off what it covers.
+    Shadows {
+        /// Blurred shadows and hairline edges.
+        Soft = "soft",
+        /// A solid shadow a cell across, as text mode darkens the cells beside a window.
+        Hard = "hard",
+    }
 }
 
-/// How a selection reads.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Selection {
-    /// A translucent accent wash ringed by the accent.
-    Wash,
-    /// A solid accent bar; what sits on it takes `on_accent`.
-    Bar,
+named! {
+    /// How a selection reads.
+    Selection {
+        /// A translucent accent wash ringed by the accent.
+        Wash = "wash",
+        /// A solid accent bar; what sits on it takes `on_accent`.
+        Bar = "bar",
+    }
 }
 
 /// How an on/off row shows its value.
@@ -91,41 +119,12 @@ pub enum Switch {
     },
 }
 
-/// How the brand mark is drawn.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Logo {
-    /// The sun-and-waves artwork.
-    Art,
-    /// The wordmark in block characters over a pixel horizon.
-    Block,
+named! {
+    /// How the brand mark is drawn.
+    Logo {
+        /// The sun-and-waves artwork.
+        Art = "art",
+        /// The wordmark in block characters over a pixel horizon.
+        Block = "block",
+    }
 }
-
-/// Rounded panels in a proportional face.
-pub const MODERN: Style = Style {
-    font: Font::Plex,
-    icons: Icons::Phosphor,
-    corners: 1.0,
-    frames: Frames::None,
-    shadows: Shadows::Soft,
-    selection: Selection::Wash,
-    switch: Switch::Toggle,
-    logo: Logo::Art,
-    // Enough to read rows over any page.
-    drawer_opacity: 0.92,
-};
-
-/// DOS text mode: the VGA face, box-line frames, a solid selection bar.
-pub const RETRO: Style = Style {
-    font: Font::Vga,
-    icons: Icons::Pixel,
-    corners: 0.0,
-    frames: Frames::Single,
-    shadows: Shadows::Hard,
-    selection: Selection::Bar,
-    switch: Switch::Marks {
-        on: Cow::Borrowed("[x]"),
-        off: Cow::Borrowed("[ ]"),
-    },
-    logo: Logo::Block,
-    drawer_opacity: 1.0,
-};

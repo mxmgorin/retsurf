@@ -142,7 +142,7 @@ impl AppUi {
 /// The pill with its line drawn at `content` opacity over it.
 fn add_pill(ui: &mut egui::Ui, toast: &Toast, content: f32) {
     egui::Frame::new()
-        .fill(palette().panel_fill)
+        .fill(palette().panel)
         .stroke(egui::Stroke::new(1.0, palette().border))
         .corner_radius(corner(egui::CornerRadius::same(u8::MAX)))
         .inner_margin(egui::Margin::symmetric(16, 8))

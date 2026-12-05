@@ -329,7 +329,7 @@ pub(super) fn add_home(
         .constrain(false)
         .show(ctx, |ui| {
             egui::Frame::default()
-                .fill(palette().bg)
+                .fill(palette().background)
                 .inner_margin(0.0)
                 .show(ui, |ui| {
                     // `Area` caches its size by id and `set_min_size` only grows,
@@ -1302,7 +1302,7 @@ fn paint_launch_mark(painter: &egui::Painter, glyph: egui::Rect, radius: f32, la
         }
         None => radius,
     };
-    theme::disc(painter, center, radius, palette().bg, stroke);
+    theme::disc(painter, center, radius, palette().background, stroke);
     painter.text(
         center,
         egui::Align2::CENTER_CENTER,
@@ -1317,7 +1317,7 @@ pub(super) fn launch_glyph(launch: Launch) -> (&'static str, egui::Color32) {
     match launch {
         Launch::Site => (bold::GLOBE, palette().muted),
         Launch::App => (bold::APP_WINDOW, palette().accent),
-        Launch::Game => (bold::GAME_CONTROLLER, palette().surf_warm),
+        Launch::Game => (bold::GAME_CONTROLLER, palette().brand.warm),
     }
 }
 

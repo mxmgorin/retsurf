@@ -111,7 +111,7 @@ pub(super) fn paint_cursor(ctx: &egui::Context, pos: egui::Pos2, edge_scroll: (i
     if edge_scroll != (0, 0) {
         add_edge_arrows(&painter, pos, edge_scroll);
     } else {
-        painter.circle_filled(pos, CURSOR_RADIUS, palette().deep_teal);
+        painter.circle_filled(pos, CURSOR_RADIUS, palette().brand.far_wave);
         painter.circle_filled(pos, CURSOR_RADIUS - CURSOR_RIM, palette().accent);
         painter.circle_filled(pos, CURSOR_DOT, CURSOR_DOT_FILL);
     }
@@ -121,7 +121,7 @@ pub(super) fn paint_cursor(ctx: &egui::Context, pos: egui::Pos2, edge_scroll: (i
 /// page moves. Sized to the circle's extent, which the edge clamp keeps on screen.
 fn add_edge_arrows(painter: &egui::Painter, pos: egui::Pos2, (dx, dy): (i8, i8)) {
     let fill = palette().accent;
-    let stroke = egui::Stroke::new(CURSOR_RIM, palette().deep_teal);
+    let stroke = egui::Stroke::new(CURSOR_RIM, palette().brand.far_wave);
     let reach = CURSOR_EXTENT - CURSOR_RIM;
     for dir in [egui::vec2(dx as f32, 0.0), egui::vec2(0.0, dy as f32)] {
         if dir == egui::Vec2::ZERO {

@@ -86,7 +86,7 @@ pub(in crate::ui) fn add_drawer(
         },
         theme::Shadows::Soft => STRIP_SHADOW,
     };
-    let fill = theme::palette().panel_fill;
+    let fill = theme::palette().panel;
     let frame = theme::card_frame()
         .fill(fill.gamma_multiply(theme::style().drawer_opacity))
         .stroke(egui::Stroke::NONE)

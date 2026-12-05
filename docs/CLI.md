@@ -2,6 +2,7 @@
 
 ```
 retsurf [--game-mode | --kiosk] [PATH | --open ID]
+retsurf --check-theme FILE
 ```
 
 | Argument | Effect |
@@ -10,6 +11,7 @@ retsurf [--game-mode | --kiosk] [PATH | --open ID]
 | `--open ID` | Open the bookmark `bookmarks/ID.toml` as it asks: a site, an app or a game. |
 | `--game-mode` | Start in Game Mode, before the page loads. |
 | `--kiosk` | Run PATH or the bookmark as a game alone: Game Mode with no drawers, Hub or toasts. Needs PATH or `--open`. |
+| `--check-theme FILE` | Print the problems in a [theme](THEMES.md) file and exit: status 0 when there are none, 1 when there are. |
 | `-h`, `--help` / `-V`, `--version` | Print the usage or the version. |
 
 A folder is served as `http://<folder-name>.localhost/`, with its own saves (localStorage,

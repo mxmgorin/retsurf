@@ -79,7 +79,7 @@ More screenshots and device photos are on the [website](https://retsurf.app/).
   Respect sites' own dark themes through `prefers-color-scheme`, or force a dark appearance on pages without one.
 
 - **Themes**<br>
-  Pick the modern look or Retro, a DOS text mode with a VGA font and box-line frames. Pair either with one of eight palettes, from OLED black and Game Boy green to DOS blue and amber.
+  Choose Modern or Retro, a DOS-style text mode, each with its own color schemes. Make your own themes and color schemes. See [Themes](docs/THEMES.md).
 
 - **Ad and tracker blocking**<br>
   Block network requests using Brave's [`adblock-rust`](https://github.com/brave/adblock-rust), with EasyList and EasyPrivacy filters. Strip tracking parameters such as `fbclid`, `gclid` and YouTube's `si` from addresses before pages load.
@@ -172,7 +172,7 @@ Android, and the handheld cross-builds.
 ## Configuration
 
 Files are stored in the user data directory (`SDL_GetPrefPath`, e.g. `~/.local/share/mxmgorin/retsurf/` on Linux).
-Templates with the defaults are written on first run. See **[Configuration](docs/CONFIGURATION.md)** for all options, **[Controls](docs/CONTROLS.md)** for bindings and Game Mode input maps, **[Command line](docs/CLI.md)** for arguments and environment variables, **[Shaders](docs/SHADERS.md)** for Game Mode shaders, and **[Glossary](docs/GLOSSARY.md)** for the names of screens and controls.
+Templates with the defaults are written on first run. See **[Configuration](docs/CONFIGURATION.md)** for all options, **[Controls](docs/CONTROLS.md)** for bindings and Game Mode input maps, **[Command line](docs/CLI.md)** for arguments and environment variables, **[Shaders](docs/SHADERS.md)** for Game Mode shaders, **[Themes](docs/THEMES.md)** for theme files, and **[Glossary](docs/GLOSSARY.md)** for the names of screens and controls.
 
 ## How to help
 

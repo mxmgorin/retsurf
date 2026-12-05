@@ -1,0 +1,177 @@
+# Themes
+
+A theme sets how the browser's own screens look; its color schemes set their colors. Pick
+them in Settings > Interface > Theme and Color scheme, or with `[interface] theme` and
+`color_scheme` ([configuration](CONFIGURATION.md)).
+
+| Theme | Look | Color schemes |
+| --- | --- | --- |
+| `modern` | Rounded panels in a proportional font | `dusk` (default), `night`, `oled`, `sand`, `dmg` |
+| `retro` | A text-mode interface: VGA font, pixel icons, box-line frames, a solid selection bar | `dos`, `amber`, `green` |
+
+| Color scheme | Colors |
+| --- | --- |
+| `dusk` | Dark plum |
+| `night` | The brand's dark slate |
+| `oled` | Black, for OLED screens |
+| `sand` | Light: dark ink on sand |
+| `dmg` | The original Game Boy's four greens |
+| `dos` | DOS: white and cyan on blue |
+| `amber` | An amber monochrome monitor |
+| `green` | A green monochrome monitor |
+
+The built-ins' files are in [`resources/themes`](../resources/themes).
+
+## Your own
+
+Put `<id>.toml` in the `themes` folder of the data directory (next to `config.toml`). It
+shows in the Theme list by its `name`. An edited file loads when Settings closes, or on
+restart.
+
+A file named after a built-in theme adds to it. Color schemes for Retro:
+
+```toml
+# themes/retro.toml
+base = "retro"
+
+[schemes.gruvbox]
+name = "Gruvbox"
+background = "#282828"
+text = "#ebdbb2"
+accent = "#fe8019"
+
+[schemes.amber]
+accent = "#ffff55"
+```
+
+`gruvbox` joins Retro's schemes, and `amber` changes only its accent.
+
+A theme of its own starts from another and keeps its color schemes:
+
+```toml
+# themes/soft-retro.toml
+base = "retro"
+
+[meta]
+name = "Soft Retro"
+
+[style]
+corners = 0.5
+```
+
+A scheme can start from another theme's:
+
+```toml
+# themes/retro-dusk.toml
+[meta]
+name = "Retro Dusk"
+
+[style]
+base = "retro"
+
+[schemes.dusk]
+base = "modern/dusk"
+```
+
+Problems in a file show in a notice when the theme is applied, and go to the log; the
+rest of the file still applies. `retsurf --check-theme FILE` lists them
+([command line](CLI.md)).
+
+## File
+
+| Key | Value |
+| --- | --- |
+| `base` | Id of the theme to start from, its style and color schemes; a file's own id means the built-in |
+| `format` | Format version, `1` |
+| `[meta]` | About the theme |
+| `[style]` | How it is drawn; `base` here takes another theme's style alone |
+| `[schemes.<id>]` | A color scheme, listed in the order the file writes them; the first is the default |
+
+A scheme of the same id as one from `base` changes it key by key; a new id adds a scheme.
+
+### `[meta]`
+
+| Key | Value |
+| --- | --- |
+| `name` | Name in the Theme list; the id when left out |
+| `author` | Who made it |
+| `license` | Its license, as an SPDX id such as `CC0-1.0` |
+| `description` | One line about it |
+| `version` | Release number, a whole number |
+| `upstream` | Where it comes from, a URL |
+
+### `[style]`
+
+| Key | Values | Effect |
+| --- | --- | --- |
+| `font` | `plex`, `vga` | Text font; VGA keeps text, keys and marks on its character grid |
+| `icons` | `phosphor`, `pixel` | Icon set |
+| `corners` | `0` to `1` | Corner rounding, from square to as designed |
+| `frames` | `none`, `single` | Box-line frame around panels and the focused field |
+| `shadows` | `soft`, `hard` | Blurred shadows and thin outlines, or solid offset shadows |
+| `selection` | `wash`, `bar` | Selected row tinted and outlined, or a solid bar |
+| `switch` | `"toggle"`, or two marks such as `["[x]", "[ ]"]` | On/off rows: a toggle, or the on and off text |
+| `logo` | `art`, `block` | Logo on Home and the splash: the sun over waves, or block letters |
+| `drawer_opacity` | `0` to `1` | Opacity of Quick Tabs and Quick Access over the page |
+
+### `[schemes.<id>]`
+
+| Key | Value |
+| --- | --- |
+| `name` | Name in the Color scheme list; the id when left out |
+| `base` | Scheme to start from: an id in this theme, or `theme/scheme` |
+| `palette` | Named colors, used in the scheme's colors as `"$name"` |
+| `brand` | Logo art colors (below) |
+| `wheel` | Wheel keyboard colors (below) |
+| `light` | `true` or `false`: light or dark built-in controls; from `background` when left out |
+
+The rest of the keys are colors: `"#rrggbb"`, `"#rrggbbaa"` or `"$name"`. `background`,
+`text` and `accent` are required, in the scheme or its base; every other color is
+optional. Text and controls left out are made readable against what they sit on; ones set
+too faint are reported.
+
+| Key | Colors |
+| --- | --- |
+| `background` | Home and the page backdrop |
+| `text` | Text on the Hub, Settings, drawers and dialogs |
+| `accent` | Selection, links, the caret and active controls |
+| `panel` | The Hub, Settings, drawers and dialogs |
+| `window` | Behind lists and fields inside panels |
+| `surface` | Raised areas on Home: the search bar, cards |
+| `field` | Text fields |
+| `border` | Lines and outlines on Home |
+| `button`, `button_hover` | Buttons and switch tracks, at rest and under the pointer |
+| `key` | On-screen keyboard keys |
+| `spent`, `spent_ink` | A link hint already typed, and its text |
+| `hairline` | Thin outlines of cards and panels |
+| `control_line`, `control_ink` | Pointer-only controls such as close buttons: outline and mark |
+| `icon` | Icons on buttons, such as the toolbar's |
+| `disabled` | Rows and actions not available now |
+| `muted` | Secondary text on Home |
+| `dim` | Secondary text in panels |
+| `cap` | Button names in button hints |
+| `ink` | Text on Home |
+| `frame` | Box-line frames |
+| `on_accent` | Text on the accent: hint codes, the selection bar |
+| `warn` | Warnings and actions that delete |
+| `scrim` | Shade behind dialogs |
+
+`brand`:
+
+| Key | Colors |
+| --- | --- |
+| `warm` | The sun and the warm end of the name |
+| `sun_top` | The top of the sun |
+| `far_wave`, `mid_wave` | The far and middle waves; the near one is `accent` |
+| `sea` | The sea under the waves |
+| `sun_drop` | How low the sun sits, as a share of its size; below `0` it rises |
+
+`wheel`:
+
+| Key | Colors |
+| --- | --- |
+| `rim`, `core` | The ring and its center |
+| `group`, `aimed` | A group of characters, and the one the stick points at |
+| `face_idle` | Face buttons outside the aimed group |
+| `tab`, `tab_action` | A tab and its action |
+| `core_dim` | Center marks while a group is aimed |

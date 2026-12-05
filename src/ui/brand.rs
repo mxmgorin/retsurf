@@ -59,7 +59,7 @@ impl Horizon {
 
     /// How much of the diameter has set, the palette's drop included.
     fn sunk(&self) -> f32 {
-        self.sink + palette().sun_drop
+        self.sink + palette().brand.sun_drop
     }
 
     fn wave_scale(&self) -> f32 {
@@ -90,7 +90,7 @@ impl Horizon {
     }
 
     fn tint(&self, color: egui::Color32) -> egui::Color32 {
-        lerp_color(color, palette().panel_fill, self.dim)
+        lerp_color(color, palette().panel, self.dim)
     }
 }
 
@@ -112,9 +112,9 @@ pub(super) fn paint_horizon(
     let stroke = |color| egui::Stroke::new(WAVE_STROKE * k, color);
     let far = wave_points(x_range, horizon, WAVE_AMP * k, 0.0);
     painter.add(egui::Shape::mesh(sea_mesh(&far, bottom)));
-    painter.add(egui::Shape::line(far, stroke(palette().deep_teal)));
+    painter.add(egui::Shape::line(far, stroke(palette().brand.far_wave)));
     let near = wave_points(x_range, horizon + WAVE_SPACING * k, WAVE_AMP * k, 0.25);
-    painter.add(egui::Shape::line(near, stroke(palette().wave_mid)));
+    painter.add(egui::Shape::line(near, stroke(palette().brand.mid_wave)));
 }
 
 fn wave_points(x_range: egui::Rangef, y: f32, amp: f32, phase: f32) -> Vec<egui::Pos2> {
@@ -131,8 +131,8 @@ fn wave_points(x_range: egui::Rangef, y: f32, amp: f32, phase: f32) -> Vec<egui:
 fn sea_mesh(wave: &[egui::Pos2], bottom: f32) -> egui::Mesh {
     let mut mesh = egui::Mesh::default();
     for p in wave {
-        mesh.colored_vertex(*p, palette().sea);
-        mesh.colored_vertex(egui::pos2(p.x, bottom), palette().sea);
+        mesh.colored_vertex(*p, palette().brand.sea);
+        mesh.colored_vertex(egui::pos2(p.x, bottom), palette().brand.sea);
     }
     for i in 0..wave.len() as u32 - 1 {
         let (t, b) = (2 * i, 2 * i + 1);
@@ -144,7 +144,7 @@ fn sea_mesh(wave: &[egui::Pos2], bottom: f32) -> egui::Mesh {
 
 /// The coral glow ring from the sun's edge out to [`HALO_SCALE`].
 fn halo_mesh(center: egui::Pos2, sun: &Horizon) -> egui::Mesh {
-    let inner = sun.tint(palette().surf_warm);
+    let inner = sun.tint(palette().brand.warm);
     let inner = egui::Color32::from_rgba_unmultiplied(inner.r(), inner.g(), inner.b(), HALO_ALPHA);
     let mut mesh = egui::Mesh::default();
     for i in 0..HALO_SEGMENTS as u32 {
@@ -214,9 +214,9 @@ fn sun_mesh(ppp: f32, center: egui::Pos2, sun: &Horizon) -> egui::Mesh {
 /// The icon gradient at `f` of the way down the disk.
 fn gradient(f: f32) -> egui::Color32 {
     match f < WARM_STOP {
-        true => lerp_color(palette().sun_top, palette().surf_warm, f / WARM_STOP),
+        true => lerp_color(palette().brand.sun_top, palette().brand.warm, f / WARM_STOP),
         false => lerp_color(
-            palette().surf_warm,
+            palette().brand.warm,
             palette().accent,
             (f - WARM_STOP) / (1.0 - WARM_STOP),
         ),

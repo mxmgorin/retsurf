@@ -9,10 +9,11 @@ pub struct InterfaceConfig {
     /// UI zoom over the scale the panel's own size asks for, so one setting means
     /// the same thing on a handheld and on a desktop window. The page follows it.
     pub scale: f32,
-    /// How the chrome is drawn: Home, the toolbar and every overlay.
-    pub theme: UiTheme,
-    /// The chrome's colors, in either theme.
-    pub palette: UiPalette,
+    /// How the chrome is drawn: Home, the toolbar and every overlay. A built-in's
+    /// id or a `themes/<id>.toml` in the data dir.
+    pub theme: String,
+    /// The theme's colors: the id of one of its color schemes.
+    pub color_scheme: String,
     /// How long the virtual cursor stays visible after the last movement, in ms.
     /// It hides when idle (nothing to hover) but lingers so you can see where it
     /// landed before clicking.
@@ -38,8 +39,8 @@ impl Default for InterfaceConfig {
     fn default() -> Self {
         Self {
             scale: 1.0,
-            theme: UiTheme::Modern,
-            palette: UiPalette::Dusk,
+            theme: crate::ui::theme::DEFAULT.to_string(),
+            color_scheme: crate::ui::theme::DEFAULT_SCHEME.to_string(),
             cursor_linger_ms: 1500,
             toolbar_position: ToolbarPosition::Top,
             toolbar_autohide: false,
@@ -51,54 +52,8 @@ impl Default for InterfaceConfig {
 }
 
 pub use tab_layout::TabLayout;
-pub use ui_palette::UiPalette;
-pub use ui_theme::UiTheme;
 
 // Own modules: a file holds one `token_enum!`, whose tests take a fixed name.
-mod ui_theme {
-    use crate::config::token_enum::token_enum;
-
-    token_enum! {
-        /// How the chrome is drawn. Serializes to its lowercase name in TOML; an
-        /// unknown value falls back to `Modern`.
-        pub enum UiTheme {
-            default Modern;
-            /// Rounded panels in a proportional face (the default).
-            Modern => "modern", "Modern",
-            /// DOS text mode: a VGA font, box-line frames, a solid selection bar.
-            Retro => "retro", "Retro",
-        }
-    }
-}
-
-mod ui_palette {
-    use crate::config::token_enum::token_enum;
-
-    token_enum! {
-        /// The chrome's palette. Serializes to its lowercase name in TOML; an unknown
-        /// value falls back to `Dusk`.
-        pub enum UiPalette {
-            default Dusk;
-            /// The brand's dark slate.
-            Night => "night", "Night",
-            /// Black under everything, for OLED screens.
-            Oled => "oled", "OLED",
-            /// Night warmed toward plum (the default).
-            Dusk => "dusk", "Dusk",
-            /// Dark ink on sand, for daylight.
-            Sand => "sand", "Sand",
-            /// The original Game Boy's four greens.
-            Dmg => "dmg", "DMG",
-            /// DOS text mode's blue.
-            Blue => "blue", "Blue",
-            /// An amber monochrome monitor.
-            Amber => "amber", "Amber",
-            /// A green monochrome monitor.
-            Green => "green", "Green",
-        }
-    }
-}
-
 mod tab_layout {
     use crate::config::token_enum::token_enum;
 

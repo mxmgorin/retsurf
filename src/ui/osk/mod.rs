@@ -68,7 +68,7 @@ fn grid_width(osk: &Osk, key_width: &impl Fn(usize, &Key) -> f32, gap: f32) -> f
 fn panel(fit: f32) -> egui::Frame {
     egui::Frame::default()
         .fill({
-            let fill = palette().panel_fill;
+            let fill = palette().panel;
             egui::Color32::from_rgba_unmultiplied(fill.r(), fill.g(), fill.b(), PANEL_ALPHA)
         })
         .corner_radius(corner(PANEL_RADIUS * fit))

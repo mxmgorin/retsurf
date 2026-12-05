@@ -391,7 +391,7 @@ fn add_list(
 
 /// Paints `strip` from the panel's fill along its top edge to clear along its bottom.
 fn fade_out(painter: &egui::Painter, strip: egui::Rect) {
-    let fill = palette().panel_fill;
+    let fill = palette().panel;
     let clear = egui::Color32::TRANSPARENT;
     let mut mesh = egui::Mesh::default();
     mesh.colored_vertex(strip.left_top(), fill);
@@ -808,7 +808,7 @@ fn close_cross(
     let painter = ui.painter();
     let center = rect.center();
     if resp.hovered() {
-        let fill = palette().panel_fill;
+        let fill = palette().panel;
         theme::disc(
             painter,
             center,

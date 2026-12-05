@@ -53,6 +53,8 @@ pub struct App {
     /// The config changed by a press and not yet written: the flush writes
     /// it, so a run of presses costs one write.
     config_dirty: bool,
+    /// Problems with the theme's files at startup, not yet shown.
+    theme_problems: Vec<String>,
     /// The bookmark whose setting overrides the config holds, by id.
     applied_site: Option<String>,
     /// The global values of the site settings while a bookmark's overrides
@@ -130,8 +132,8 @@ impl App {
         kiosk: bool,
     ) -> Result<Self, String> {
         // Before the window: styling its first context reads the palette.
-        crate::ui::set_theme(config.interface.theme);
-        crate::ui::set_palette(config.interface.palette);
+        let interface = &config.interface;
+        let theme_problems = crate::ui::set_theme(&interface.theme, &interface.color_scheme);
         log::info!("init: creating window");
         let mut window = AppWindow::new(
             sdl,
@@ -212,6 +214,7 @@ impl App {
             system_keyboard_up: false,
             bookmark_remove_armed: None,
             config_dirty: false,
+            theme_problems,
             applied_site: None,
             site_base: None,
             site_seen: None,
@@ -273,6 +276,9 @@ impl App {
         };
         self.switch_site(site, false, &mut commands);
         self.open_first_tabs(first.as_deref());
+        let theme_problems = std::mem::take(&mut self.theme_problems);
+        self.ui
+            .report_theme(&self.config.interface.theme, &theme_problems);
         if let Some(at) = bookmark {
             self.start_bookmark(at, &mut commands);
         }

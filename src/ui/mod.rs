@@ -29,7 +29,7 @@ mod settings;
 mod splash;
 mod svg;
 mod tab_thumbs;
-mod theme;
+pub mod theme;
 mod toast;
 mod toolbar;
 mod update_notice;
@@ -71,14 +71,10 @@ use std::time::{Duration, Instant};
 /// How often a fading toast is redrawn.
 const FADE_FRAME: Duration = Duration::from_millis(33);
 
-/// Pick the look before any context is styled with it.
-pub fn set_theme(ui_theme: crate::config::UiTheme) {
-    theme::set_look(ui_theme);
-}
-
-/// Pick the palette before any context is styled with it.
-pub fn set_palette(palette: crate::config::UiPalette) {
-    theme::set(palette);
+/// Pick the theme and its color scheme before any context is styled with them;
+/// returns the problems with the theme's files.
+pub fn set_theme(theme: &str, scheme: &str) -> Vec<String> {
+    theme::set(theme, scheme).problems
 }
 
 /// Style a freshly built [`egui::Context`]: the accent theme plus a launcher's
@@ -368,6 +364,8 @@ pub struct AppUi {
     tab_thumbs: tab_thumbs::TabThumbs,
     /// `[interface] tab_layout`.
     tab_layout: TabLayout,
+    /// `[interface] theme` and `color_scheme`, as last applied.
+    theme_id: (String, String),
     /// Link-hint navigation state; the rects come from the browser.
     pub hints: Hints,
     /// Modal page prompts: queued `<select>` pickers and JS dialogs.
@@ -458,6 +456,7 @@ impl AppUi {
             page_icons: favicon::PageIcons::new(interface.page_icons),
             tab_thumbs: tab_thumbs::TabThumbs::default(),
             tab_layout: interface.tab_layout,
+            theme_id: (interface.theme.clone(), interface.color_scheme.clone()),
             home_config: home_config.clone(),
             home_pad: false,
             banner: home::banner(),
@@ -781,17 +780,37 @@ impl AppUi {
         self.tab_layout = layout;
     }
 
-    /// `[interface] theme`, applied live: fonts, text sizes and visuals change together.
-    pub fn set_theme(&mut self, ui_theme: crate::config::UiTheme) {
-        if theme::set_look(ui_theme) {
+    /// `[interface] theme` and `color_scheme`, applied live from the theme's files,
+    /// read again: a new style brings its fonts, text sizes and visuals, a new
+    /// palette its visuals; the brand images redraw on their next use.
+    pub fn set_theme(&mut self, theme: &str, scheme: &str) {
+        let applied = theme::set(theme, scheme);
+        if applied.style {
             theme::apply(&self.egui_ctx);
+        } else if applied.palette {
+            theme::apply_visuals(&self.egui_ctx);
         }
+        let id = (theme.to_string(), scheme.to_string());
+        if applied.style || applied.palette || self.theme_id != id {
+            self.report_theme(theme, &applied.problems);
+        }
+        self.theme_id = id;
     }
 
-    /// `[interface] palette`, applied live; the brand images redraw in it on their next use.
-    pub fn set_palette(&mut self, palette: crate::config::UiPalette) {
-        theme::set(palette);
-        theme::apply_visuals(&self.egui_ctx);
+    /// Log the problems with `theme`'s files and toast the first.
+    pub fn report_theme(&mut self, theme: &str, problems: &[String]) {
+        for problem in problems {
+            log::warn!("{problem}");
+        }
+        let Some(first) = problems.first() else {
+            return;
+        };
+        let more = match problems.len() {
+            1 => String::new(),
+            n => format!(" (+{} more)", n - 1),
+        };
+        let name = theme::label(theme);
+        self.toast_for(Toast::warn(format!("Theme {name}: {first}{more}")), NOTICE);
     }
 
     /// `[interface] page_icons`, applied live; off frees every icon texture.

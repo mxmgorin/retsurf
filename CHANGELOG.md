@@ -9,13 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Retro theme (Settings > Interface > Theme): DOS text mode with a VGA font, in any palette
-- Palettes Blue (DOS), Amber and Green (monochrome monitors)
+- Retro theme: a text-mode interface with a VGA font, pixel icons and box-line frames, in the color schemes DOS, Amber and Green (monochrome monitors)
+- Color schemes (Settings > Interface > Color scheme): each theme has its own; Modern has Dusk, Night, OLED, Sand and DMG
+- Your own themes and color schemes: `themes/<id>.toml` in the data directory, adding to a built-in or starting from one ([Themes](docs/THEMES.md))
+- `--check-theme FILE` prints the problems in a theme file
 
 ### Changed
 
-- `[interface] theme` is `palette` (Settings > Interface > Palette); the old key is ignored and the palette resets to Dusk
 - Quick Access: Theme reads Page theme
+- `[interface] theme` is `modern` or `retro`, and Dusk, Night, OLED, Sand and DMG are its `color_scheme`; a theme set to one of those resets to Modern in Dusk
+
+### Fixed
+
+- Toolbar icons were gray in DMG instead of its green
 
 ## [0.12.0] - 2026-12-03
 

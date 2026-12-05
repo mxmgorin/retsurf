@@ -8,10 +8,11 @@ use super::SettingsSection;
 use crate::config::{
     bounds, js_preset, AppConfig, Brand, Channel, ExperimentalPreset, HomeLayout, HomeSearch,
     HomeSize, HomeSort, MemoryProfile, OskStyle, PadLayout, PageTheme, Scaling, ShaderResolution,
-    StickRole, TabLayout, TextureFilter, TextureLimit, ToolbarPosition, UiPalette, UiTheme,
+    StickRole, TabLayout, TextureFilter, TextureLimit, ToolbarPosition,
 };
 use crate::overlay::drawer::Modes;
 use crate::platform::render::shaders;
+use crate::ui::theme;
 
 /// How a field is displayed, edited, and reached in a config. `Choice` carries
 /// `(label, stored value)` pairs; `Int`/`Float` carry the bounds dpad steps
@@ -66,7 +67,7 @@ pub enum Opts {
     /// Listed when stepped; `label` names a value without listing.
     Listed {
         list: fn(&AppConfig) -> Vec<(String, String)>,
-        label: fn(&str) -> String,
+        label: fn(&AppConfig, &str) -> String,
     },
 }
 
@@ -81,13 +82,13 @@ impl Opts {
         }
     }
 
-    fn label(&self, value: &str) -> String {
+    fn label(&self, config: &AppConfig, value: &str) -> String {
         match self {
             Opts::Fixed(opts) => opts
                 .iter()
                 .find(|(_, v)| *v == value)
                 .map_or_else(|| value.to_string(), |(l, _)| l.to_string()),
-            Opts::Listed { label, .. } => label(value),
+            Opts::Listed { label, .. } => label(config, value),
         }
     }
 }
@@ -287,7 +288,7 @@ pub fn value_of(kind: &Kind, config: &AppConfig) -> String {
                 t
             }
         }
-        Kind::Choice { opts, get, .. } => opts.label(&get(config)),
+        Kind::Choice { opts, get, .. } => opts.label(config, &get(config)),
         Kind::Int { zero, get, .. } => {
             let v = get(config);
             match zero {
@@ -406,7 +407,7 @@ const SEARCH_ENGINE: Kind = Kind::Choice {
                 .map(|e| (e.name.clone(), e.name.clone()))
                 .collect()
         },
-        label: str::to_string,
+        label: |_, v| v.to_string(),
     },
     get: |c| c.browser.search_engine.clone(),
     set: |c, v| c.browser.search_engine = v.to_string(),
@@ -426,7 +427,7 @@ const JS_PRESET: Kind = Kind::Choice {
                 .map(|(id, _)| (js_preset::label(&id), id))
                 .collect()
         },
-        label: js_preset::label,
+        label: |_, v| js_preset::label(v),
     },
     get: |c| c.performance.js_preset.clone(),
     set: |c, v| c.performance.js_preset = v.to_string(),
@@ -436,10 +437,36 @@ const JS_PRESET: Kind = Kind::Choice {
 const SHADER: Kind = Kind::Choice {
     opts: Opts::Listed {
         list: |_| shaders::list(),
-        label: shaders::label,
+        label: |_, v| shaders::label(v),
     },
     get: |c| c.game_mode.view.shader.clone(),
     set: |c, v| c.game_mode.view.shader = v.to_string(),
+};
+
+/// The chrome's theme; its options include the user's files. A theme without the
+/// color scheme in use takes its first.
+const THEME: Kind = Kind::Choice {
+    opts: Opts::Listed {
+        list: |_| theme::list(),
+        label: |_, v| theme::label(v),
+    },
+    get: |c| c.interface.theme.clone(),
+    set: |c, v| {
+        c.interface.theme = v.to_string();
+        if !theme::has_scheme(v, &c.interface.color_scheme) {
+            c.interface.color_scheme = theme::first_scheme(v).unwrap_or_default();
+        }
+    },
+};
+
+/// The theme's color scheme, among those the theme in the draft has.
+const COLOR_SCHEME: Kind = Kind::Choice {
+    opts: Opts::Listed {
+        list: |c| theme::schemes(&c.interface.theme),
+        label: |c, v| theme::scheme_label(&c.interface.theme, v),
+    },
+    get: |c| c.interface.color_scheme.clone(),
+    set: |c, v| c.interface.color_scheme = v.to_string(),
 };
 
 /// Home's bookmark filter; a tag set in the file shows verbatim and
@@ -517,8 +544,8 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Browser,  "Experimental", "Async clipboard",       flag!(experimental.async_clipboard), false),
     f(S::Browser,  "Experimental", "Permissions",           flag!(experimental.permissions), false),
 
-    f(S::Interface, "Interface",  "Theme",                  choice!(interface.theme: UiTheme), false),
-    f(S::Interface, "Interface",  "Palette",                choice!(interface.palette: UiPalette), false),
+    f(S::Interface, "Interface",  "Theme",                  THEME, false),
+    f(S::Interface, "Interface",  "Color scheme",           COLOR_SCHEME, false),
     f(S::Interface, "Interface",  "Interface scale",        float!(interface.scale as f32, bounds::SCALE, bounds::SCALE_STEP, 2), false),
     f(S::Interface, "Interface",  "Toolbar position",       choice!(interface.toolbar_position: ToolbarPosition), false),
     f(S::Interface, "Interface",  "Auto-hide toolbar",      flag!(interface.toolbar_autohide), false),

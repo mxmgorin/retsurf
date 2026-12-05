@@ -64,9 +64,11 @@ async_clipboard = false       # Async Clipboard API              full
 permissions = false           # Permissions API                  full
 
 [interface]
-theme = "modern"           # "modern" or "retro" (DOS text mode: VGA font, box-line frames)
-palette = "dusk"           # "dusk" (plum), "night", "oled" (black), "sand" (light), "dmg" (Game Boy green),
-                           # "blue" (DOS), "amber" or "green" (monochrome monitors)
+theme = "modern"           # "modern", "retro" (text mode: VGA font, box-line frames)
+                           # or the id of a themes/<id>.toml (see THEMES.md)
+color_scheme = "dusk"      # one of the theme's: modern has "dusk" (plum), "night", "oled" (black),
+                           # "sand" (light), "dmg" (Game Boy green); retro has "dos" (white on blue),
+                           # "amber" and "green" (monochrome monitors)
 scale = 1.0                # UI size, 0.6 to 1.6
 toolbar_position = "top"   # "top" or "bottom"
 toolbar_autohide = false   # hide on scroll down, show on scroll up

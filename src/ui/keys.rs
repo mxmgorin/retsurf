@@ -36,7 +36,7 @@ pub(super) fn key_cap(ui: &mut egui::Ui, key: &str, size: f32) {
         egui::Align2::CENTER_CENTER,
         key,
         egui::FontId::proportional(text_size(size * CAP_FONT)),
-        palette().bg,
+        palette().background,
     );
 }
 

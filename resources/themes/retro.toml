@@ -1,0 +1,104 @@
+# A text-mode interface: the VGA face, box-line frames, a solid selection bar.
+
+[meta]
+name = "Retro"
+
+[style]
+font = "vga"
+icons = "pixel"
+corners = 0.0
+frames = "single"
+shadows = "hard"
+selection = "bar"
+switch = ["[x]", "[ ]"]
+logo = "block"
+drawer_opacity = 1.0
+
+# DOS: white and light cyan on CGA blue.
+[schemes.dos]
+name = "DOS"
+background = "#0000aa"
+text = "#ffffff"
+accent = "#55ffff"
+surface = "#1010b8"
+field = "#000060"
+border = "#5555ff"
+button = "#5555ff"
+button_hover = "#7777ff"
+key = "#2222cc"
+hairline = "#5555ff"
+disabled = "#5555ff"
+muted = "#aaaaaa"
+frame = "#ffffff"
+icon = "#ffffff"
+on_accent = "#000000"
+warn = "#ff5555"
+
+[schemes.dos.brand]
+far_wave = "#00aaaa"
+mid_wave = "#00aaaa"
+sea = "#000080"
+sun_top = "#ffff55"
+
+[schemes.dos.wheel]
+rim = "#00007fe0"
+core = "#00007fa0"
+group = "#2222cc"
+face_idle = "#101090"
+tab = "#1818b0"
+
+# A monochrome monitor in one phosphor, brightest first: `peak` the hottest
+# trace, `glow` the trace, `faint` a dim one, `line` barely lit, `raised` a lit
+# panel, `ground` the dark tube.
+[schemes.amber]
+name = "Amber"
+background = "$ground"
+text = "$glow"
+accent = "$glow"
+surface = "$raised"
+field = "#000000"
+border = "$line"
+button = "$raised"
+button_hover = "$line"
+hairline = "$line"
+disabled = "$line"
+muted = "$faint"
+ink = "$peak"
+icon = "$glow"
+warn = "$peak"
+
+[schemes.amber.palette]
+peak = "#ffdc8a"
+glow = "#ffb000"
+faint = "#b37b00"
+line = "#664600"
+raised = "#261800"
+ground = "#140c00"
+
+[schemes.amber.brand]
+far_wave = "$line"
+mid_wave = "$faint"
+sea = "$raised"
+sun_top = "$peak"
+sun_drop = 0.12
+
+[schemes.amber.wheel]
+rim = "#170e00e0"
+core = "#3c2600a0"
+
+# The amber monitor in green phosphor.
+[schemes.green]
+name = "Green"
+base = "amber"
+
+[schemes.green.palette]
+peak = "#b3ffb3"
+glow = "#33ff33"
+faint = "#1f991f"
+line = "#1a661a"
+raised = "#062406"
+ground = "#031203"
+
+[schemes.green.wheel]
+rim = "#031403e0"
+core = "#093909a0"

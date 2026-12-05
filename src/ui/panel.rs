@@ -45,7 +45,7 @@ pub(super) fn panel(
     // An area's first show is an invisible sizing pass, which would leave the
     // page on screen for that frame; a painted layer needs no such pass.
     ctx.layer_painter(egui::LayerId::background())
-        .rect_filled(screen, 0.0, palette().panel_fill);
+        .rect_filled(screen, 0.0, palette().panel);
     egui::Area::new(egui::Id::new(id))
         .order(egui::Order::Foreground)
         .fixed_pos(screen.min)
@@ -55,7 +55,7 @@ pub(super) fn panel(
         .fade_in(false)
         .show(ctx, |ui| {
             egui::Frame::default()
-                .fill(palette().panel_fill)
+                .fill(palette().panel)
                 .inner_margin(egui::Margin::symmetric(PAD_X as i8, PAD_Y as i8))
                 .show(ui, |ui| {
                     ui.set_min_size(screen.size() - egui::vec2(SIDES, PAD_Y * 2.0));
@@ -926,10 +926,10 @@ pub(super) fn fade(painter: &egui::Painter, band: egui::Rect, dir: egui::Directi
     let clear = egui::Color32::TRANSPARENT;
     // Corners in mesh order: left-top, right-top, right-bottom, left-bottom.
     let colors = match dir {
-        egui::Direction::TopDown => [clear, clear, palette().bg, palette().bg],
-        egui::Direction::BottomUp => [palette().bg, palette().bg, clear, clear],
-        egui::Direction::LeftToRight => [clear, palette().bg, palette().bg, clear],
-        egui::Direction::RightToLeft => [palette().bg, clear, clear, palette().bg],
+        egui::Direction::TopDown => [clear, clear, palette().background, palette().background],
+        egui::Direction::BottomUp => [palette().background, palette().background, clear, clear],
+        egui::Direction::LeftToRight => [clear, palette().background, palette().background, clear],
+        egui::Direction::RightToLeft => [palette().background, clear, clear, palette().background],
     };
     let corners = [
         band.left_top(),

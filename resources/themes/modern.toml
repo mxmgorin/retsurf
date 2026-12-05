@@ -1,0 +1,182 @@
+# Rounded panels in a proportional face. The root of every theme's style: it
+# sets every style key, and a key a theme leaves out comes from here.
+
+[meta]
+name = "Modern"
+
+[style]
+font = "plex"
+icons = "phosphor"
+corners = 1.0
+frames = "none"
+shadows = "soft"
+selection = "wash"
+switch = "toggle"
+logo = "art"
+# Enough to read rows over any page.
+drawer_opacity = 0.92
+
+# Night warmed toward plum, the sun lower.
+[schemes.dusk]
+name = "Dusk"
+base = "night"
+background = "#1c161f"
+text = "#faf2ee"
+panel = "#1e1821"
+window = "#221b25"
+surface = "#261e29"
+field = "#120e14"
+border = "#362c3a"
+button = "#443848"
+button_hover = "#4e4252"
+key = "#3e3342"
+spent = "#3e3342"
+hairline = "#5a4c58"
+control_line = "#4a3d4c"
+disabled = "#6e606a"
+muted = "#9e8f98"
+dim = "#a89aa0"
+cap = "#625563"
+ink = "#f0e6e2"
+
+[schemes.dusk.brand]
+sea = "#2a1e2c"
+sun_drop = 0.12
+
+[schemes.dusk.wheel]
+rim = "#201822e0"
+core = "#372e39a0"
+group = "#4c404e"
+aimed = "#665868"
+face_idle = "#302632"
+tab = "#3a2f3c"
+tab_action = "#aea0a8"
+core_dim = "#867882"
+
+# The brand's dark slate.
+[schemes.night]
+name = "Night"
+background = "#16171a"
+text = "#ffffff"
+accent = "#3fb8a0"
+panel = "#18181c"
+window = "#1b1b1b"
+surface = "#1e2024"
+field = "#0a0a0a"
+border = "#2a2d33"
+button = "#3c3c3c"
+button_hover = "#464646"
+key = "#3a3a40"
+spent = "#3a3a3a"
+hairline = "#555555"
+control_line = "#444444"
+disabled = "#666666"
+muted = "#8a8f98"
+dim = "#999999"
+cap = "#5c5c5c"
+spent_ink = "#c0c0c0"
+ink = "#ececea"
+control_ink = "#e0e0e0"
+icon = "#b4b4b4"
+on_accent = "#101614"
+
+[schemes.night.brand]
+warm = "#ff8c69"
+far_wave = "#265750"
+mid_wave = "#338878"
+sea = "#1a2a2a"
+sun_top = "#ffb870"
+
+[schemes.night.wheel]
+rim = "#202022e0"
+core = "#535356a0"
+group = "#484848"
+aimed = "#626262"
+face_idle = "#2c2c2c"
+tab = "#363636"
+tab_action = "#a8a8a8"
+core_dim = "#808080"
+
+# Black under everything, for OLED screens.
+[schemes.oled]
+name = "OLED"
+base = "night"
+background = "#000000"
+panel = "#000000"
+window = "#000000"
+surface = "#101113"
+field = "#000000"
+border = "#222428"
+
+[schemes.oled.brand]
+sea = "#081212"
+sun_drop = 0.25
+
+# Daylight on the beach: dark ink on sand, the sun high.
+[schemes.sand]
+name = "Sand"
+background = "#e6dccb"
+text = "#16171a"
+accent = "#196657"
+panel = "#efe7d9"
+surface = "#f1eadf"
+field = "#fbf7f0"
+border = "#cfc2ab"
+button = "#ddd2be"
+button_hover = "#d3c6ae"
+spent = "#d6cbb8"
+hairline = "#bdb098"
+disabled = "#a39988"
+muted = "#5c5f66"
+cap = "#8a8070"
+control_ink = "#2a2b2e"
+icon = "#3c3c3c"
+on_accent = "#f4efe6"
+
+[schemes.sand.brand]
+warm = "#d96645"
+far_wave = "#10463d"
+mid_wave = "#2f7d6f"
+sea = "#d5e2da"
+sun_top = "#ffb870"
+sun_drop = -0.45
+
+[schemes.sand.wheel]
+rim = "#efe7d9e0"
+core = "#d7ccb9a0"
+group = "#d8cdb9"
+aimed = "#c4b79f"
+face_idle = "#e8e0d2"
+tab = "#ddd2bf"
+core_dim = "#8a8070"
+
+# The original Game Boy's four greens.
+[schemes.dmg]
+name = "DMG"
+background = "#9bbc0f"
+text = "#0f380f"
+accent = "#306230"
+surface = "#8bac0f"
+field = "#8bac0f"
+border = "#306230"
+button = "#8bac0f"
+button_hover = "#7f9f10"
+hairline = "#306230"
+disabled = "#5a7a1a"
+muted = "#306230"
+icon = "#0f380f"
+on_accent = "#9bbc0f"
+warn = "#0f380f"
+scrim = "#00000050"
+
+[schemes.dmg.brand]
+far_wave = "#0f380f"
+mid_wave = "#306230"
+sea = "#8bac0f"
+sun_top = "#306230"
+
+[schemes.dmg.wheel]
+rim = "#306230e0"
+core = "#0e370ea0"
+aimed = "#9bbc0f"
+core_dim = "#8bac0f"
