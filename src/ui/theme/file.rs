@@ -19,7 +19,7 @@
 
 use super::color;
 use super::palette::{self, Given, Palette};
-use super::style::{Font, Frames, Icons, Logo, Named, Selection, Shadows, Style, Switch};
+use super::style::{Cursor, Font, Frames, Icons, Logo, Named, Selection, Shadows, Style, Switch};
 use crate::config;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -287,6 +287,7 @@ const STYLE_KEYS: &[&str] = &[
     "selection",
     "switch",
     "logo",
+    "cursor",
     "drawer_opacity",
 ];
 /// A scheme's keys besides its color roles.
@@ -698,6 +699,7 @@ struct Draft {
     selection: Option<Selection>,
     switch: Option<Switch>,
     logo: Option<Logo>,
+    cursor: Option<Cursor>,
     drawer_opacity: Option<f32>,
 }
 
@@ -712,6 +714,7 @@ impl Draft {
             "shadows" => self.shadows = Some(pick(value)?),
             "selection" => self.selection = Some(pick(value)?),
             "logo" => self.logo = Some(pick(value)?),
+            "cursor" => self.cursor = Some(pick(value)?),
             "drawer_opacity" => self.drawer_opacity = Some(share(value)?),
             "switch" => self.switch = Some(switch(value)?),
             _ => return Err("unknown key".to_string()),
@@ -730,6 +733,7 @@ impl Draft {
             selection: self.selection?,
             switch: self.switch?,
             logo: self.logo?,
+            cursor: self.cursor?,
             drawer_opacity: self.drawer_opacity?,
         })
     }
@@ -879,15 +883,24 @@ mod tests {
         let loaded = load_with(&files, "retro", "amber");
         assert_eq!(loaded.problems, Vec::<String>::new());
         assert_eq!(loaded.palette.accent, Color32::from_rgb(0xff, 0x55, 0x55));
-        assert_eq!(loaded.palette.panel, built_in("retro", "amber").palette.panel);
+        assert_eq!(
+            loaded.palette.panel,
+            built_in("retro", "amber").palette.panel
+        );
     }
 
     #[test]
     fn an_addition_to_a_built_in_keeps_its_name() {
-        assert_eq!(loader(&[("retro", "base = \"retro\"")]).label("retro"), "Retro");
+        assert_eq!(
+            loader(&[("retro", "base = \"retro\"")]).label("retro"),
+            "Retro"
+        );
         let named = "base = \"retro\"\n[meta]\nname = \"Mine\"";
         assert_eq!(loader(&[("retro", named)]).label("retro"), "Mine");
-        assert_eq!(loader(&[("soft", "base = \"retro\"")]).label("soft"), "soft");
+        assert_eq!(
+            loader(&[("soft", "base = \"retro\"")]).label("soft"),
+            "soft"
+        );
     }
 
     #[test]
@@ -1000,6 +1013,15 @@ mod tests {
         assert!(color::contrast(p.muted, p.panel) >= 3.0);
         assert!(color::contrast(p.ink, p.background) >= 4.5);
         assert!(loaded.problems.iter().any(|p| p.contains("text: contrast")));
+    }
+
+    #[test]
+    fn each_built_in_style_has_its_cursor() {
+        assert_eq!(built_in("modern", "dusk").style.cursor, Cursor::Disc);
+        assert_eq!(built_in("retro", "dos").style.cursor, Cursor::Arrow);
+        let file = "base = \"modern\"\n[style]\ncursor = \"arrow\"";
+        let loaded = load_with(&[("mine", file)], "mine", "dusk");
+        assert_eq!(loaded.style.cursor, Cursor::Arrow);
     }
 
     #[test]

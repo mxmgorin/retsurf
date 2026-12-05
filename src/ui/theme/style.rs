@@ -16,6 +16,7 @@ pub struct Style {
     pub selection: Selection,
     pub switch: Switch,
     pub logo: Logo,
+    pub cursor: Cursor,
     /// The edge drawers' fill opacity over the page.
     pub drawer_opacity: f32,
 }
@@ -117,6 +118,16 @@ pub enum Switch {
         on: Cow<'static, str>,
         off: Cow<'static, str>,
     },
+}
+
+named! {
+    /// The pad cursor's shape.
+    Cursor {
+        /// A disc that clicks at its center.
+        Disc = "disc",
+        /// A pixel arrow that clicks at its tip.
+        Arrow = "arrow",
+    }
 }
 
 named! {

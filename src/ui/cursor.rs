@@ -1,7 +1,7 @@
 //! The gamepad cursor: [`AppUi`] owns its position and linger timer; the router
 //! moves it, the render pass paints it via [`paint_cursor`].
 
-use super::theme::palette;
+use super::theme::{self, palette, Cursor};
 use super::AppUi;
 use crate::platform::window::AppWindow;
 use egui_sdl2::egui;
@@ -14,9 +14,51 @@ const CURSOR_RADIUS: f32 = 6.5;
 const CURSOR_RIM: f32 = 1.0;
 const CURSOR_DOT: f32 = 1.75;
 const CURSOR_DOT_FILL: egui::Color32 = egui::Color32::WHITE;
-/// The cursor's full painted half-extent — how far it reaches from its center,
-/// used to keep the whole glyph (not just the center) inside the web view.
-const CURSOR_EXTENT: f32 = CURSOR_RADIUS;
+
+/// The arrow cursor as a bitmap, its tip at the top left: `X` the rim, `.` the
+/// fill. One pixel is a point, so it scales with the interface.
+const ARROW: [&str; 17] = [
+    "X",
+    "XX",
+    "X.X",
+    "X..X",
+    "X...X",
+    "X....X",
+    "X.....X",
+    "X......X",
+    "X.......X",
+    "X........X",
+    "X.....XXXXX",
+    "X..X..X",
+    "X.X X..X",
+    "XX  X..X",
+    "X    X..X",
+    "     X..X",
+    "      XX",
+];
+const ARROW_H: f32 = ARROW.len() as f32;
+const ARROW_W: f32 = widest(&ARROW) as f32;
+
+const fn widest(rows: &[&str]) -> usize {
+    let mut i = 0;
+    let mut max = 0;
+    while i < rows.len() {
+        if rows[i].len() > max {
+            max = rows[i].len();
+        }
+        i += 1;
+    }
+    max
+}
+
+/// How far `cursor`'s drawing reaches from the point it clicks: left, up, right
+/// and down. Keeps the whole drawing, not just that point, inside the window.
+fn reach(cursor: Cursor) -> [f32; 4] {
+    match cursor {
+        Cursor::Disc => [CURSOR_RADIUS; 4],
+        Cursor::Arrow => [0.0, 0.0, ARROW_W, ARROW_H],
+    }
+}
 
 impl AppUi {
     /// Move the gamepad cursor by a logical-px delta and mark it visible, returning
@@ -28,8 +70,9 @@ impl AppUi {
         // The window in points: the cursor is drawn in them, the window is pixels.
         let (w, h) = self.to_points(w as f32, h as f32);
         let want = (self.cursor.0 + dx, self.cursor.1 + dy);
-        self.cursor.0 = want.0.clamp(CURSOR_EXTENT, w - CURSOR_EXTENT);
-        self.cursor.1 = want.1.clamp(CURSOR_EXTENT, h - CURSOR_EXTENT);
+        let [left, up, right, down] = reach(theme::style().cursor);
+        self.cursor.0 = want.0.clamp(left, w - right);
+        self.cursor.1 = want.1.clamp(up, h - down);
         self.cursor_last_move = Some(Instant::now());
         (want.0 - self.cursor.0, want.1 - self.cursor.1)
     }
@@ -100,29 +143,71 @@ impl AppUi {
     }
 }
 
-/// Gamepad cursor overlay, always on top: the disc, or edge-scroll arrows
-/// toward `edge_scroll`.
+/// Gamepad cursor overlay, always on top, in the style's shape: the cursor, or
+/// edge-scroll arrows toward `edge_scroll`.
 /// `pos` is in logical px, which equals egui points at the handheld's 1.0 scale.
 pub(super) fn paint_cursor(ctx: &egui::Context, pos: egui::Pos2, edge_scroll: (i8, i8)) {
     let painter = ctx.layer_painter(egui::LayerId::new(
         egui::Order::Foreground,
         egui::Id::new("gamepad_cursor"),
     ));
-    if edge_scroll != (0, 0) {
-        add_edge_arrows(&painter, pos, edge_scroll);
-    } else {
-        painter.circle_filled(pos, CURSOR_RADIUS, palette().brand.far_wave);
-        painter.circle_filled(pos, CURSOR_RADIUS - CURSOR_RIM, palette().accent);
-        painter.circle_filled(pos, CURSOR_DOT, CURSOR_DOT_FILL);
+    let scrolling = edge_scroll != (0, 0);
+    match theme::style().cursor {
+        Cursor::Disc if scrolling => {
+            add_edge_arrows(&painter, pos, CURSOR_RADIUS - CURSOR_RIM, edge_scroll)
+        }
+        Cursor::Disc => {
+            painter.circle_filled(pos, CURSOR_RADIUS, palette().brand.far_wave);
+            painter.circle_filled(pos, CURSOR_RADIUS - CURSOR_RIM, palette().accent);
+            painter.circle_filled(pos, CURSOR_DOT, CURSOR_DOT_FILL);
+        }
+        // Around the arrow's middle: its tip may sit on the window's edge.
+        Cursor::Arrow if scrolling => {
+            let middle = pos + egui::vec2(ARROW_W, ARROW_H) / 2.0;
+            let reach = ARROW_W.min(ARROW_H) / 2.0 - CURSOR_RIM;
+            add_edge_arrows(&painter, middle, reach, edge_scroll)
+        }
+        Cursor::Arrow => paint_arrow(&painter, pos),
     }
 }
 
-/// Edge-scroll arrows: one arrowhead per scrolling axis, pointing the way the
-/// page moves. Sized to the circle's extent, which the edge clamp keeps on screen.
-fn add_edge_arrows(painter: &egui::Painter, pos: egui::Pos2, (dx, dy): (i8, i8)) {
+/// The arrow cursor with its tip at `tip`, a quad per run of one color. A mesh,
+/// since shapes feather their edges and would blur its one-point lines.
+fn paint_arrow(painter: &egui::Painter, tip: egui::Pos2) {
+    let p = palette();
+    let origin = snap(painter, egui::Rect::from_min_size(tip, egui::Vec2::ZERO)).min;
+    let mut mesh = egui::Mesh::default();
+    for (y, row) in ARROW.iter().enumerate() {
+        let mut runs = row.char_indices().peekable();
+        while let Some((x, c)) = runs.next() {
+            let mut len = 1;
+            while runs.next_if(|&(_, next)| next == c).is_some() {
+                len += 1;
+            }
+            let color = match c {
+                'X' => p.brand.far_wave,
+                '.' => p.accent,
+                _ => continue,
+            };
+            let min = origin + egui::vec2(x as f32, y as f32);
+            let rect = egui::Rect::from_min_size(min, egui::vec2(len as f32, 1.0));
+            mesh.add_colored_rect(rect, color);
+        }
+    }
+    painter.add(egui::Shape::mesh(mesh));
+}
+
+/// `rect` moved onto whole pixels, so a pixel drawing stays crisp.
+fn snap(painter: &egui::Painter, rect: egui::Rect) -> egui::Rect {
+    let ppp = painter.pixels_per_point();
+    egui::Rect::from_min_size((rect.min * ppp).round() / ppp, rect.size())
+}
+
+/// Edge-scroll arrows around `pos`, `reach` from it: one arrowhead per
+/// scrolling axis, pointing the way the page moves.
+fn add_edge_arrows(painter: &egui::Painter, pos: egui::Pos2, reach: f32, (dx, dy): (i8, i8)) {
     let fill = palette().accent;
     let stroke = egui::Stroke::new(CURSOR_RIM, palette().brand.far_wave);
-    let reach = CURSOR_EXTENT - CURSOR_RIM;
     for dir in [egui::vec2(dx as f32, 0.0), egui::vec2(0.0, dy as f32)] {
         if dir == egui::Vec2::ZERO {
             continue;

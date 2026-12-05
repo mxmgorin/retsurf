@@ -14,7 +14,7 @@ pub use file::{
     DEFAULT_SCHEME,
 };
 pub use palette::Palette;
-pub use style::{Font, Frames, Icons, Logo, Selection, Shadows, Style, Switch, VGA_CELL};
+pub use style::{Cursor, Font, Frames, Icons, Logo, Selection, Shadows, Style, Switch, VGA_CELL};
 
 use egui_phosphor::Variant;
 use egui_sdl2::egui;
