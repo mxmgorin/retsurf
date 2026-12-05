@@ -75,13 +75,22 @@ pub(super) fn height(width: f32) -> f32 {
     unit(width) * (HEIGHT_PX + 2) as f32
 }
 
+/// The mark's size, as large as fits across `width`.
+pub(super) fn size(width: f32) -> egui::Vec2 {
+    egui::vec2(unit(width) * WIDTH_PX as f32, height(width))
+}
+
 /// The mark, allocated centred in `ui`.
 pub(super) fn add(ui: &mut egui::Ui) {
-    let unit = unit(ui.available_width());
-    let size = egui::vec2(unit * WIDTH_PX as f32, height(ui.available_width()));
-    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-    let origin = rect.min.round();
-    let painter = ui.painter();
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(size(width), egui::Sense::hover());
+    paint(ui.painter(), rect.min, width);
+}
+
+/// The mark at its [`size`] for `width`, its top-left at `origin`.
+pub(super) fn paint(painter: &egui::Painter, origin: egui::Pos2, width: f32) {
+    let unit = unit(width);
+    let origin = origin.round();
     let p = palette();
     paint_sun(painter, origin, unit);
     for shadow in [true, false] {
@@ -102,7 +111,7 @@ pub(super) fn add(ui: &mut egui::Ui) {
         }
     }
     let sea = origin + egui::vec2(0.0, unit * (HEIGHT_PX + 1) as f32);
-    paint_wave(painter, sea, unit / 2.0, size.x);
+    paint_wave(painter, sea, unit / 2.0, size(width).x);
 }
 
 /// The Retro strips' horizon: the sun in pixels half a text cell across, centred

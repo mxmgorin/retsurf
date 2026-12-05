@@ -2,8 +2,9 @@
 //! waves, the wordmark on the sea. One frame, so it paints straight into a root
 //! `Ui` rather than an area, whose first show is an invisible sizing pass.
 
+use super::block_logo;
 use super::brand::{self, Horizon};
-use super::theme::palette;
+use super::theme::{self, palette};
 use super::wordmark;
 use egui_sdl2::egui;
 
@@ -24,6 +25,11 @@ pub fn add_splash(ctx: &egui::Context) {
         egui::UiBuilder::new().max_rect(screen),
     );
     ui.painter().rect_filled(screen, 0.0, palette().bg);
+    if theme::retro() {
+        let size = block_logo::size(screen.width());
+        block_logo::paint(ui.painter(), screen.center() - size / 2.0, screen.width());
+        return;
+    }
     let sun = Horizon {
         radius: screen.width().min(screen.height()) * SUN_SHARE,
         sink: 0.3,
