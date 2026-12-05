@@ -63,7 +63,7 @@ pub(super) fn add_update_notice(
                 ui.add_space(10.0);
                 add_buttons(ui, notice, state, commands);
             });
-            theme::retro_box(ui.painter(), card.response.rect);
+            theme::frame_box(ui.painter(), card.response.rect);
         });
 }
 

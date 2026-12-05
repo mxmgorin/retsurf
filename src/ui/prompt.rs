@@ -65,7 +65,7 @@ pub(super) fn add_prompt(
                     add_select(ui, screen, prompt, select, face, commands);
                 }
             });
-            theme::retro_box(ui.painter(), card.response.rect);
+            theme::frame_box(ui.painter(), card.response.rect);
         });
 }
 

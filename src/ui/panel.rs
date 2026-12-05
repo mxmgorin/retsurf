@@ -4,7 +4,7 @@
 use super::keys::{centered_button_hints, ButtonHint, BUTTON_HINT_FONT};
 use super::mark::{self, Mark};
 use super::theme::{
-    close_button, corner, icon_fill, ink, palette, retro, retro_box, text_size, CLOSE_SIZE,
+    close_button, corner, frame_box, icon_fill, ink, palette, style, text_size, Switch, CLOSE_SIZE,
     ROW_FONT,
 };
 use egui_sdl2::egui;
@@ -66,7 +66,7 @@ pub(super) fn panel(
                     closed = close_button(ui, close_rect, egui::Id::new((id, "close"))).clicked();
                     add_contents(ui);
                 });
-            retro_box(ui.painter(), screen);
+            frame_box(ui.painter(), screen);
         });
     closed
 }
@@ -84,18 +84,18 @@ pub(super) fn row(
 }
 
 /// An on/off switch at the trailing edge of `row`, where a value would sit.
-/// Under Retro a check box, `[x]` or `[ ]`, inked as a value on a `selected` row.
+/// Text marks are inked as a value on a `selected` row.
 pub(super) fn paint_switch(ui: &egui::Ui, row: egui::Rect, on: bool, selected: bool) {
     let right = row.right() - ui.spacing().button_padding.x;
-    if retro() {
+    if let Switch::Marks { on: on_mark, off } = &style().switch {
         let (mark, color) = match on {
-            true => ("[x]", palette().accent),
-            false => ("[ ]", palette().dim),
+            true => (on_mark, palette().accent),
+            false => (off, palette().dim),
         };
         ui.painter().text(
             egui::pos2(right, row.center().y),
             egui::Align2::RIGHT_CENTER,
-            mark,
+            mark.as_ref(),
             egui::FontId::proportional(text_size(ROW_FONT)),
             ink(selected, color),
         );
@@ -111,7 +111,7 @@ pub(super) fn paint_switch(ui: &egui::Ui, row: egui::Rect, on: bool, selected: b
         (palette().hairline, palette().dim)
     };
     let painter = ui.painter();
-    painter.rect_filled(track, SWITCH_H / 2.0, fill);
+    painter.rect_filled(track, corner(SWITCH_H / 2.0), fill);
     let r = SWITCH_H / 2.0 - SWITCH_INSET;
     let x = if on {
         track.right() - SWITCH_H / 2.0

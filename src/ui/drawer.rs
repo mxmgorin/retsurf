@@ -32,9 +32,6 @@ const MAX_SHARE: f32 = 0.5;
 /// The room a tab row keeps for its close action: a square as tall as the row.
 const CLOSE_ROOM: f32 = ROW_H;
 
-/// Opacity of the drawer's fill: enough to read rows over any page.
-const STRIP_OPACITY: f32 = 0.92;
-
 /// Sets the drawer off a page as dark as its fill.
 const STRIP_SHADOW: egui::Shadow = egui::Shadow {
     offset: [0, 0],
@@ -82,19 +79,16 @@ pub(in crate::ui) fn add_drawer(
     };
     // A shadow rather than a line: the edges on the screen's border cast it off
     // screen, so only the one facing the page shows.
-    let shadow = match theme::retro() {
-        true => egui::Shadow {
-            offset: [toward_page * theme::RETRO_SHADOW.offset[0], 0],
-            ..theme::RETRO_SHADOW
+    let shadow = match theme::style().shadows {
+        theme::Shadows::Hard => egui::Shadow {
+            offset: [toward_page * theme::HARD_SHADOW.offset[0], 0],
+            ..theme::HARD_SHADOW
         },
-        false => STRIP_SHADOW,
+        theme::Shadows::Soft => STRIP_SHADOW,
     };
     let fill = theme::palette().panel_fill;
     let frame = theme::card_frame()
-        .fill(match theme::retro() {
-            true => fill,
-            false => fill.gamma_multiply(STRIP_OPACITY),
-        })
+        .fill(fill.gamma_multiply(theme::style().drawer_opacity))
         .stroke(egui::Stroke::NONE)
         .shadow(shadow)
         .corner_radius(0.0);
@@ -190,7 +184,7 @@ pub(in crate::ui) fn add_drawer(
                     }
                 });
             });
-            theme::retro_box(ui.painter(), drawer.response.rect);
+            theme::frame_box(ui.painter(), drawer.response.rect);
         });
 }
 
@@ -379,7 +373,7 @@ fn add_horizon(ui: &mut egui::Ui, width: f32, margin: egui::Margin) {
     );
     let bottom = rect.bottom() + margin.bottom as f32;
     let clip = egui::Rect::from_x_y_ranges(x_range, rect.top()..=bottom);
-    if theme::retro() {
+    if theme::style().logo == theme::Logo::Block {
         // Inside the margin, clear of the drawer's box.
         let sun_x = rect.left() + rect.width() * SUN_AT;
         block_logo::paint_horizon(ui.painter(), rect.x_range(), rect.bottom(), sun_x);

@@ -256,10 +256,10 @@ fn add_address_field(
     }
     // The accent ring while editing, matching egui's own TextEdit.
     if editing {
-        // Retro's selection stroke is none: a one-row field is lined in the frame color.
-        let stroke = match theme::retro() {
-            true => egui::Stroke::new(1.0, theme::palette().frame),
-            false => ui.visuals().selection.stroke,
+        // A selection bar has no stroke: a one-row field is lined in the frame color.
+        let stroke = match theme::style().selection {
+            theme::Selection::Bar => egui::Stroke::new(1.0, theme::palette().frame),
+            theme::Selection::Wash => ui.visuals().selection.stroke,
         };
         ui.painter().rect_stroke(
             field.response.rect,

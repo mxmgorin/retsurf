@@ -1,9 +1,9 @@
-//! The Retro theme's Home mark: the brand sun and `RETSURF` in block letters, a
+//! The block logo: the brand sun and `RETSURF` in block letters, a
 //! square a text cell wide per pixel, the letters casting a one-pixel shadow down
 //! and right, over a wave drawn in half-size pixels. Its colours are the
 //! wordmark's: `RET` in ink, `SURF` warm over its top rows and accent below.
 
-use super::theme::{palette, RETRO_CELL};
+use super::theme::{palette, VGA_CELL};
 use egui_sdl2::egui;
 
 /// The sun, its stripes cut by the sea; rows from the top.
@@ -67,7 +67,7 @@ const WAVE: [&str; 2] = ["..####..", "##....##"];
 
 /// One pixel's side across `width`: a text cell, or less where the mark would not fit.
 fn unit(width: f32) -> f32 {
-    (width / WIDTH_PX as f32).floor().clamp(1.0, RETRO_CELL.x)
+    (width / WIDTH_PX as f32).floor().clamp(1.0, VGA_CELL.x)
 }
 
 /// The mark's height in a column `width` wide: its pixels, a pixel's air, the wave.
@@ -114,7 +114,7 @@ pub(super) fn paint(painter: &egui::Painter, origin: egui::Pos2, width: f32) {
     paint_wave(painter, sea, unit / 2.0, size(width).x);
 }
 
-/// The Retro strips' horizon: the sun in pixels half a text cell across, centred
+/// The block logo's horizon: the sun in pixels half a text cell across, centred
 /// on `sun_x`, over a wave in the same pixels run across `x_range` to `bottom`.
 pub(super) fn paint_horizon(
     painter: &egui::Painter,
@@ -122,7 +122,7 @@ pub(super) fn paint_horizon(
     bottom: f32,
     sun_x: f32,
 ) {
-    let unit = RETRO_CELL.x / 2.0;
+    let unit = VGA_CELL.x / 2.0;
     let sea = egui::pos2(x_range.min, bottom - unit * WAVE.len() as f32).round();
     paint_wave(painter, sea, unit, x_range.span());
     let sun = egui::vec2(SUN[0].len() as f32, (SUN.len() + 1) as f32) * unit;

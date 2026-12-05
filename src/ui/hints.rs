@@ -3,7 +3,7 @@
 //! painted shapes, since the fonts have no pad button glyphs. Hints whose code
 //! no longer matches what is typed fade out, the selected frame excepted.
 
-use super::theme::{corner, palette, retro, text_size, RETRO_CELL};
+use super::theme::{cell, corner, palette, text_size};
 use crate::config::FaceLabels;
 use crate::overlay::hints::{Hints, Label, Sym};
 use egui_sdl2::egui;
@@ -122,22 +122,19 @@ fn group_corners(j: usize, last: usize) -> egui::CornerRadius {
     }
 }
 
-/// A code cell's height: under Retro the text face's cell.
+/// A code cell's height: on a face's cell grid, one cell.
 fn cell_h() -> f32 {
-    match retro() {
-        true => RETRO_CELL.y,
-        false => CELL_H,
-    }
+    cell().map_or(CELL_H, |cell| cell.y)
 }
 
-/// A code cell's width: under Retro a text cell per glyph.
+/// A code cell's width: on a face's cell grid, a cell per glyph.
 fn cell_width(label: Label) -> f32 {
     let wide = matches!(label, Label::Sym(Sym::L1) | Label::Sym(Sym::R1));
-    match (retro(), wide) {
-        (true, true) => 2.0 * RETRO_CELL.x,
-        (true, false) => RETRO_CELL.x,
-        (false, true) => CELL_W_WIDE,
-        (false, false) => CELL_W,
+    match (cell(), wide) {
+        (Some(cell), true) => 2.0 * cell.x,
+        (Some(cell), false) => cell.x,
+        (None, true) => CELL_W_WIDE,
+        (None, false) => CELL_W,
     }
 }
 

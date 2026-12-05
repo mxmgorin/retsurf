@@ -3,6 +3,10 @@
 //! selection and link picks the accent up without per-widget styling. [`set`]
 //! switches the palette; [`apply_visuals`] pushes it onto a live context.
 
+mod style;
+
+pub use style::{Font, Frames, Icons, Logo, Selection, Shadows, Style, Switch, VGA_CELL};
+
 use crate::config::{UiPalette, UiTheme};
 use egui_phosphor::Variant;
 use egui_sdl2::egui;
@@ -431,7 +435,7 @@ pub fn palette() -> &'static Palette {
     }
 }
 
-/// The look in force; [`retro`] reads it on every draw.
+/// The look in force; [`style`] reads it on every draw.
 static LOOK: RwLock<UiTheme> = RwLock::new(UiTheme::Modern);
 
 /// Switch the look; returns whether it changed. A live context also needs [`apply`].
@@ -440,76 +444,102 @@ pub fn set_look(theme: UiTheme) -> bool {
     std::mem::replace(&mut *look, theme) != theme
 }
 
-/// Whether the chrome draws in the text-mode look.
-pub fn retro() -> bool {
-    *LOOK.read().unwrap_or_else(PoisonError::into_inner) == UiTheme::Retro
-}
-
-/// `radius` as the look draws it: square under Retro, where nothing is rounded.
-pub fn corner(radius: impl Into<egui::CornerRadius>) -> egui::CornerRadius {
-    match retro() {
-        true => egui::CornerRadius::ZERO,
-        false => radius.into(),
+/// The style in force.
+pub fn style() -> &'static Style {
+    match *LOOK.read().unwrap_or_else(PoisonError::into_inner) {
+        UiTheme::Modern => &style::MODERN,
+        UiTheme::Retro => &style::RETRO,
     }
 }
 
-/// `color` as ink on a selected row: under Retro the selection bar is the solid
-/// accent, so what sits on it takes the bar's own ink.
+/// The cell grid the face in force draws crisp on, if it has one.
+pub fn cell() -> Option<egui::Vec2> {
+    style().font.cell()
+}
+
+/// `radius` as the style draws it: scaled by its corners.
+pub fn corner(radius: impl Into<egui::CornerRadius>) -> egui::CornerRadius {
+    let radius = radius.into();
+    let share = style().corners;
+    if share == 1.0 {
+        return radius;
+    }
+    let scale = |r: u8| (r as f32 * share).round() as u8;
+    egui::CornerRadius {
+        nw: scale(radius.nw),
+        ne: scale(radius.ne),
+        sw: scale(radius.sw),
+        se: scale(radius.se),
+    }
+}
+
+/// Paint a disc of `radius` at `center`; under partial corners, a square rounded
+/// by [`corner`].
+pub fn disc(
+    painter: &egui::Painter,
+    center: egui::Pos2,
+    radius: f32,
+    fill: egui::Color32,
+    stroke: egui::Stroke,
+) {
+    if style().corners == 1.0 {
+        painter.circle(center, radius, fill, stroke);
+        return;
+    }
+    let rect = egui::Rect::from_center_size(center, egui::Vec2::splat(2.0 * radius));
+    painter.rect(rect, corner(radius), fill, stroke, egui::StrokeKind::Inside);
+}
+
+/// `color` as ink on a selected row: on a solid selection bar what sits on it
+/// takes the bar's own ink.
 pub fn ink(selected: bool, color: egui::Color32) -> egui::Color32 {
-    match selected && retro() {
+    match selected && style().selection == Selection::Bar {
         true => palette().on_accent,
         false => color,
     }
 }
 
-/// The text-mode face's cell height: it draws crisp only at whole multiples of it.
-const CELL_H: f32 = 16.0;
-/// The text-mode face's cell width.
-const CELL_W: f32 = CELL_H / 2.0;
-/// One cell of the text-mode face, for what Retro lays out on its grid.
-pub const RETRO_CELL: egui::Vec2 = egui::vec2(CELL_W, CELL_H);
-
-/// The size text set at `size` draws at: as given, or under Retro the largest
-/// whole multiple of the cell height within it, one cell at least.
+/// The size text set at `size` draws at: as given, or on a face's cell grid the
+/// largest whole multiple of the cell height within it, one cell at least.
 pub fn text_size(size: f32) -> f32 {
-    match retro() {
-        true => (size / CELL_H).floor().max(1.0) * CELL_H,
-        false => size,
+    match cell() {
+        Some(cell) => (size / cell.y).floor().max(1.0) * cell.y,
+        None => size,
     }
 }
 
 /// The floating card (modal prompt, update notice, the drawers): one frame, so
-/// they read as the same surface. Under Retro it casts [`RETRO_SHADOW`]; the caller
-/// boxes it with [`retro_box`].
+/// they read as the same surface. Hard shadows cast [`HARD_SHADOW`]; the caller
+/// boxes it with [`frame_box`].
 pub fn card_frame() -> egui::Frame {
     let frame = egui::Frame::default()
         .fill(palette().panel_fill)
         .corner_radius(corner(10.0))
         .inner_margin(14.0);
-    match retro() {
-        true => frame.shadow(RETRO_SHADOW),
-        false => frame.stroke(egui::Stroke::new(1.0, palette().hairline)),
+    match style().shadows {
+        Shadows::Hard => frame.shadow(HARD_SHADOW),
+        Shadows::Soft => frame.stroke(egui::Stroke::new(1.0, palette().hairline)),
     }
 }
 
-/// The shadow a Retro card casts: hard, one cell across and half a cell down,
-/// as text mode darkens the cells beside a window.
-pub const RETRO_SHADOW: egui::Shadow = egui::Shadow {
-    offset: [CELL_W as i8, CELL_W as i8],
+/// A hard shadow: one VGA cell across and half a cell down, as text mode darkens
+/// the cells beside a window.
+pub const HARD_SHADOW: egui::Shadow = egui::Shadow {
+    offset: [VGA_CELL.x as i8, VGA_CELL.x as i8],
     blur: 0,
     spread: 0,
     color: egui::Color32::from_black_alpha(110),
 };
 
-/// A Retro box's line inset from its edge, across and down. The upright lines
-/// are [`BOX_UPRIGHT`] wide, the level ones a point, as the text face draws them.
+/// A frame line's inset from its box's edge, across and down. The upright lines
+/// are [`BOX_UPRIGHT`] wide, the level ones a point, as the VGA face draws them.
 const BOX_INSET: egui::Vec2 = egui::vec2(3.0, 5.0);
 const BOX_UPRIGHT: f32 = 2.0;
 
-/// Under Retro, box `rect` in the single-line frame VGA text mode draws, in the
-/// palette's frame color; nothing in the modern look.
-pub fn retro_box(painter: &egui::Painter, rect: egui::Rect) {
-    if !retro() {
+/// Box `rect` in the style's frame line, in the palette's frame color; nothing
+/// without frames.
+pub fn frame_box(painter: &egui::Painter, rect: egui::Rect) {
+    if style().frames == Frames::None {
         return;
     }
     let r = rect.shrink2(BOX_INSET);
@@ -542,10 +572,10 @@ const FILL_FAMILY: &str = "phosphor-fill";
 /// glyph instead.
 const UI_FONT: &str = "IBMPlexSans-Regular";
 
-/// The Retro look's text face, VGA text mode's; see [`CELL_H`].
-const RETRO_FONT: &str = "PxPlus-IBM-VGA-8x16";
+/// VGA text mode's face; see [`Font::Vga`].
+const VGA_FONT: &str = "PxPlus-IBM-VGA-8x16";
 
-/// The Retro look's icons, outlined and filled: Phosphor on the text face's cell
+/// The pixel icons, outlined and filled: Phosphor on the VGA face's cell
 /// grid, from `tools/pixel-icons.py`.
 const PIXEL_ICONS: &str = "PhosphorPixel-Bold";
 const PIXEL_ICONS_FILL: &str = "PhosphorPixel-Fill";
@@ -626,14 +656,15 @@ fn hex(color: egui::Color32) -> String {
 /// Install the look's fonts and text sizes, the icon font and the palette's
 /// visuals (see [`apply_visuals`]).
 pub fn apply(ctx: &egui::Context) {
-    let (face, bytes): (&str, &'static [u8]) = match retro() {
-        true => (
-            RETRO_FONT,
-            include_bytes!("../../resources/fonts/PxPlus_IBM_VGA_8x16.ttf"),
+    let style = style();
+    let (face, bytes): (&str, &'static [u8]) = match style.font {
+        Font::Vga => (
+            VGA_FONT,
+            include_bytes!("../../../resources/fonts/PxPlus_IBM_VGA_8x16.ttf"),
         ),
-        false => (
+        Font::Plex => (
             UI_FONT,
-            include_bytes!("../../resources/fonts/IBMPlexSans-Regular.ttf"),
+            include_bytes!("../../../resources/fonts/IBMPlexSans-Regular.ttf"),
         ),
     };
     let mut fonts = egui::FontDefinitions::default();
@@ -645,7 +676,8 @@ pub fn apply(ctx: &egui::Context) {
         .entry(egui::FontFamily::Proportional)
         .or_default()
         .insert(0, face.to_owned());
-    if retro() {
+    // A face on a cell grid is a monospace one.
+    if style.font.cell().is_some() {
         fonts
             .families
             .entry(egui::FontFamily::Monospace)
@@ -661,15 +693,15 @@ pub fn apply(ctx: &egui::Context) {
     // The UI face leads this family too, so a filled icon lays out identically
     // to the outlined one it swaps with.
     let mut fill = vec![face.to_owned(), FILL_FAMILY.to_owned()];
-    if retro() {
+    if style.icons == Icons::Pixel {
         for (name, bytes) in [
             (
                 PIXEL_ICONS,
-                &include_bytes!("../../resources/fonts/PhosphorPixel-Bold.ttf")[..],
+                &include_bytes!("../../../resources/fonts/PhosphorPixel-Bold.ttf")[..],
             ),
             (
                 PIXEL_ICONS_FILL,
-                &include_bytes!("../../resources/fonts/PhosphorPixel-Fill.ttf")[..],
+                &include_bytes!("../../../resources/fonts/PhosphorPixel-Fill.ttf")[..],
             ),
         ] {
             fonts
@@ -689,8 +721,8 @@ pub fn apply(ctx: &egui::Context) {
         .insert(egui::FontFamily::Name(FILL_FAMILY.into()), fill);
     ctx.set_fonts(fonts);
     let defaults = egui::Style::default().text_styles;
-    ctx.all_styles_mut(|style| {
-        for (text_style, font) in style.text_styles.iter_mut() {
+    ctx.all_styles_mut(|egui_style| {
+        for (text_style, font) in egui_style.text_styles.iter_mut() {
             if let Some(default) = defaults.get(text_style) {
                 font.size = text_size(default.size);
             }
@@ -720,11 +752,11 @@ pub fn apply_visuals(ctx: &egui::Context) {
         widget.bg_fill = fill;
         widget.weak_bg_fill = fill;
     }
-    // A low-alpha wash tints the row without swamping the text over it; Retro
-    // inverts it instead, a solid bar with no ring.
-    let (fill, stroke) = match retro() {
-        true => (p.accent, egui::Stroke::new(0.0, p.on_accent)),
-        false => (
+    // A low-alpha wash tints the row without swamping the text over it; a bar
+    // inverts it instead, solid with no ring.
+    let (fill, stroke) = match style().selection {
+        Selection::Bar => (p.accent, egui::Stroke::new(0.0, p.on_accent)),
+        Selection::Wash => (
             p.accent.linear_multiply(0.30),
             egui::Stroke::new(1.0, p.accent),
         ),
@@ -736,20 +768,18 @@ pub fn apply_visuals(ctx: &egui::Context) {
     // A blink asks for a frame twice a second, and without a GPU that is a full
     // software rasterization of the chrome (80 ms on a Miyoo).
     visuals.text_cursor.blink = false;
-    if retro() {
-        let widgets = &mut visuals.widgets;
-        for widget in [
-            &mut widgets.noninteractive,
-            &mut widgets.inactive,
-            &mut widgets.hovered,
-            &mut widgets.active,
-            &mut widgets.open,
-        ] {
-            widget.corner_radius = egui::CornerRadius::ZERO;
-        }
-        visuals.window_corner_radius = egui::CornerRadius::ZERO;
-        visuals.menu_corner_radius = egui::CornerRadius::ZERO;
+    let widgets = &mut visuals.widgets;
+    for widget in [
+        &mut widgets.noninteractive,
+        &mut widgets.inactive,
+        &mut widgets.hovered,
+        &mut widgets.active,
+        &mut widgets.open,
+    ] {
+        widget.corner_radius = corner(widget.corner_radius);
     }
+    visuals.window_corner_radius = corner(visuals.window_corner_radius);
+    visuals.menu_corner_radius = corner(visuals.menu_corner_radius);
     ctx.set_visuals(visuals);
 }
 

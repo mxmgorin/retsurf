@@ -25,7 +25,7 @@ pub fn add_splash(ctx: &egui::Context) {
         egui::UiBuilder::new().max_rect(screen),
     );
     ui.painter().rect_filled(screen, 0.0, palette().bg);
-    if theme::retro() {
+    if theme::style().logo == theme::Logo::Block {
         let size = block_logo::size(screen.width());
         block_logo::paint(ui.painter(), screen.center() - size / 2.0, screen.width());
         return;

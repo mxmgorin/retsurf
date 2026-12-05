@@ -55,7 +55,7 @@ impl Mark {
     /// The box the mark fills beside glyphs `glyph` px tall.
     pub fn size(self, glyph: f32) -> egui::Vec2 {
         match self {
-            Mark::Tabs(_) if theme::retro() => egui::Vec2::splat(theme::text_size(glyph)),
+            Mark::Tabs(_) if theme::cell().is_some() => egui::Vec2::splat(theme::text_size(glyph)),
             Mark::Tabs(_) => egui::Vec2::splat(2.0 * TABS_HALF * glyph / theme::ICON_SIZE),
             Mark::Downloads(_) => egui::Vec2::splat((2.0 * RING_R + RING_W) * glyph / ICON),
         }
@@ -81,8 +81,8 @@ fn paint_tabs(
     count: usize,
     color: egui::Color32,
 ) {
-    if theme::retro() {
-        paint_retro_tabs(painter, center, scale, count, color);
+    if theme::cell().is_some() {
+        paint_cell_tabs(painter, center, scale, count, color);
         return;
     }
     // Snap the center onto a half-pixel so the 1px stroke lands on whole pixels.
@@ -90,7 +90,7 @@ fn paint_tabs(
     let square = egui::Rect::from_center_size(c, egui::Vec2::splat(2.0 * TABS_HALF * scale));
     painter.rect_stroke(
         square,
-        TABS_CORNER,
+        theme::corner(TABS_CORNER),
         egui::Stroke::new(TABS_STROKE, color),
         egui::StrokeKind::Inside,
     );
@@ -107,9 +107,9 @@ fn paint_tabs(
     painter.galley(c - galley.mesh_bounds.center().to_vec2(), galley, color);
 }
 
-/// [`paint_tabs`] under Retro: a cell-high square outline with the count in the
+/// [`paint_tabs`] on a face's cell grid: a cell-high square outline with the count in the
 /// text face inside it, whose digits leave the outline's rows and columns clear.
-fn paint_retro_tabs(
+fn paint_cell_tabs(
     painter: &egui::Painter,
     center: egui::Pos2,
     scale: f32,

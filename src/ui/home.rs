@@ -13,7 +13,7 @@ use super::labels::{bookmark_label, site_label};
 use super::panel::{fade, scroll_offset, scrolls_on, settle, EPSILON, FADE};
 use super::search_picker::{search_button, SearchEngines};
 use super::svg::SvgTexture;
-use super::theme::{self, palette, text_size, RETRO_CELL, ROW_FONT};
+use super::theme::{self, palette, text_size, ROW_FONT};
 use super::wordmark;
 use super::OskCaret;
 use crate::command::{AppCommand, DrawerAction, HomeAction, HubAction, InputCommand};
@@ -385,7 +385,9 @@ pub(super) fn add_home(
                         size * (area.width() / size.x).min(1.0)
                     };
                     let (mark_h, gap_top) = match view.mark {
-                        Mark::Banner(_) | Mark::Wordmark if theme::retro() => {
+                        Mark::Banner(_) | Mark::Wordmark
+                            if theme::style().logo == theme::Logo::Block =>
+                        {
                             (block_logo::height(block_w), BANNER_GAP)
                         }
                         Mark::Banner(t) => (banner_size(t).y, BANNER_GAP),
@@ -422,7 +424,9 @@ pub(super) fn add_home(
                             ui.vertical_centered(|ui| {
                                 ui.add_space(top);
                                 match view.mark {
-                                    Mark::Banner(_) | Mark::Wordmark if theme::retro() => {
+                                    Mark::Banner(_) | Mark::Wordmark
+                                        if theme::style().logo == theme::Logo::Block =>
+                                    {
                                         block_logo::add(ui)
                                     }
                                     Mark::Banner(t) => {
@@ -578,8 +582,8 @@ fn add_search_bar(
     commands: &mut Vec<AppCommand>,
 ) {
     let selected = home.search_focused();
-    // Selected under Retro, the bar is boxed in the frame line instead.
-    let boxed = selected && theme::retro();
+    // Selected with frames, the bar is boxed in the frame line instead.
+    let boxed = selected && theme::style().frames == theme::Frames::Single;
     let stroke = match (boxed, selected) {
         (true, _) => egui::Stroke::NONE,
         (false, true) => egui::Stroke::new(BAR_STROKE, palette().accent),
@@ -614,7 +618,7 @@ fn add_search_bar(
         });
     });
     if boxed {
-        theme::retro_box(ui.painter(), bar.response.rect);
+        theme::frame_box(ui.painter(), bar.response.rect);
     }
     keep_visible(ui, bar.response.id, bar.response.rect, selected);
 }
@@ -850,9 +854,11 @@ fn filter_button(ui: &mut egui::Ui, text: &str, on: bool) -> egui::Response {
         (false, false) => palette().muted,
     };
     let center = egui::pos2(rect.center().x, rect.center().y - UNDERLINE_W / 2.0);
-    // Under Retro the active filter is an inverse run of cells, not underlined.
-    if on && theme::retro() {
-        let cell = egui::Rect::from_center_size(center, egui::vec2(rect.width(), RETRO_CELL.y));
+    // On a selection bar the active filter is an inverse run of cells, not underlined.
+    let bar = theme::style().selection == theme::Selection::Bar;
+    if on && bar {
+        let height = theme::cell().map_or(rect.height(), |cell| cell.y);
+        let cell = egui::Rect::from_center_size(center, egui::vec2(rect.width(), height));
         ui.painter().rect_filled(cell, 0.0, palette().accent);
     }
     let font = egui::FontId::proportional(text_size(ROW_FONT));
@@ -863,7 +869,7 @@ fn filter_button(ui: &mut egui::Ui, text: &str, on: bool) -> egui::Response {
         font,
         theme::ink(on, color),
     );
-    if on && !theme::retro() {
+    if on && !bar {
         let y = rect.bottom() - UNDERLINE_W / 2.0;
         let stroke = egui::Stroke::new(UNDERLINE_W, palette().accent);
         ui.painter().hline(rect.x_range(), y, stroke);
@@ -1286,16 +1292,17 @@ fn paint_launch_mark(painter: &egui::Painter, glyph: egui::Rect, radius: f32, la
     let inset = radius * MARK_INSET;
     let mut center = glyph.right_bottom() - egui::vec2(inset, inset);
     let stroke = egui::Stroke::new(LINE_W, palette().border);
-    if theme::retro() {
+    let radius = match theme::cell() {
         // A cell-high square with the glyph's pixels on whole ones.
-        let side = theme::RETRO_CELL.y + 2.0 * LINE_W;
-        let min = (center - egui::Vec2::splat(side / 2.0)).round();
-        let square = egui::Rect::from_min_size(min, egui::Vec2::splat(side));
-        painter.rect(square, 0.0, palette().bg, stroke, egui::StrokeKind::Inside);
-        center = square.center();
-    } else {
-        painter.circle(center, radius, palette().bg, stroke);
-    }
+        Some(cell) => {
+            let side = cell.y + 2.0 * LINE_W;
+            let min = (center - egui::Vec2::splat(side / 2.0)).round();
+            center = egui::Rect::from_min_size(min, egui::Vec2::splat(side)).center();
+            side / 2.0
+        }
+        None => radius,
+    };
+    theme::disc(painter, center, radius, palette().bg, stroke);
     painter.text(
         center,
         egui::Align2::CENTER_CENTER,
