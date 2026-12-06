@@ -136,7 +136,7 @@ named! {
     Logo {
         /// The sun-and-waves artwork.
         Art = "art",
-        /// The wordmark in block characters over a pixel horizon.
+        /// The sun and the wordmark in pixels over pixel waves.
         Block = "block",
     }
 }

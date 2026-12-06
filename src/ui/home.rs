@@ -427,7 +427,7 @@ pub(super) fn add_home(
                                     Mark::Banner(_) | Mark::Wordmark
                                         if theme::style().logo == theme::Logo::Block =>
                                     {
-                                        block_logo::add(ui)
+                                        block_logo::add(ui, block_w)
                                     }
                                     Mark::Banner(t) => {
                                         let image = egui::Image::new(t);

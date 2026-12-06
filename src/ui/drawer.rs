@@ -150,7 +150,7 @@ pub(in crate::ui) fn add_drawer(
                     };
                     // What goes under the list, each part a row gap below the last.
                     let under = |h: f32| if h > 0.0 { ROW_GAP + h } else { 0.0 };
-                    let horizon_h = HORIZON_GAP + SUN.height();
+                    let horizon_h = HORIZON_GAP + horizon_height();
                     let horizon = list_h + under(footer_h) + under(horizon_h) <= room;
                     let below = under(footer_h) + if horizon { under(horizon_h) } else { 0.0 };
                     // Beside a scroll bar every row gives it room, so the rows keep one edge.
@@ -364,7 +364,7 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) 
 /// the drawer's edges and foot, so they read as a horizon.
 fn add_horizon(ui: &mut egui::Ui, width: f32, margin: egui::Margin) {
     let (rect, _) = ui.allocate_exact_size(
-        egui::vec2(width, HORIZON_GAP + SUN.height()),
+        egui::vec2(width, HORIZON_GAP + horizon_height()),
         egui::Sense::hover(),
     );
     let x_range = egui::Rangef::new(
@@ -387,6 +387,14 @@ fn add_horizon(ui: &mut egui::Ui, width: f32, margin: egui::Margin) {
         rect.left() + rect.width() * SUN_AT,
         &SUN,
     );
+}
+
+/// The horizon's height in the look in force.
+fn horizon_height() -> f32 {
+    match theme::style().logo {
+        theme::Logo::Block => block_logo::horizon_height(),
+        theme::Logo::Art => SUN.height(),
+    }
 }
 
 /// An unpainted layer under the drawer: a tap beside it closes the drawer and

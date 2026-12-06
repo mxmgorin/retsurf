@@ -111,7 +111,7 @@ A scheme of the same id as one from `base` changes it key by key; a new id adds 
 | `shadows` | `soft`, `hard` | Blurred shadows and thin outlines, or solid offset shadows |
 | `selection` | `wash`, `bar` | Selected row tinted and outlined, or a solid bar |
 | `switch` | `"toggle"`, or two marks such as `["[x]", "[ ]"]` | On/off rows: a toggle, or the on and off text |
-| `logo` | `art`, `block` | Logo on Home and the splash: the sun over waves, or block letters |
+| `logo` | `art`, `block` | Logo on Home and the splash: the sun over waves, smooth or in pixels |
 | `cursor` | `disc`, `arrow` | Pad cursor: a disc that clicks at its center, or a pixel arrow that clicks at its tip |
 | `page_icons` | `color`, `mono` | Page icons in their own colors, or as pixel art in the scheme's `border`, `muted`, `accent` and `ink` |
 | `drawer_opacity` | `0` to `1` | Opacity of Quick Tabs and Quick Access over the page |
