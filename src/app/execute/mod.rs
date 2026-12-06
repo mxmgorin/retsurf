@@ -538,11 +538,11 @@ impl App {
         self.ui
             .set_toolbar_autohide(self.config.interface.toolbar_autohide);
         self.ui.hints.show_codes = self.config.controls.hint_codes;
-        self.ui.set_page_icons(self.config.interface.page_icons);
+        self.ui
+            .set_page_icons(self.config.interface.page_icons.shown());
         self.ui.set_button_hints(self.config.interface.button_hints);
         self.ui.set_tab_layout(self.config.interface.tab_layout);
-        let interface = &self.config.interface;
-        self.ui.set_theme(&interface.theme, &interface.color_scheme);
+        self.ui.set_theme(&self.config.interface);
         self.ui.set_home(&self.config.home);
         self.ui.set_search_engines(&self.config.browser);
         self.ui.set_osk_style(self.config.osk.style);

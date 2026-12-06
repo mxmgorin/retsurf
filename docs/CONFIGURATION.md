@@ -72,7 +72,7 @@ color_scheme = "dusk"      # one of the theme's: modern has "dusk" (plum), "nigh
 scale = 1.0                # UI size, 0.6 to 1.6
 toolbar_position = "top"   # "top" or "bottom"
 toolbar_autohide = false   # hide on scroll down, show on scroll up
-page_icons = true          # site icons in tabs, bookmarks, history and Home
+page_icons = "theme"       # site icons in tabs, bookmarks, history and Home: "off", "theme", "color" or "mono"
 button_hints = true        # name what the buttons do in the Hub, Settings, Home, Quick Access and Quick Tabs
 tab_layout = "list"        # open tabs in the Hub: "list" (rows) or "grid" (cards with a picture of each page)
 cursor_linger_ms = 1500    # how long the cursor stays visible after moving
@@ -327,3 +327,10 @@ keys, with a new id it adds a preset that keeps the profile's value for the keys
 history row and on its Home tile; sites without one get a globe. Icons are kept in
 `page_icons/` in the data dir for bookmarked, visited and open sites. SVG icons
 appear from the second visit in a session.
+
+| Value | Icons |
+| --- | --- |
+| `off` | None |
+| `theme` | As the theme draws them: Modern in color, Retro in mono |
+| `color` | In their own colors |
+| `mono` | As pixel art in the color scheme's shades |

@@ -7,8 +7,8 @@
 use super::SettingsSection;
 use crate::config::{
     bounds, js_preset, AppConfig, Brand, Channel, ExperimentalPreset, HomeLayout, HomeSearch,
-    HomeSize, HomeSort, MemoryProfile, OskStyle, PadLayout, PageTheme, Scaling, ShaderResolution,
-    StickRole, TabLayout, TextureFilter, TextureLimit, ToolbarPosition,
+    HomeSize, HomeSort, MemoryProfile, OskStyle, PadLayout, PageIconMode, PageTheme, Scaling,
+    ShaderResolution, StickRole, TabLayout, TextureFilter, TextureLimit, ToolbarPosition,
 };
 use crate::overlay::drawer::Modes;
 use crate::platform::render::shaders;
@@ -469,6 +469,33 @@ const COLOR_SCHEME: Kind = Kind::Choice {
     set: |c, v| c.interface.color_scheme = v.to_string(),
 };
 
+/// Page icons: off, in the theme's style or in one of their own.
+const PAGE_ICONS: Kind = Kind::Choice {
+    opts: Opts::Listed {
+        list: |_| {
+            let tokens = PageIconMode::CHOICES.iter().map(|(_, token)| *token);
+            tokens
+                .map(|t| (page_icons_label(t), t.to_string()))
+                .collect()
+        },
+        label: |_, v| page_icons_label(v),
+    },
+    get: |c| c.interface.page_icons.as_str().to_string(),
+    set: |c, v| c.interface.page_icons = PageIconMode::from_value(v),
+};
+
+/// How the page icon mode `value` reads: Theme names the theme's own style.
+fn page_icons_label(value: &str) -> String {
+    let mode = PageIconMode::from_value(value);
+    match mode {
+        PageIconMode::Theme => {
+            let own = PageIconMode::from(theme::own_style().page_icons);
+            format!("{} ({})", mode.label(), own.label())
+        }
+        _ => mode.label().to_string(),
+    }
+}
+
 /// Home's bookmark filter; a tag set in the file shows verbatim and
 /// cycles back into the list when adjusted.
 const HOME_FILTER: Kind = Kind::Choice {
@@ -549,7 +576,7 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Interface, "Interface",  "Interface scale",        float!(interface.scale as f32, bounds::SCALE, bounds::SCALE_STEP, 2), false),
     f(S::Interface, "Interface",  "Toolbar position",       choice!(interface.toolbar_position: ToolbarPosition), false),
     f(S::Interface, "Interface",  "Auto-hide toolbar",      flag!(interface.toolbar_autohide), false),
-    f(S::Interface, "Interface",  "Page icons",             flag!(interface.page_icons), false),
+    f(S::Interface, "Interface",  "Page icons",             PAGE_ICONS, false),
     f(S::Interface, "Interface",  "Button hints",           flag!(interface.button_hints), false),
     f(S::Interface, "Interface",  "Tab layout",             choice!(interface.tab_layout: TabLayout), false),
     f(S::Interface, "Interface",  "Cursor linger (ms)",     int!(interface.cursor_linger_ms as u64, bounds::CURSOR_LINGER_MS, 100), false),

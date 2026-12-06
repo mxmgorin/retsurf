@@ -73,8 +73,16 @@ const FADE_FRAME: Duration = Duration::from_millis(33);
 
 /// Pick the theme and its color scheme before any context is styled with them;
 /// returns the problems with the theme's files.
-pub fn set_theme(theme: &str, scheme: &str) -> Vec<String> {
-    theme::set(theme, scheme).problems
+pub fn set_theme(interface: &InterfaceConfig) -> Vec<String> {
+    let (theme, scheme) = (&interface.theme, &interface.color_scheme);
+    theme::set(theme, scheme, theme_overrides(interface)).problems
+}
+
+/// The `[interface]` choices that win over the theme's style.
+fn theme_overrides(interface: &InterfaceConfig) -> theme::Overrides {
+    theme::Overrides {
+        page_icons: interface.page_icons.style(),
+    }
 }
 
 /// Style a freshly built [`egui::Context`]: the accent theme plus a launcher's
@@ -366,6 +374,8 @@ pub struct AppUi {
     tab_layout: TabLayout,
     /// `[interface] theme` and `color_scheme`, as last applied.
     theme_id: (String, String),
+    /// The problems last reported with the theme's files.
+    theme_problems: Vec<String>,
     /// Link-hint navigation state; the rects come from the browser.
     pub hints: Hints,
     /// Modal page prompts: queued `<select>` pickers and JS dialogs.
@@ -453,10 +463,11 @@ impl AppUi {
             update_notice: UpdateNotice::default(),
             home: Home::new(search_field(home_config.search)),
             home_active: false,
-            page_icons: favicon::PageIcons::new(interface.page_icons),
+            page_icons: favicon::PageIcons::new(interface.page_icons.shown()),
             tab_thumbs: tab_thumbs::TabThumbs::default(),
             tab_layout: interface.tab_layout,
             theme_id: (interface.theme.clone(), interface.color_scheme.clone()),
+            theme_problems: Vec::new(),
             home_config: home_config.clone(),
             home_pad: false,
             banner: home::banner(),
@@ -780,18 +791,19 @@ impl AppUi {
         self.tab_layout = layout;
     }
 
-    /// `[interface] theme` and `color_scheme`, applied live from the theme's files,
-    /// read again: a new style brings its fonts, text sizes and visuals, a new
-    /// palette its visuals; the brand images redraw on their next use.
-    pub fn set_theme(&mut self, theme: &str, scheme: &str) {
-        let applied = theme::set(theme, scheme);
+    /// `[interface] theme`, `color_scheme` and the overrides, applied live from the
+    /// theme's files, read again: a new style brings its fonts, text sizes and
+    /// visuals, a new palette its visuals; the brand images redraw on their next use.
+    pub fn set_theme(&mut self, interface: &InterfaceConfig) {
+        let (theme, scheme) = (&interface.theme, &interface.color_scheme);
+        let applied = theme::set(theme, scheme, theme_overrides(interface));
         if applied.style {
             theme::apply(&self.egui_ctx);
         } else if applied.palette {
             theme::apply_visuals(&self.egui_ctx);
         }
-        let id = (theme.to_string(), scheme.to_string());
-        if applied.style || applied.palette || self.theme_id != id {
+        let id = (theme.clone(), scheme.clone());
+        if self.theme_id != id || applied.problems != self.theme_problems {
             self.report_theme(theme, &applied.problems);
         }
         self.theme_id = id;
@@ -799,6 +811,7 @@ impl AppUi {
 
     /// Log the problems with `theme`'s files and toast the first.
     pub fn report_theme(&mut self, theme: &str, problems: &[String]) {
+        self.theme_problems = problems.to_vec();
         for problem in problems {
             log::warn!("{problem}");
         }

@@ -28,8 +28,17 @@ use std::sync::{Mutex, PoisonError, RwLock};
 /// A theme as the chrome draws it.
 #[derive(Debug, PartialEq)]
 struct Theme {
+    /// The theme's style under the user's overrides.
     style: Style,
+    /// The style the theme sets.
+    own: Style,
     palette: Palette,
+}
+
+/// The user's choices that win over a theme's style.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Overrides {
+    pub page_icons: Option<PageIconStyle>,
 }
 
 /// The theme in force; [`style`] and [`palette`] read it on every draw.
@@ -42,12 +51,18 @@ pub struct Applied {
     pub problems: Vec<String>,
 }
 
-/// Switch to `theme` in its color scheme `scheme`. A live context also needs
-/// [`apply`] when the style changed, or [`apply_visuals`] when only the palette did.
-pub fn set(theme: &str, scheme: &str) -> Applied {
+/// Switch to `theme` in its color scheme `scheme`, `overrides` over its style.
+/// A live context also needs [`apply`] when the style changed, or
+/// [`apply_visuals`] when only the palette did.
+pub fn set(theme: &str, scheme: &str, overrides: Overrides) -> Applied {
     let loaded = file::load(theme, scheme);
+    let mut style = loaded.style.clone();
+    if let Some(page_icons) = overrides.page_icons {
+        style.page_icons = page_icons;
+    }
     let theme = Theme {
-        style: loaded.style,
+        style,
+        own: loaded.style,
         palette: loaded.palette,
     };
     let mut current = CURRENT.write().unwrap_or_else(PoisonError::into_inner);
@@ -82,7 +97,7 @@ fn current() -> &'static Theme {
     if let Some(theme) = *CURRENT.read().unwrap_or_else(PoisonError::into_inner) {
         return theme;
     }
-    set(DEFAULT, DEFAULT_SCHEME);
+    set(DEFAULT, DEFAULT_SCHEME, Overrides::default());
     CURRENT
         .read()
         .unwrap_or_else(PoisonError::into_inner)
@@ -92,6 +107,11 @@ fn current() -> &'static Theme {
 /// The style in force.
 pub fn style() -> &'static Style {
     &current().style
+}
+
+/// The style the theme in force sets, before the user's overrides.
+pub fn own_style() -> &'static Style {
+    &current().own
 }
 
 /// The colors in force.

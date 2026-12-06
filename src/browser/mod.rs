@@ -456,7 +456,7 @@ impl AppBrowserInner {
             user_agent: RefCell::new(effective_user_agent(browser)),
             font_size: Cell::new(browser.page_font_size),
             js_applied: RefCell::new(None),
-            page_icons: Cell::new(config.interface.page_icons),
+            page_icons: Cell::new(config.interface.page_icons.shown()),
             thumbnails: Cell::new(config.interface.tab_layout == TabLayout::Grid),
             theme_sheets,
             pads: RefCell::new(PadSlots::default()),
@@ -748,7 +748,7 @@ impl AppBrowser {
         self.set_js_preset(config);
         // Binds later opens; the tabs already open stay.
         self.set_max_tabs(config.browser.max_tabs);
-        self.set_page_icons(config.interface.page_icons);
+        self.set_page_icons(config.interface.page_icons.shown());
         self.set_thumbnails(config.interface.tab_layout == TabLayout::Grid);
     }
 

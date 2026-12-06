@@ -24,9 +24,10 @@ pub struct InterfaceConfig {
     /// over the page on either edge: a strip that came and went would resize the
     /// web view, reflowing the page mid-scroll.
     pub toolbar_autohide: bool,
-    /// Show site icons on tabs, bookmarks, history and Home. Servo
-    /// fetches them either way; this keeps a 32 px copy per tab and per host.
-    pub page_icons: bool,
+    /// Site icons on tabs, bookmarks, history and Home: off, or drawn as the
+    /// theme draws them or in a style of their own. Servo fetches them either
+    /// way; shown, a 32 px copy is kept per tab and per host.
+    pub page_icons: PageIconMode,
     /// Name what the buttons do at the foot of the Hub, the settings, the
     /// Home and the edge drawers, and the shoulders beside its filters.
     pub button_hints: bool,
@@ -44,16 +45,60 @@ impl Default for InterfaceConfig {
             cursor_linger_ms: 1500,
             toolbar_position: ToolbarPosition::Top,
             toolbar_autohide: false,
-            page_icons: true,
+            page_icons: PageIconMode::Theme,
             button_hints: true,
             tab_layout: TabLayout::List,
         }
     }
 }
 
+pub use page_icon_mode::PageIconMode;
 pub use tab_layout::TabLayout;
 
 // Own modules: a file holds one `token_enum!`, whose tests take a fixed name.
+mod page_icon_mode {
+    use crate::config::token_enum::token_enum;
+    use crate::ui::theme::PageIconStyle;
+
+    token_enum! {
+        /// Whether page icons show, and in which style. An unknown value falls
+        /// back to `Theme`.
+        pub enum PageIconMode {
+            default Theme;
+            Off => "off", "Off",
+            /// In the theme's style.
+            Theme => "theme", "Theme",
+            Color => "color", "Color",
+            Mono => "mono", "Mono",
+        }
+    }
+
+    impl PageIconMode {
+        /// Whether icons show at all.
+        pub fn shown(self) -> bool {
+            self != Self::Off
+        }
+
+        /// The style this mode puts over the theme's; `None` keeps the theme's.
+        pub fn style(self) -> Option<PageIconStyle> {
+            match self {
+                Self::Color => Some(PageIconStyle::Color),
+                Self::Mono => Some(PageIconStyle::Mono),
+                Self::Off | Self::Theme => None,
+            }
+        }
+    }
+
+    impl From<PageIconStyle> for PageIconMode {
+        fn from(style: PageIconStyle) -> Self {
+            match style {
+                PageIconStyle::Color => Self::Color,
+                PageIconStyle::Mono => Self::Mono,
+            }
+        }
+    }
+}
+
 mod tab_layout {
     use crate::config::token_enum::token_enum;
 
