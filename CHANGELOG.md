@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Retro theme: a text-mode interface with a VGA font, pixel icons and box-line frames, in the color schemes DOS, Amber and Green (monochrome monitors)
+- Retro theme: a text-mode interface with a VGA font, pixel icons, page icons in the scheme's shades and box-line frames, in the color schemes DOS, Amber and Green (monochrome monitors)
 - Pad cursor shapes for theme files: a disc or a pixel arrow (`cursor`, [Themes](docs/THEMES.md))
 - Color schemes (Settings > Interface > Color scheme): each theme has its own; Modern has Dusk, Night, OLED, Sand and DMG
 - Your own themes and color schemes: `themes/<id>.toml` in the data directory, adding to a built-in or starting from one ([Themes](docs/THEMES.md))

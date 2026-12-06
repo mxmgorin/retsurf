@@ -4,7 +4,7 @@
 //! A dark icon also gets a copy baked onto a light plate, for surfaces that
 //! cannot paint one behind it.
 
-use super::theme::palette;
+use super::theme::{self, palette, PageIconStyle, Palette, VGA_CELL};
 use crate::browser::Favicon;
 use crate::data::page_icons;
 use egui_sdl2::egui;
@@ -14,10 +14,15 @@ use std::collections::{HashMap, HashSet};
 const PLATE_PAD: usize = 3;
 /// Plate corner radius (texels).
 const PLATE_RADIUS: f32 = 6.0;
+/// A mono icon's longest side (texels): a pixel per texel at a VGA cell's height.
+const MONO_SIDE: usize = VGA_CELL.y as usize;
 
 pub(super) struct PageIcons {
     enabled: bool,
     entries: HashMap<String, Entry>,
+    /// The palette in force when the textures were drawn; its address changes
+    /// with any change of theme, style included.
+    drawn_for: Option<&'static Palette>,
 }
 
 /// One host's icon; `textures: None` records that the disk had none, so a
@@ -50,6 +55,7 @@ impl PageIcons {
         Self {
             enabled,
             entries: HashMap::new(),
+            drawn_for: None,
         }
     }
 
@@ -69,6 +75,14 @@ impl PageIcons {
     pub fn sync(&mut self, ctx: &egui::Context, mut wanted: Vec<(&str, Option<&Favicon>)>) {
         if !self.enabled {
             wanted.clear();
+        }
+        let palette = palette();
+        if !self
+            .drawn_for
+            .is_some_and(|drawn| std::ptr::eq(drawn, palette))
+        {
+            self.entries.clear();
+            self.drawn_for = Some(palette);
         }
         wanted.sort_by_key(|(_, live)| live.is_none());
         let mut seen = HashSet::new();
@@ -113,26 +127,44 @@ impl Entry {
         Self {
             id: icon.map(|i| i.id),
             textures: icon.map(|icon| {
-                let load = |name: &str, image| {
-                    ctx.load_texture(
-                        format!("page-icon-{name}-{}", icon.id),
-                        image,
-                        egui::TextureOptions::LINEAR,
-                    )
+                let load = |name: &str, image, options| {
+                    ctx.load_texture(format!("page-icon-{name}-{}", icon.id), image, options)
                 };
+                if theme::style().page_icons == PageIconStyle::Mono {
+                    return Textures {
+                        row: load("mono", mono(icon), egui::TextureOptions::NEAREST),
+                        bare: None,
+                        tint: palette().surface,
+                        dark: false,
+                    };
+                }
+                let smooth = |name: &str, image| load(name, image, egui::TextureOptions::LINEAR);
                 let bare = || {
                     egui::ColorImage::from_rgba_unmultiplied([icon.width, icon.height], &icon.rgba)
                 };
                 let [r, g, b] = icon.tint;
                 Textures {
-                    row: load("row", if icon.dark { on_plate(icon) } else { bare() }),
-                    bare: icon.dark.then(|| load("bare", bare())),
+                    row: smooth("row", if icon.dark { on_plate(icon) } else { bare() }),
+                    bare: icon.dark.then(|| smooth("bare", bare())),
                     tint: egui::Color32::from_rgb(r, g, b),
                     dark: icon.dark,
                 }
             }),
         }
     }
+}
+
+/// `icon` as pixel art in the palette's shades.
+fn mono(icon: &Favicon) -> egui::ColorImage {
+    let p = palette();
+    let shades = [p.border, p.muted, p.accent, p.ink];
+    let art = icon.pixel_art(MONO_SIDE, shades.len());
+    let pixels = art
+        .steps
+        .iter()
+        .map(|step| step.map_or(egui::Color32::TRANSPARENT, |step| shades[step]))
+        .collect();
+    egui::ColorImage::new([art.width, art.height], pixels)
 }
 
 /// `icon` centred on a rounded square of the palette's `ink`, [`PLATE_PAD`] wider than its

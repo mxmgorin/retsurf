@@ -19,7 +19,9 @@
 
 use super::color;
 use super::palette::{self, Given, Palette};
-use super::style::{Cursor, Font, Frames, Icons, Logo, Named, Selection, Shadows, Style, Switch};
+use super::style::{
+    Cursor, Font, Frames, Icons, Logo, Named, PageIconStyle, Selection, Shadows, Style, Switch,
+};
 use crate::config;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -288,6 +290,7 @@ const STYLE_KEYS: &[&str] = &[
     "switch",
     "logo",
     "cursor",
+    "page_icons",
     "drawer_opacity",
 ];
 /// A scheme's keys besides its color roles.
@@ -700,6 +703,7 @@ struct Draft {
     switch: Option<Switch>,
     logo: Option<Logo>,
     cursor: Option<Cursor>,
+    page_icons: Option<PageIconStyle>,
     drawer_opacity: Option<f32>,
 }
 
@@ -715,6 +719,7 @@ impl Draft {
             "selection" => self.selection = Some(pick(value)?),
             "logo" => self.logo = Some(pick(value)?),
             "cursor" => self.cursor = Some(pick(value)?),
+            "page_icons" => self.page_icons = Some(pick(value)?),
             "drawer_opacity" => self.drawer_opacity = Some(share(value)?),
             "switch" => self.switch = Some(switch(value)?),
             _ => return Err("unknown key".to_string()),
@@ -734,6 +739,7 @@ impl Draft {
             switch: self.switch?,
             logo: self.logo?,
             cursor: self.cursor?,
+            page_icons: self.page_icons?,
             drawer_opacity: self.drawer_opacity?,
         })
     }
@@ -1022,6 +1028,18 @@ mod tests {
         let file = "base = \"modern\"\n[style]\ncursor = \"arrow\"";
         let loaded = load_with(&[("mine", file)], "mine", "dusk");
         assert_eq!(loaded.style.cursor, Cursor::Arrow);
+    }
+
+    #[test]
+    fn retro_draws_mono_page_icons() {
+        assert_eq!(
+            built_in("modern", "dusk").style.page_icons,
+            PageIconStyle::Color
+        );
+        assert_eq!(
+            built_in("retro", "dos").style.page_icons,
+            PageIconStyle::Mono
+        );
     }
 
     #[test]

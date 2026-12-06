@@ -13,6 +13,7 @@ selection = "bar"
 switch = ["[x]", "[ ]"]
 logo = "block"
 cursor = "arrow"
+page_icons = "mono"
 drawer_opacity = 1.0
 
 # DOS: white and light cyan on CGA blue.

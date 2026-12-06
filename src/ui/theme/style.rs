@@ -17,6 +17,7 @@ pub struct Style {
     pub switch: Switch,
     pub logo: Logo,
     pub cursor: Cursor,
+    pub page_icons: PageIconStyle,
     /// The edge drawers' fill opacity over the page.
     pub drawer_opacity: f32,
 }
@@ -137,5 +138,15 @@ named! {
         Art = "art",
         /// The wordmark in block characters over a pixel horizon.
         Block = "block",
+    }
+}
+
+named! {
+    /// How page icons are drawn.
+    PageIconStyle {
+        /// In their own colors.
+        Color = "color",
+        /// As pixel art in the scheme's `border`, `muted`, `accent` and `ink`.
+        Mono = "mono",
     }
 }

@@ -18,6 +18,8 @@ const HUE_BINS: usize = 12;
 const CHROMA_MIN: u8 = 48;
 /// Coloured pixels must be at least 1 in this many opaque ones to set the tint.
 const CHROMATIC_SHARE: usize = 8;
+/// Luma spread (0..=255) below which an icon's pixel art is one flat step.
+const FLAT_SPREAD: u32 = 32;
 
 /// One page icon, straight-alpha RGBA8.
 #[derive(Clone)]
@@ -68,6 +70,73 @@ impl Favicon {
             image.data(),
         )
     }
+
+    /// This icon shrunk to fit `side` texels, each opaque texel's luma spread
+    /// over the icon's own range into `steps` steps; a dark icon's order is
+    /// reversed and a flat icon is all its last step. `steps` must be positive.
+    pub fn pixel_art(&self, side: usize, steps: usize) -> PixelArt {
+        let last = steps
+            .checked_sub(1)
+            .expect("pixel art has at least one step");
+        let premultiplied: Vec<u8> = self
+            .rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|&[r, g, b, a]| {
+                let times_alpha = |c: u8| ((u16::from(c) * u16::from(a) + 127) / 255) as u8;
+                [times_alpha(r), times_alpha(g), times_alpha(b), a]
+            })
+            .collect();
+        let (width, height, rgba) = shrink(
+            self.width,
+            self.height,
+            &PixelFormat::RGBA8,
+            &premultiplied,
+            side,
+        )
+        .expect("a Favicon holds width * height pixels");
+        let lumas: Vec<Option<u32>> = rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|&[r, g, b, a]| (a >= OPAQUE_ALPHA).then(|| luma([r, g, b])))
+            .collect();
+        let (lo, hi) = lumas
+            .iter()
+            .flatten()
+            .fold((u32::MAX, 0), |(lo, hi), &l| (lo.min(l), hi.max(l)));
+        let flat = hi.saturating_sub(lo) < FLAT_SPREAD;
+        let steps = lumas
+            .into_iter()
+            .map(|l| {
+                l.map(|l| {
+                    if flat {
+                        return last;
+                    }
+                    let step = ((l - lo) as usize * steps / (hi - lo + 1) as usize).min(last);
+                    if self.dark {
+                        last - step
+                    } else {
+                        step
+                    }
+                })
+            })
+            .collect();
+        PixelArt {
+            width,
+            height,
+            steps,
+        }
+    }
+}
+
+/// An icon as pixel art: each texel's step on a lightness ramp, darkest first,
+/// row by row; `None` where it is transparent.
+pub struct PixelArt {
+    pub width: usize,
+    pub height: usize,
+    pub steps: Vec<Option<usize>>,
 }
 
 fn mean(pixels: &[[u8; 3]]) -> Option<[u8; 3]> {
@@ -130,6 +199,19 @@ fn luma([r, g, b]: [u8; 3]) -> u32 {
 /// Box-filter `data` down to fit [`FAVICON_PX`]. Averaging is only right on
 /// premultiplied pixels, which is what Servo's raster decoder stores.
 fn downscale(sw: usize, sh: usize, format: &PixelFormat, data: &[u8]) -> Option<Favicon> {
+    let (width, height, rgba) = shrink(sw, sh, format, data, FAVICON_PX)?;
+    Favicon::new(width, height, rgba)
+}
+
+/// `data` box-filtered to fit `cap` on its longest side: its size and straight
+/// RGBA8. `None` for an empty or short buffer; `data` must be premultiplied.
+fn shrink(
+    sw: usize,
+    sh: usize,
+    format: &PixelFormat,
+    data: &[u8],
+    cap: usize,
+) -> Option<(usize, usize, Vec<u8>)> {
     let bpp = match format {
         PixelFormat::K8 => 1,
         PixelFormat::KA8 => 2,
@@ -140,13 +222,10 @@ fn downscale(sw: usize, sh: usize, format: &PixelFormat, data: &[u8]) -> Option<
         return None;
     }
     let longest = sw.max(sh);
-    let (dw, dh) = if longest <= FAVICON_PX {
+    let (dw, dh) = if longest <= cap {
         (sw, sh)
     } else {
-        (
-            (sw * FAVICON_PX / longest).max(1),
-            (sh * FAVICON_PX / longest).max(1),
-        )
+        ((sw * cap / longest).max(1), (sh * cap / longest).max(1))
     };
 
     let mut rgba = Vec::with_capacity(dw * dh * 4);
@@ -169,7 +248,7 @@ fn downscale(sw: usize, sh: usize, format: &PixelFormat, data: &[u8]) -> Option<
             rgba.extend(unpremultiply(sum.map(|s| (s + n / 2) / n)));
         }
     }
-    Favicon::new(dw, dh, rgba)
+    Some((dw, dh, rgba))
 }
 
 fn unpremultiply([r, g, b, a]: [u32; 4]) -> [u8; 4] {
@@ -284,5 +363,31 @@ mod tests {
         assert_eq!(hue_bin([0, 255, 0]), Some(HUE_BINS / 3));
         assert_eq!(hue_bin([0, 0, 255]), Some(2 * HUE_BINS / 3));
         assert_eq!(hue_bin([128, 128, 140]), None);
+    }
+
+    #[test]
+    fn pixel_art_spreads_luma_over_the_steps() {
+        let rgba = [
+            [0, 0, 0, u8::MAX],
+            [85, 85, 85, u8::MAX],
+            [170, 170, 170, u8::MAX],
+            [u8::MAX; 4],
+            [0; 4],
+        ];
+        let icon = Favicon::new(5, 1, rgba.concat()).unwrap();
+        let art = icon.pixel_art(5, 4);
+        assert_eq!(art.steps, [Some(0), Some(1), Some(2), Some(3), None]);
+    }
+
+    #[test]
+    fn pixel_art_reverses_a_dark_icon_and_lifts_a_flat_one() {
+        let black = [0, 0, 0, u8::MAX];
+        let dark = Favicon::new(5, 1, [black, black, black, black, [u8::MAX; 4]].concat()).unwrap();
+        assert_eq!(dark.pixel_art(5, 4).steps[3..], [Some(3), Some(0)]);
+
+        let flat = Favicon::new(32, 32, black.repeat(32 * 32)).unwrap();
+        let art = flat.pixel_art(16, 4);
+        assert_eq!((art.width, art.height), (16, 16));
+        assert!(art.steps.iter().all(|&s| s == Some(3)));
     }
 }

@@ -1203,7 +1203,8 @@ fn paint_tile(
 }
 
 /// Paint the glyph square `glyph`: the site `icon` on a square tinted after it,
-/// else the label's monogram on a fill hashed from it.
+/// else the label's monogram on a fill hashed from it; both on the surface
+/// under mono page icons.
 fn paint_glyph(
     painter: &egui::Painter,
     glyph: egui::Rect,
@@ -1212,7 +1213,9 @@ fn paint_glyph(
     icon: Option<Icon>,
     active: bool,
 ) {
+    let mono = theme::style().page_icons == theme::PageIconStyle::Mono;
     let fill = match icon {
+        _ if mono => palette().surface,
         Some(icon) if icon.dark => palette().ink,
         Some(icon) => palette().surface.lerp_to_gamma(icon.tint, TINT_MIX),
         None => letter_fill(label),

@@ -17,7 +17,9 @@ pub use file::{
 };
 pub use fonts::{icon, icon_fill, ICON_SIZE};
 pub use palette::Palette;
-pub use style::{Cursor, Font, Frames, Icons, Logo, Selection, Shadows, Style, Switch, VGA_CELL};
+pub use style::{
+    Cursor, Font, Frames, Icons, Logo, PageIconStyle, Selection, Shadows, Style, Switch, VGA_CELL,
+};
 pub use visuals::apply_visuals;
 
 use egui_sdl2::egui;
