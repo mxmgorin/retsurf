@@ -1,6 +1,6 @@
 //! A bundled SVG drawn at one logical height, rasterized for the current pixel
 //! density on first use and again only when the density or the palette changes.
-//! Its brand colors follow the palette (see [`theme::recolor_svg`]).
+//! Its brand colors follow the palette (see [`recolor`]).
 
 use super::theme::{self, Palette};
 use egui_sdl2::egui;
@@ -48,7 +48,7 @@ impl SvgTexture {
         let stale =
             |(at, drawn, _): &(f32, &Palette, _)| *at != ppp || !std::ptr::eq(*drawn, palette);
         if self.texture.as_ref().is_none_or(stale) {
-            let svg = theme::recolor_svg(self.svg, self.sun_diameter);
+            let svg = recolor(self.svg, self.sun_diameter);
             let Some(image) = rasterize(&svg, (self.height * ppp).round() as u32) else {
                 log::warn!("{}: the SVG did not rasterize", self.name);
                 self.failed = true;
@@ -78,4 +78,86 @@ fn rasterize(svg: &[u8], height: u32) -> Option<egui::ColorImage> {
         [width as usize, height as usize],
         pixmap.data(),
     ))
+}
+
+/// The brand colors the bundled brand SVGs are drawn in, as lowercase `#rrggbb`.
+mod drawn {
+    use egui_sdl2::egui::Color32;
+    pub const BACKGROUND: Color32 = Color32::from_rgb(0x16, 0x17, 0x1a);
+    pub const INK: Color32 = Color32::from_rgb(0xec, 0xec, 0xea);
+    pub const ACCENT: Color32 = Color32::from_rgb(0x3f, 0xb8, 0xa0);
+    pub const WARM: Color32 = Color32::from_rgb(0xff, 0x8c, 0x69);
+    pub const FAR_WAVE: Color32 = Color32::from_rgb(0x26, 0x57, 0x50);
+    pub const SUN_TOP: Color32 = Color32::from_rgb(0xff, 0xb8, 0x70);
+    pub const MID_WAVE: Color32 = Color32::from_rgb(0x33, 0x88, 0x78);
+}
+
+/// `svg` with each of its drawn brand colors swapped for the palette in force's,
+/// and its sun, of `sun_diameter` in the SVG's units, moved by the palette's drop.
+/// The sun is the group with `id="sun"` and a `translate(x y)` first in its transform.
+fn recolor(svg: &[u8], sun_diameter: Option<f32>) -> std::borrow::Cow<'_, [u8]> {
+    let p = theme::palette();
+    let swaps = [
+        (drawn::BACKGROUND, p.background),
+        (drawn::INK, p.ink),
+        (drawn::ACCENT, p.accent),
+        (drawn::WARM, p.brand.warm),
+        (drawn::FAR_WAVE, p.brand.far_wave),
+        (drawn::SUN_TOP, p.brand.sun_top),
+        (drawn::MID_WAVE, p.brand.mid_wave),
+    ];
+    if p.brand.sun_drop == 0.0 && swaps.iter().all(|(from, to)| from == to) {
+        return std::borrow::Cow::Borrowed(svg);
+    }
+    let svg = match sun_diameter {
+        Some(d) if p.brand.sun_drop != 0.0 => {
+            std::borrow::Cow::Owned(drop_sun(svg, p.brand.sun_drop * d))
+        }
+        _ => std::borrow::Cow::Borrowed(svg),
+    };
+    let swaps = swaps.map(|(from, to)| (hex(from), hex(to)));
+    // One pass, so a color swapped in is never swapped again.
+    let mut out = Vec::with_capacity(svg.len());
+    let mut rest: &[u8] = &svg;
+    while let Some(at) = rest.iter().position(|&b| b == b'#') {
+        out.extend_from_slice(&rest[..at]);
+        rest = &rest[at..];
+        match swaps
+            .iter()
+            .find(|(from, _)| rest.starts_with(from.as_bytes()))
+        {
+            Some((from, to)) => {
+                out.extend_from_slice(to.as_bytes());
+                rest = &rest[from.len()..];
+            }
+            None => {
+                out.push(b'#');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.extend_from_slice(rest);
+    std::borrow::Cow::Owned(out)
+}
+
+/// `svg` with the sun group's translation moved down by `dy`; unchanged without one.
+fn drop_sun(svg: &[u8], dy: f32) -> Vec<u8> {
+    const MARK: &str = r#"id="sun" transform="translate("#;
+    let text = String::from_utf8_lossy(svg);
+    let Some(at) = text.find(MARK).map(|i| i + MARK.len()) else {
+        return svg.to_vec();
+    };
+    let Some(len) = text[at..].find(')') else {
+        return svg.to_vec();
+    };
+    let mut xy = text[at..at + len].split_whitespace().map(str::parse::<f32>);
+    let (Some(Ok(x)), Some(Ok(y))) = (xy.next(), xy.next()) else {
+        return svg.to_vec();
+    };
+    format!("{}{x} {}{}", &text[..at], y + dy, &text[at + len..]).into_bytes()
+}
+
+/// `color` as SVG writes it: lowercase `#rrggbb`.
+fn hex(color: egui::Color32) -> String {
+    format!("#{:02x}{:02x}{:02x}", color.r(), color.g(), color.b())
 }

@@ -3,7 +3,8 @@
 //! are tagged with a marker colour, tessellated here, and recoloured by height.
 //! Home and the splash draw it; the layout needs its size first.
 
-use super::theme::{lerp_color, palette};
+use super::brand::lerp_color;
+use super::theme::palette;
 use egui_sdl2::egui;
 
 /// Wordmark type size (logical px); the wave band and the reserved height

@@ -4,7 +4,7 @@
 //! `resources/retsurf.svg`; the sea under the first wave occludes the sun, so
 //! it sets behind a real wave rather than a flat cut.
 
-use super::theme::{lerp_color, palette};
+use super::theme::palette;
 use egui_sdl2::egui;
 
 /// Where the gradient reaches the palette's `surf_warm`, as a fraction of the diameter.
@@ -221,6 +221,13 @@ fn gradient(f: f32) -> egui::Color32 {
             (f - WARM_STOP) / (1.0 - WARM_STOP),
         ),
     }
+}
+
+/// Component-wise sRGB lerp. Fine for a subtle brand tint (no need for linear space).
+pub(super) fn lerp_color(a: egui::Color32, b: egui::Color32, t: f32) -> egui::Color32 {
+    let t = t.clamp(0.0, 1.0);
+    let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    egui::Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
 }
 
 #[cfg(test)]

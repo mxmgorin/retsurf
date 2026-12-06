@@ -4,8 +4,7 @@
 use super::keys::{centered_button_hints, ButtonHint, BUTTON_HINT_FONT};
 use super::mark::{self, Mark};
 use super::theme::{
-    close_button, corner, frame_box, icon_fill, ink, palette, style, text_size, Switch, CLOSE_SIZE,
-    ROW_FONT,
+    corner, frame_box, icon_fill, ink, palette, style, text_size, Switch, ICON_SIZE, ROW_FONT,
 };
 use egui_sdl2::egui;
 use egui_sdl2::egui::AtomExt as _;
@@ -944,4 +943,40 @@ pub(super) fn fade(painter: &egui::Painter, band: egui::Rect, dir: egui::Directi
     mesh.add_triangle(0, 1, 2);
     mesh.add_triangle(0, 2, 3);
     painter.add(egui::Shape::mesh(mesh));
+}
+
+/// Side of the square close button (logical px).
+const CLOSE_SIZE: f32 = 28.0;
+
+/// A mouse-only close button drawn at `rect`; a gamepad closes the overlay with
+/// B instead. `id` must be unique per call site — two overlays can be on screen
+/// at once.
+fn close_button(ui: &mut egui::Ui, rect: egui::Rect, id: egui::Id) -> egui::Response {
+    let resp = ui.interact(rect, id, egui::Sense::click());
+    let hot = resp.hovered();
+    let line = if hot {
+        palette().accent
+    } else {
+        palette().control_line
+    };
+    let ink = if hot {
+        palette().accent
+    } else {
+        palette().control_ink
+    };
+    let painter = ui.painter();
+    painter.rect_stroke(
+        rect,
+        corner(6.0),
+        egui::Stroke::new(1.0, line),
+        egui::StrokeKind::Inside,
+    );
+    painter.text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        egui_phosphor::bold::X,
+        egui::FontId::proportional(text_size(ICON_SIZE)),
+        ink,
+    );
+    resp
 }
