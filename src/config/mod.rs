@@ -368,6 +368,15 @@ mod tests {
         assert_eq!(Channel::Nightly.as_str(), "nightly");
     }
 
+    /// A value of another type costs only its own key.
+    #[test]
+    fn a_non_string_enum_value_falls_back_alone() {
+        let text = "[interface]\nscale = 1.5\ntoolbar_position = true\n";
+        let config: AppConfig = toml::from_str(text).expect("one bad key keeps the parse");
+        assert_eq!(config.interface.toolbar_position, ToolbarPosition::Top);
+        assert_eq!(config.interface.scale, 1.5);
+    }
+
     /// The retired `off` and any other unknown value read as none.
     #[test]
     fn an_unknown_scaling_or_shader_falls_back_to_none() {

@@ -92,13 +92,16 @@ macro_rules! token_enum {
             }
         }
 
-        // Deserialize via a string so an unknown value falls back to the default
-        // instead of failing the whole config parse.
+        // Deserialize via any value so an unknown token, or a value of another
+        // type, falls back to the default instead of failing the whole config parse.
         impl<'de> ::serde::Deserialize<'de> for $name {
             fn deserialize<D: ::serde::Deserializer<'de>>(
                 d: D,
             ) -> ::core::result::Result<Self, D::Error> {
-                Ok(Self::from_value(&<String as ::serde::Deserialize>::deserialize(d)?))
+                let value = <::toml::Value as ::serde::Deserialize>::deserialize(d)?;
+                Ok(value
+                    .as_str()
+                    .map_or_else(Self::default, Self::from_value))
             }
         }
 
