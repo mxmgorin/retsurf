@@ -839,7 +839,7 @@ mod tests {
     fn schemes_keep_the_files_order() {
         let modern = ["dusk", "night", "oled", "sand", "dmg"];
         assert_eq!(scheme_ids(&[], "modern"), modern);
-        assert_eq!(scheme_ids(&[], "retro"), ["dos", "amber", "green"]);
+        assert_eq!(scheme_ids(&[], "retro"), ["surf", "amber", "dos", "green"]);
         assert_eq!(scheme_ids(&[], DEFAULT)[0], DEFAULT_SCHEME);
     }
 
@@ -884,7 +884,7 @@ mod tests {
         let files = [("retro", file)];
         assert_eq!(
             scheme_ids(&files, "retro"),
-            ["dos", "amber", "green", "gruvbox"]
+            ["surf", "amber", "dos", "green", "gruvbox"]
         );
         let loaded = load_with(&files, "retro", "amber");
         assert_eq!(loaded.problems, Vec::<String>::new());
@@ -917,7 +917,10 @@ mod tests {
             corners = 0.5
         "##;
         let files = [("soft", file)];
-        assert_eq!(scheme_ids(&files, "soft"), ["dos", "amber", "green"]);
+        assert_eq!(
+            scheme_ids(&files, "soft"),
+            ["surf", "amber", "dos", "green"]
+        );
         let loaded = load_with(&files, "soft", "green");
         assert_eq!(loaded.style.corners, 0.5);
         assert_eq!(loaded.style.font, Font::Vga);
@@ -1003,7 +1006,7 @@ mod tests {
             .problems
             .iter()
             .any(|p| p.contains("no scheme `dusk`")));
-        assert_eq!(loaded.palette, built_in("retro", "dos").palette);
+        assert_eq!(loaded.palette, built_in("retro", "surf").palette);
     }
 
     #[test]

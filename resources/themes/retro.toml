@@ -16,38 +16,52 @@ cursor = "arrow"
 page_icons = "mono"
 drawer_opacity = 1.0
 
-# DOS: white and light cyan on CGA blue.
-[schemes.dos]
-name = "DOS"
-background = "#0000aa"
-text = "#ffffff"
-accent = "#55ffff"
-surface = "#1010b8"
-field = "#000060"
-border = "#5555ff"
-button = "#5555ff"
-button_hover = "#7777ff"
-key = "#2222cc"
-hairline = "#5555ff"
-disabled = "#5555ff"
-muted = "#aaaaaa"
-frame = "#ffffff"
-icon = "#ffffff"
-on_accent = "#000000"
-warn = "#ff5555"
+# The brand's own colors: teal and coral on its dark slate.
+[schemes.surf]
+name = "Surf"
+background = "$ground"
+text = "$ink"
+accent = "$teal"
+surface = "$raised"
+field = "$well"
+border = "$far"
+button = "$shoal"
+button_hover = "$far"
+key = "$shoal"
+hairline = "$far"
+disabled = "$far"
+muted = "$grey"
+frame = "$mid"
+icon = "$ink"
+on_accent = "$well"
+warn = "$coral"
 
-[schemes.dos.brand]
-far_wave = "#00aaaa"
-mid_wave = "#00aaaa"
-sea = "#000080"
-sun_top = "#ffff55"
+[schemes.surf.palette]
+ink = "#ececea"
+grey = "#8a8f98"
+teal = "#3fb8a0"
+mid = "#338878"
+far = "#265750"
+coral = "#ff8c69"
+sun = "#ffb870"
+shoal = "#1c2b29"
+raised = "#1e2024"
+ground = "#16171a"
+well = "#0e0f11"
 
-[schemes.dos.wheel]
-rim = "#00007fe0"
-core = "#00007fa0"
-group = "#2222cc"
-face_idle = "#101090"
-tab = "#1818b0"
+[schemes.surf.brand]
+warm = "$coral"
+far_wave = "$far"
+mid_wave = "$mid"
+sea = "$shoal"
+sun_top = "$sun"
+
+[schemes.surf.wheel]
+rim = "#0e0f11e0"
+core = "#265750a0"
+group = "$shoal"
+face_idle = "$raised"
+tab = "$shoal"
 
 # A monochrome monitor in one phosphor, brightest first: `peak` the hottest
 # trace, `glow` the trace, `faint` a dim one, `line` barely lit, `raised` a lit
@@ -87,6 +101,39 @@ sun_drop = 0.12
 [schemes.amber.wheel]
 rim = "#170e00e0"
 core = "#3c2600a0"
+
+# DOS: white and light cyan on CGA blue.
+[schemes.dos]
+name = "DOS"
+background = "#0000aa"
+text = "#ffffff"
+accent = "#55ffff"
+surface = "#1010b8"
+field = "#000060"
+border = "#5555ff"
+button = "#5555ff"
+button_hover = "#7777ff"
+key = "#2222cc"
+hairline = "#5555ff"
+disabled = "#5555ff"
+muted = "#aaaaaa"
+frame = "#ffffff"
+icon = "#ffffff"
+on_accent = "#000000"
+warn = "#ff5555"
+
+[schemes.dos.brand]
+far_wave = "#00aaaa"
+mid_wave = "#00aaaa"
+sea = "#000080"
+sun_top = "#ffff55"
+
+[schemes.dos.wheel]
+rim = "#00007fe0"
+core = "#00007fa0"
+group = "#2222cc"
+face_idle = "#101090"
+tab = "#1818b0"
 
 # The amber monitor in green phosphor.
 [schemes.green]
