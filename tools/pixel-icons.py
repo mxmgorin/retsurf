@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Pixel Phosphor: the Phosphor icons retsurf draws, rasterized 1-bit at 16 px into
-the TrueType fonts the Retro theme sets them in, so they sit on the VGA font's grid.
+"""Build the Phosphor Pixel fonts: the Phosphor icons retsurf uses, rasterized 1-bit
+onto the VGA font's grid for the Retro theme.
 
-Run from the repository root after adding an icon; needs Pillow and fontTools:
+    tools/pixel-icons.py   (run from the repository root after adding an icon;
+                            needs Pillow and fontTools)
 
-    tools/pixel-icons.py
-
-It finds the egui-phosphor checkout Cargo.lock pins, collects every `bold::NAME` and
+Reads the egui-phosphor checkout Cargo.lock pins, collects every `bold::NAME` and
 `fill::NAME` under src/, and writes resources/fonts/PhosphorPixel-{Bold,Fill}.ttf.
-Each glyph maps the icon's em square onto a 16x16 grid filling two VGA cells: the
-fonts share the VGA face's units per em, ascent and descent, so a row lines up.
-An icon missing from these fonts still draws, from Phosphor itself, smoothed.
+Every `brand_icons::NAME` joins the bold font from resources/fonts/RetsurfIcons.ttf
+(tools/brand-icons.py) at its code point there.
+A glyph maps the icon's em square onto a GRID-pixel square two VGA cells wide; the
+fonts share the VGA face's units per em, ascent and descent, so rows line up.
+An icon missing from these fonts falls back to Phosphor, smoothed.
 """
 
 import glob
@@ -20,6 +21,7 @@ import sys
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
 
 GRID = 16
@@ -28,6 +30,7 @@ UPEM = GRID * UNIT
 ASCENT = 12 * UNIT
 DESCENT = ASCENT - UPEM
 OUT = "resources/fonts/PhosphorPixel-{}.ttf"
+BRAND = "resources/fonts/RetsurfIcons.ttf"
 
 
 def checkout():
@@ -45,12 +48,17 @@ def code_points(root, variant):
     return {name: int(cp, 16) for name, cp in re.findall(r'pub const (\w+): &str = "\\u\{([0-9A-F]+)\}";', text)}
 
 
+def brand_points():
+    """The brand font's code point per glyph name."""
+    return {name: cp for cp, name in TTFont(BRAND).getBestCmap().items()}
+
+
 def used_names():
-    used = {"bold": set(), "fill": set()}
+    used = {"bold": set(), "fill": set(), "brand": set()}
     for path in glob.glob("src/**/*.rs", recursive=True):
         text = open(path).read()
-        for variant, name in re.findall(r"\b(bold|fill)::([A-Z][A-Z0-9_]*)\b", text):
-            used[variant].add(name)
+        for variant, name in re.findall(r"\b(bold|fill|brand_icons)::([A-Z][A-Z0-9_]*)\b", text):
+            used["brand" if variant == "brand_icons" else variant].add(name)
         for variant, names in re.findall(r"egui_phosphor::(bold|fill)::\{([^}]*)\}", text):
             used[variant].update(n.strip() for n in names.split(",") if n.strip())
     return used
@@ -101,17 +109,20 @@ def glyph(grid):
     return pen.glyph(), min((x0 for x0, _, _, _ in rects), default=0) * UNIT
 
 
-def build(root, variant, names):
-    points = code_points(root, variant)
-    font = ImageFont.truetype(f"{root}/res/Phosphor-{variant.title()}.ttf", GRID)
+def build(variant, sources):
+    """Writes the pixel font of `variant` from `sources`: (font path, code points by
+    name, names to take, glyph name prefix) each."""
     order, cmap, glyphs, metrics = [".notdef"], {}, {".notdef": TTGlyphPen(None).glyph()}, {".notdef": (UPEM, 0)}
-    for name in sorted(names):
-        if name not in points:
-            continue
-        order.append(name)
-        cmap[points[name]] = name
-        glyphs[name], bearing = glyph(pixels(font, points[name]))
-        metrics[name] = (UPEM, bearing)
+    for path, points, names, prefix in sources:
+        font = ImageFont.truetype(path, GRID)
+        for name in sorted(names):
+            if name not in points:
+                continue
+            key = prefix + name
+            order.append(key)
+            cmap[points[name]] = key
+            glyphs[key], bearing = glyph(pixels(font, points[name]))
+            metrics[key] = (UPEM, bearing)
     fb = FontBuilder(UPEM, isTTF=True)
     fb.setupGlyphOrder(order)
     fb.setupCharacterMap(cmap)
@@ -128,8 +139,14 @@ def build(root, variant, names):
 
 def main():
     root = checkout()
-    for variant, names in used_names().items():
-        build(root, variant, names)
+    used = used_names()
+    # Prefixed: a brand glyph may share a name with a Phosphor one.
+    brand = (BRAND, brand_points(), used.pop("brand"), "brand.")
+    for variant, names in used.items():
+        sources = [(f"{root}/res/Phosphor-{variant.title()}.ttf", code_points(root, variant), names, "")]
+        if variant == "bold":
+            sources.append(brand)
+        build(variant, sources)
 
 
 if __name__ == "__main__":

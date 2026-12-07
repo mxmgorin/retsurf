@@ -287,7 +287,7 @@ fn add_close(ui: &mut egui::Ui, row: egui::Rect, selected: bool) -> egui::Respon
 pub(super) fn drawer_icon(drawer: Drawer) -> &'static str {
     match drawer {
         Drawer::QuickTabs => bold::SIDEBAR_SIMPLE,
-        Drawer::QuickAccess => bold::DOTS_THREE,
+        Drawer::QuickAccess => theme::brand_icons::SUNSET,
     }
 }
 
@@ -430,7 +430,7 @@ fn section_glyph(section: AccessSection) -> &'static str {
         AccessSection::Game => bold::GAME_CONTROLLER,
         AccessSection::Bookmark => bold::BOOKMARK_SIMPLE,
         AccessSection::Home => bold::HOUSE,
-        AccessSection::More => bold::WAVES,
+        AccessSection::More => bold::DOTS_THREE,
     }
 }
 

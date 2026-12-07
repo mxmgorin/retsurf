@@ -15,7 +15,7 @@ pub use file::{
     check, exists, first_scheme, has_scheme, label, list, scheme_label, schemes, DEFAULT,
     DEFAULT_SCHEME,
 };
-pub use fonts::{icon, icon_fill, ICON_SIZE};
+pub use fonts::{brand_icons, icon, icon_fill, ICON_SIZE};
 pub use palette::Palette;
 pub use style::{
     Cursor, Font, Frames, Icons, Logo, PageIconStyle, Selection, Shadows, Style, Switch, VGA_CELL,

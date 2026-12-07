@@ -22,6 +22,17 @@ const UI_FONT: &str = "IBMPlexSans-Regular";
 /// VGA text mode's face; see [`Font::Vga`].
 const VGA_FONT: &str = "PxPlus-IBM-VGA-8x16";
 
+/// retsurf's own icons on Phosphor's metrics, from `tools/brand-icons.py`.
+const BRAND_ICONS: &str = "RetsurfIcons";
+
+/// The code points of [`BRAND_ICONS`]' glyphs, set like Phosphor's constants.
+pub mod brand_icons {
+    /// The logo's striped sun.
+    pub const SUN: &str = "\u{F0000}";
+    /// The logo's sun in outline, setting over the sea's bands.
+    pub const SUNSET: &str = "\u{F0001}";
+}
+
 /// The pixel icons, outlined and filled: Phosphor on the VGA face's cell
 /// grid, from `tools/pixel-icons.py`.
 const PIXEL_ICONS: &str = "PhosphorPixel-Bold";
@@ -64,6 +75,17 @@ pub(super) fn install(ctx: &egui::Context) {
     // `add_to_fonts` puts Phosphor *second*: the UI face keeps the family's
     // metrics, and Phosphor still wins the private-use range the emoji faces map.
     egui_phosphor::add_to_fonts(&mut fonts, ICON_VARIANT);
+    fonts.font_data.insert(
+        BRAND_ICONS.to_owned(),
+        egui::FontData::from_static(include_bytes!("../../../resources/fonts/RetsurfIcons.ttf"))
+            .into(),
+    );
+    // Right after Phosphor, whose code points it leaves alone.
+    fonts
+        .families
+        .entry(egui::FontFamily::Proportional)
+        .or_default()
+        .insert(2, BRAND_ICONS.to_owned());
     fonts
         .font_data
         .insert(FILL_FAMILY.to_owned(), Variant::Fill.font_data().into());
