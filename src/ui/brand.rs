@@ -43,12 +43,11 @@ const WAVE_STROKE: f32 = 2.0;
 /// The near wave's drop under the horizon.
 const WAVE_SPACING: f32 = 8.0;
 
-/// The sun of a [`paint_horizon`]: its radius, how much of its diameter has set
-/// below the horizon, and how far its colors are pulled toward the panel.
+/// The sun of a [`paint_horizon`]: its radius, and how much of its diameter has set
+/// below the horizon.
 pub(super) struct Horizon {
     pub radius: f32,
     pub sink: f32,
-    pub dim: f32,
 }
 
 impl Horizon {
@@ -77,20 +76,11 @@ impl Horizon {
         self.radius * (1.0 + HALO_SCALE) - self.sunk() * self.radius * 2.0
     }
 
-    /// The mark's full height, halo top to near wave bottom.
-    pub fn height(&self) -> f32 {
-        self.rise() + self.depth()
-    }
-
     fn center(&self, horizon: f32, sun_x: f32) -> egui::Pos2 {
         egui::pos2(
             sun_x,
             horizon - self.radius + self.sunk() * self.radius * 2.0,
         )
-    }
-
-    fn tint(&self, color: egui::Color32) -> egui::Color32 {
-        lerp_color(color, palette().panel, self.dim)
     }
 }
 
@@ -144,7 +134,7 @@ fn sea_mesh(wave: &[egui::Pos2], bottom: f32) -> egui::Mesh {
 
 /// The coral glow ring from the sun's edge out to [`HALO_SCALE`].
 fn halo_mesh(center: egui::Pos2, sun: &Horizon) -> egui::Mesh {
-    let inner = sun.tint(palette().brand.warm);
+    let inner = palette().brand.warm;
     let inner = egui::Color32::from_rgba_unmultiplied(inner.r(), inner.g(), inner.b(), HALO_ALPHA);
     let mut mesh = egui::Mesh::default();
     for i in 0..HALO_SEGMENTS as u32 {
@@ -182,7 +172,7 @@ fn sun_mesh(ppp: f32, center: egui::Pos2, sun: &Horizon) -> egui::Mesh {
         let mut f0 = a;
         while f0 < b {
             let f1 = (f0 + step).min(b);
-            let rows = [f0, f1].map(|f| (top + f * d, half_width(f), sun.tint(gradient(f))));
+            let rows = [f0, f1].map(|f| (top + f * d, half_width(f), gradient(f)));
             let base = mesh.vertices.len() as u32;
             for (y, w, color) in rows {
                 for (dx, c) in [
@@ -249,7 +239,6 @@ mod tests {
         let sun = Horizon {
             radius: 18.0,
             sink: 0.2,
-            dim: 0.0,
         };
         let center = egui::pos2(100.0, 100.0);
         let cut_y = center.y - sun.radius + (1.0 - sun.sunk()).min(1.0) * sun.radius * 2.0;
@@ -263,17 +252,5 @@ mod tests {
                 assert!(v.pos.y <= cut_y + 1e-3);
             }
         }
-    }
-
-    #[test]
-    fn height_is_rise_plus_depth() {
-        let sun = Horizon {
-            radius: 10.0,
-            sink: 0.0,
-            dim: 0.0,
-        };
-        let rise = 10.0 * (1.0 + HALO_SCALE) - sun.sunk() * 10.0 * 2.0;
-        assert!((sun.rise() - rise).abs() < 1e-4, "{} {rise}", sun.rise());
-        assert_eq!(sun.height(), sun.rise() + sun.depth());
     }
 }

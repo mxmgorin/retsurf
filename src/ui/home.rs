@@ -50,7 +50,6 @@ const BANNER_GAP: f32 = 12.0;
 const ICON_SUN: Horizon = Horizon {
     radius: 20.0,
     sink: 0.3,
-    dim: 0.0,
 };
 /// The icon mark's wave span, in sun radii.
 const ICON_SPAN: f32 = 8.0;

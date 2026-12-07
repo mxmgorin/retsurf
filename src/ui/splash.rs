@@ -33,7 +33,6 @@ pub fn add_splash(ctx: &egui::Context) {
     let sun = Horizon {
         radius: screen.width().min(screen.height()) * SUN_SHARE,
         sink: 0.3,
-        dim: 0.0,
     };
     let horizon = screen.top() + screen.height() * HORIZON_AT;
     brand::paint_horizon(

@@ -212,34 +212,6 @@ fn surf_ink(x: usize, y: usize) -> Ink {
     }
 }
 
-/// The horizon's height: the sun in pixels half a text cell across, sitting on
-/// its waves.
-pub(super) fn horizon_height() -> f32 {
-    let unit = VGA_CELL.x / 2.0;
-    sun_height(unit) + wave_unit(unit) * (WAVE_GAP + WAVES.len()) as f32
-}
-
-/// The block logo's horizon, [`horizon_height`] tall: its sun centred on `sun_x`,
-/// over its waves run across `x_range` to `bottom`.
-pub(super) fn paint_horizon(
-    painter: &egui::Painter,
-    x_range: egui::Rangef,
-    bottom: f32,
-    sun_x: f32,
-) {
-    let unit = VGA_CELL.x / 2.0;
-    let wave = wave_unit(unit);
-    let sea = egui::pos2(x_range.min, bottom - wave * WAVES.len() as f32).round();
-    paint_waves(painter, sea, wave, x_range.span());
-    let sun = egui::vec2(SUN[0].len() as f32 * unit, sun_height(unit));
-    let sun_bottom = sea.y - wave * WAVE_GAP as f32;
-    paint_sun(
-        painter,
-        egui::pos2(sun_x - sun.x / 2.0, sun_bottom - sun.y).round(),
-        unit,
-    );
-}
-
 /// The sun's height under mark pixels `unit` across.
 fn sun_height(unit: f32) -> f32 {
     unit * (SUN.len() - SUN_THIN_ROWS) as f32 + wave_unit(unit) * SUN_THIN_ROWS as f32

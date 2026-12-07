@@ -8,8 +8,6 @@ use crate::data::session::TabInfo;
 use crate::event::bindings::Action;
 use crate::overlay::drawer::{AccessSection, Drawer, Drawers, Entry, OptionsRow, Row};
 use crate::overlay::settings::Settings;
-use crate::ui::block_logo;
-use crate::ui::brand;
 use crate::ui::download_chip::Chip;
 use crate::ui::favicon::PageIcons;
 use crate::ui::hub;
@@ -39,18 +37,6 @@ const STRIP_SHADOW: egui::Shadow = egui::Shadow {
     spread: 0,
     color: egui::Color32::from_black_alpha(160),
 };
-
-/// The brand horizon's sun: a third set, and pulled toward the panel so it
-/// reads as a mark rather than a picture.
-const SUN: brand::Horizon = brand::Horizon {
-    radius: 18.0,
-    sink: 0.3,
-    dim: 0.3,
-};
-/// The sun's center as a fraction of the drawer's width from its left edge.
-const SUN_AT: f32 = 0.2;
-/// Clearance between the last row and the top of the sun's halo.
-const HORIZON_GAP: f32 = ROW_GAP * 3.0;
 
 /// What the drawer draws besides its own state.
 pub(in crate::ui) struct DrawerView<'a> {
@@ -148,11 +134,12 @@ pub(in crate::ui) fn add_drawer(
                             .unwrap_or_else(|| footer_guess(ui)),
                         false => 0.0,
                     };
-                    // What goes under the list, each part a row gap below the last.
-                    let under = |h: f32| if h > 0.0 { ROW_GAP + h } else { 0.0 };
-                    let horizon_h = HORIZON_GAP + horizon_height();
-                    let horizon = list_h + under(footer_h) + under(horizon_h) <= room;
-                    let below = under(footer_h) + if horizon { under(horizon_h) } else { 0.0 };
+                    // The footer's room under the list, the row gap above it included.
+                    let below = if footer_h > 0.0 {
+                        ROW_GAP + footer_h
+                    } else {
+                        0.0
+                    };
                     // Beside a scroll bar every row gives it room, so the rows keep one edge.
                     let row_w = match list_h + below > room {
                         true => width - ui.spacing().scroll.allocated_width(),
@@ -178,9 +165,6 @@ pub(in crate::ui) fn add_drawer(
                             ui.ctx().data_mut(|d| d.insert_temp(footer_id, h));
                             ui.ctx().request_repaint();
                         }
-                    }
-                    if horizon {
-                        add_horizon(ui, width, frame.inner_margin);
                     }
                 });
             });
@@ -358,43 +342,6 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) 
     .response
     .rect
     .height()
-}
-
-/// The app icon's sun setting on its waves. The waves run under `margin` to
-/// the drawer's edges and foot, so they read as a horizon.
-fn add_horizon(ui: &mut egui::Ui, width: f32, margin: egui::Margin) {
-    let (rect, _) = ui.allocate_exact_size(
-        egui::vec2(width, HORIZON_GAP + horizon_height()),
-        egui::Sense::hover(),
-    );
-    let x_range = egui::Rangef::new(
-        rect.left() - margin.left as f32,
-        rect.right() + margin.right as f32,
-    );
-    let bottom = rect.bottom() + margin.bottom as f32;
-    let clip = egui::Rect::from_x_y_ranges(x_range, rect.top()..=bottom);
-    if theme::style().logo == theme::Logo::Block {
-        // Inside the margin, clear of the drawer's box.
-        let sun_x = rect.left() + rect.width() * SUN_AT;
-        block_logo::paint_horizon(ui.painter(), rect.x_range(), rect.bottom(), sun_x);
-        return;
-    }
-    brand::paint_horizon(
-        &ui.painter_at(clip),
-        x_range,
-        rect.bottom() - SUN.depth(),
-        bottom,
-        rect.left() + rect.width() * SUN_AT,
-        &SUN,
-    );
-}
-
-/// The horizon's height in the look in force.
-fn horizon_height() -> f32 {
-    match theme::style().logo {
-        theme::Logo::Block => block_logo::horizon_height(),
-        theme::Logo::Art => SUN.height(),
-    }
 }
 
 /// An unpainted layer under the drawer: a tap beside it closes the drawer and
