@@ -205,6 +205,7 @@ const BOX_UPRIGHT: f32 = 2.0;
 
 /// Box `rect` in the style's frame line, in the palette's frame color; nothing
 /// without frames.
+/// Dividers marked inside run on to the uprights.
 pub fn frame_box(painter: &egui::Painter, rect: egui::Rect) {
     if style().frames == Frames::None {
         return;
@@ -212,14 +213,64 @@ pub fn frame_box(painter: &egui::Painter, rect: egui::Rect) {
     let r = rect.shrink2(BOX_INSET);
     let level = |y: f32| egui::Rect::from_x_y_ranges(r.x_range(), y..=y + 1.0);
     let upright = |x: f32| egui::Rect::from_x_y_ranges(x..=x + BOX_UPRIGHT, r.y_range());
-    for line in [
+    let mut lines = vec![
         level(r.top()),
         level(r.bottom() - 1.0),
         upright(r.left()),
         upright(r.right() - BOX_UPRIGHT),
-    ] {
+    ];
+    lines.extend(take_dividers(painter, r).map(|d| level(d.top())));
+    for line in lines {
         painter.rect_filled(line, 0.0, palette().frame);
     }
+}
+
+/// A divider as drawn, for the [`frame_box`] around it.
+#[derive(Clone)]
+struct Divider {
+    pass: u64,
+    layer: egui::LayerId,
+    line: egui::Rect,
+}
+
+/// Where the dividers marked this pass wait for their [`frame_box`].
+fn dividers_id() -> egui::Id {
+    egui::Id::new("frame_dividers")
+}
+
+/// Mark a divider `line` just drawn, for the [`frame_box`] drawn around it later
+/// in the pass to run on to its uprights; nothing without frames.
+pub fn mark_divider(ui: &egui::Ui, line: egui::Rect) {
+    if style().frames == Frames::None {
+        return;
+    }
+    // A line scrolled out of sight stays unseen.
+    let line = line.intersect(ui.clip_rect());
+    if !line.is_positive() {
+        return;
+    }
+    let pass = ui.ctx().cumulative_pass_nr();
+    let layer = ui.layer_id();
+    ui.ctx().data_mut(|d| {
+        let marked = d.get_temp_mut_or_default::<Vec<Divider>>(dividers_id());
+        marked.retain(|d| d.pass == pass);
+        marked.push(Divider { pass, layer, line });
+    });
+}
+
+/// Take the dividers marked this pass on `painter`'s layer inside `r`; returns their lines.
+fn take_dividers(painter: &egui::Painter, r: egui::Rect) -> impl Iterator<Item = egui::Rect> {
+    let pass = painter.ctx().cumulative_pass_nr();
+    let layer = painter.layer_id();
+    let inside = |d: &Divider| d.layer == layer && r.contains(d.line.center());
+    let taken: Vec<Divider> = painter.ctx().data_mut(|d| {
+        let marked = d.get_temp_mut_or_default::<Vec<Divider>>(dividers_id());
+        marked.retain(|d| d.pass == pass);
+        let (taken, rest) = marked.drain(..).partition(inside);
+        *marked = rest;
+        taken
+    });
+    taken.into_iter().map(|d| d.line)
 }
 
 /// Row / section-bar font size shared across the full-screen overlays.

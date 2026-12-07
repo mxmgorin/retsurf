@@ -4,7 +4,8 @@
 use super::keys::{centered_button_hints, ButtonHint, BUTTON_HINT_FONT};
 use super::mark::{self, Mark};
 use super::theme::{
-    corner, frame_box, icon_fill, ink, palette, style, text_size, Switch, ICON_SIZE, ROW_FONT,
+    corner, frame_box, icon_fill, ink, mark_divider, palette, style, text_size, Switch, ICON_SIZE,
+    ROW_FONT,
 };
 use egui_sdl2::egui;
 use egui_sdl2::egui::AtomExt as _;
@@ -578,6 +579,7 @@ pub(super) fn divider(ui: &mut egui::Ui, width: f32) {
     ui.add_space(ROW_GAP);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, DIVIDER_LINE), egui::Sense::hover());
     ui.painter().rect_filled(rect, 0.0, palette().hairline);
+    mark_divider(ui, rect);
     ui.add_space(ROW_GAP);
 }
 
