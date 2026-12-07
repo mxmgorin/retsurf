@@ -502,7 +502,7 @@ pub(super) fn grouped_row_list_above(
     panel(ctx, id, screen, |ui| {
         ui.label(
             egui::RichText::new(title)
-                .color(palette().accent)
+                .color(palette().heading)
                 .size(text_size(ROW_FONT))
                 .strong(),
         );

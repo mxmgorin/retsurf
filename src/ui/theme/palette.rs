@@ -15,6 +15,8 @@ pub struct Palette {
     pub panel: Color32,
     /// Secondary / label text: hints, dates, statuses, mouse-only actions.
     pub dim: Color32,
+    /// A heading over a group of rows.
+    pub heading: Color32,
     /// Backdrop under something that blocks: what it covers reads as inactive.
     pub scrim: Color32,
     /// A refused or destructive action: the success accent cannot read as either.
@@ -106,6 +108,7 @@ impl Palette {
             accent,
             panel,
             dim,
+            heading,
             scrim,
             warn,
             background,
@@ -155,6 +158,7 @@ impl Palette {
             ("accent", accent),
             ("panel", panel),
             ("dim", dim),
+            ("heading", heading),
             ("scrim", scrim),
             ("warn", warn),
             ("background", background),
@@ -362,6 +366,7 @@ const ROLES: &[Role] = &[
         CONTROL_CONTRAST,
     ),
     read_over("frame", Rule::Same("accent"), "panel", CONTROL_CONTRAST),
+    role("heading", Rule::Same("accent")),
     read_over(
         "on_accent",
         Rule::Derive(|r, _| {

@@ -203,7 +203,7 @@ fn heading(ui: &mut egui::Ui, title: &str) {
     ui.add_space(10.0);
     ui.label(
         egui::RichText::new(title)
-            .color(palette().accent)
+            .color(palette().heading)
             .strong()
             .size(text_size(13.0)),
     );
@@ -367,7 +367,7 @@ fn add_controls(
                     ui.add_space(6.0);
                     ui.label(
                         egui::RichText::new(*name)
-                            .color(palette().accent)
+                            .color(palette().heading)
                             .strong()
                             .size(text_size(13.0)),
                     );
@@ -444,7 +444,7 @@ fn add_engines(
     };
     ui.label(
         egui::RichText::new(title)
-            .color(palette().accent)
+            .color(palette().heading)
             .strong()
             .size(text_size(13.0)),
     );
@@ -622,7 +622,7 @@ pub(super) fn add_settings(
                     ui.add_space(6.0);
                     ui.label(
                         egui::RichText::new(field.cat)
-                            .color(palette().accent)
+                            .color(palette().heading)
                             .strong()
                             .size(text_size(13.0)),
                     );

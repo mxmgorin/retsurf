@@ -155,6 +155,7 @@ too faint are reported.
 | `cap` | Button names in button hints |
 | `ink` | Text on Home |
 | `frame` | Box-line frames |
+| `heading` | Group headings in Settings |
 | `on_accent` | Text on the accent: hint codes, the selection bar |
 | `warn` | Warnings and actions that delete |
 | `scrim` | Shade behind dialogs |
