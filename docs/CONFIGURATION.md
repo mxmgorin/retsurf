@@ -68,7 +68,7 @@ theme = "modern"           # "modern", "retro" (text mode: VGA font, box-line fr
                            # or the id of a themes/<id>.toml (see THEMES.md)
 color_scheme = "dusk"      # one of the theme's: modern has "dusk" (plum), "night", "oled" (black),
                            # "sand" (light), "dmg" (Game Boy green); retro has "surf" (brand teal
-                           # and coral), "amber", "dos" (white on blue) and "green"
+                           # and coral), "amber", "dos" (cyan on blue) and "green"
 scale = 1.0                # UI size, 0.6 to 1.6
 toolbar_position = "top"   # "top" or "bottom"
 toolbar_autohide = false   # hide on scroll down, show on scroll up

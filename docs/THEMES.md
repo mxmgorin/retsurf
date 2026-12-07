@@ -18,7 +18,7 @@ them in Settings > Interface > Theme and Color scheme, or with `[interface] them
 | `dmg` | The original Game Boy's four greens |
 | `surf` | The brand's teal and coral on its dark slate |
 | `amber` | An amber monochrome monitor |
-| `dos` | DOS: white and cyan on blue |
+| `dos` | DOS: cyan on blue, as in Norton Commander |
 | `green` | A green monochrome monitor |
 
 The built-ins' files are in [`resources/themes`](../resources/themes).
@@ -165,7 +165,7 @@ too faint are reported.
 | --- | --- |
 | `warm` | The sun and the warm end of the name |
 | `sun_top` | The top of the sun |
-| `far_wave`, `mid_wave` | The far and middle waves; the near one is `accent` |
+| `far_wave`, `mid_wave` | The far and middle waves of the `art` logo; the near one and all `block` logo waves are `accent`. `far_wave` also shadows the `block` logo and outlines the cursor |
 | `sea` | The sea under the waves |
 | `sun_drop` | How low the sun sits, as a share of its size; below `0` it rises |
 
