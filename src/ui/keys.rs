@@ -5,6 +5,7 @@
 
 use super::theme::{cell, corner, palette, style, text_size};
 use egui_sdl2::egui;
+use egui_sdl2::egui::emath::GuiRounding as _;
 
 /// Type size of a button-hint row.
 pub(super) const BUTTON_HINT_FONT: f32 = 13.0;
@@ -31,13 +32,50 @@ pub(super) fn key_cap(ui: &mut egui::Ui, key: &str, size: f32) {
         true => painter.circle_filled(rect.center(), radius, palette().cap),
         false => painter.rect_filled(rect, corner(radius), palette().cap),
     };
-    painter.text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        key,
-        egui::FontId::proportional(text_size(size * CAP_FONT)),
+    if cell().is_none() {
+        painter.text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            key,
+            cap_font(size),
+            palette().background,
+        );
+        return;
+    }
+    // A cell face leaves blank rows and a column in its cell: centre the ink.
+    let label = cap_label(ui, key, size);
+    let at = rect.center() - ink(&label).center().to_vec2();
+    painter.galley(
+        at.round_to_pixels(painter.pixels_per_point()),
+        label,
         palette().background,
     );
+}
+
+/// A cap's label type at `size`.
+fn cap_font(size: f32) -> egui::FontId {
+    egui::FontId::proportional(text_size(size * CAP_FONT))
+}
+
+/// `key` laid out as a cap's label at `size`.
+fn cap_label(ui: &egui::Ui, key: &str, size: f32) -> std::sync::Arc<egui::Galley> {
+    ui.painter()
+        .layout_no_wrap(key.to_owned(), cap_font(size), palette().background)
+}
+
+/// The box `galley`'s glyphs ink, in its own coordinates; all of it when nothing inks.
+fn ink(galley: &egui::Galley) -> egui::Rect {
+    galley
+        .rows
+        .iter()
+        .flat_map(|row| row.glyphs.iter().map(move |glyph| (row.pos, glyph)))
+        .filter(|(_, glyph)| !glyph.uv_rect.is_nothing())
+        .map(|(row, glyph)| {
+            let min = row + glyph.pos.to_vec2() + glyph.uv_rect.offset;
+            egui::Rect::from_min_size(min, glyph.uv_rect.size)
+        })
+        .reduce(egui::Rect::union)
+        .unwrap_or(galley.rect)
 }
 
 /// A one-glyph label gets a circle.
@@ -48,9 +86,16 @@ fn is_round(key: &str) -> bool {
 /// The size [`key_cap`] takes.
 pub(super) fn cap_size(ui: &egui::Ui, key: &str, size: f32) -> egui::Vec2 {
     if let Some(cell) = cell() {
-        // Half a cell of air either side, so a one-glyph cap comes out square.
-        let width = text_width(ui, key, size * CAP_FONT) + cell.x;
-        return egui::vec2(width, text_size(size));
+        let label = cap_label(ui, key, size);
+        // Half a cell of air either side, a face pixel less where it would split unevenly.
+        let px = text_size(size * CAP_FONT) / cell.y;
+        let air = label.size().x + cell.x - ink(&label).width();
+        let trim = if (air / px).round() as i32 % 2 == 1 {
+            px
+        } else {
+            0.0
+        };
+        return egui::vec2(label.size().x + cell.x - trim, text_size(size));
     }
     let height = size * CAP_HEIGHT;
     let width = match is_round(key) {
