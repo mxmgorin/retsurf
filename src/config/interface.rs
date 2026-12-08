@@ -14,6 +14,18 @@ pub struct InterfaceConfig {
     pub theme: String,
     /// The theme's colors: the id of one of its color schemes.
     pub color_scheme: String,
+    /// Corner rounding over the theme's.
+    pub corners: CornerMode,
+    /// How a selection reads, over the theme's.
+    pub selection: SelectionMode,
+    /// The pad cursor's shape, over the theme's.
+    pub cursor: CursorMode,
+    /// The drawers' opacity over the page, over the theme's.
+    pub drawer_opacity: DrawerOpacity,
+    /// Site icons on tabs, bookmarks, history and Home: off, or drawn as the
+    /// theme draws them or in a style of their own. Servo fetches them either
+    /// way; shown, a 32 px copy is kept per tab and per host.
+    pub page_icons: PageIconMode,
     /// How long the virtual cursor stays visible after the last movement, in ms.
     /// It hides when idle (nothing to hover) but lingers so you can see where it
     /// landed before clicking.
@@ -24,10 +36,6 @@ pub struct InterfaceConfig {
     /// over the page on either edge: a strip that came and went would resize the
     /// web view, reflowing the page mid-scroll.
     pub toolbar_autohide: bool,
-    /// Site icons on tabs, bookmarks, history and Home: off, or drawn as the
-    /// theme draws them or in a style of their own. Servo fetches them either
-    /// way; shown, a 32 px copy is kept per tab and per host.
-    pub page_icons: PageIconMode,
     /// Name what the buttons do at the foot of the Hub, the settings, the
     /// Home and the edge drawers, and the shoulders beside its filters.
     pub button_hints: bool,
@@ -42,18 +50,66 @@ impl Default for InterfaceConfig {
             scale: 1.0,
             theme: crate::ui::theme::DEFAULT.to_string(),
             color_scheme: crate::ui::theme::DEFAULT_SCHEME.to_string(),
+            corners: CornerMode::Theme,
+            selection: SelectionMode::Theme,
+            cursor: CursorMode::Theme,
+            drawer_opacity: DrawerOpacity::Theme,
+            page_icons: PageIconMode::Theme,
             cursor_linger_ms: 1500,
             toolbar_position: ToolbarPosition::Top,
             toolbar_autohide: false,
-            page_icons: PageIconMode::Theme,
             button_hints: true,
             tab_layout: TabLayout::List,
         }
     }
 }
 
+pub use corner_mode::CornerMode;
+pub use cursor_mode::CursorMode;
 pub use page_icon_mode::PageIconMode;
+pub use selection_mode::SelectionMode;
 pub use tab_layout::TabLayout;
+
+/// The drawers' opacity: the theme's, or its own share of full. Written as
+/// [`Self::THEME`] or the share; any other value reads as the theme's.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum DrawerOpacity {
+    #[default]
+    Theme,
+    Share(f32),
+}
+
+impl DrawerOpacity {
+    /// [`DrawerOpacity::Theme`] as the file spells it.
+    pub const THEME: &str = "theme";
+
+    /// The share this puts over the theme's; `None` keeps the theme's.
+    pub fn share(self) -> Option<f32> {
+        match self {
+            Self::Theme => None,
+            Self::Share(share) => Some(share),
+        }
+    }
+}
+
+impl Serialize for DrawerOpacity {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Theme => s.serialize_str(Self::THEME),
+            Self::Share(share) => s.serialize_f32(*share),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for DrawerOpacity {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Ok(match toml::Value::deserialize(d)? {
+            toml::Value::Float(share) => Self::Share(share as f32),
+            toml::Value::Integer(share) => Self::Share(share as f32),
+            _ => Self::Theme,
+        })
+    }
+}
 
 // Own modules: a file holds one `token_enum!`, whose tests take a fixed name.
 mod page_icon_mode {
@@ -99,6 +155,109 @@ mod page_icon_mode {
     }
 }
 
+mod corner_mode {
+    use crate::config::token_enum::token_enum;
+
+    token_enum! {
+        /// Corner rounding: the theme's, square, or as each element is designed.
+        /// An unknown value falls back to `Theme`.
+        pub enum CornerMode {
+            default Theme;
+            Theme => "theme", "Theme",
+            Square => "square", "Square",
+            Round => "round", "Round",
+        }
+    }
+
+    impl CornerMode {
+        /// The share of the designed radius this puts over the theme's; `None`
+        /// keeps the theme's.
+        pub fn share(self) -> Option<f32> {
+            match self {
+                Self::Theme => None,
+                Self::Square => Some(0.0),
+                Self::Round => Some(1.0),
+            }
+        }
+    }
+}
+
+mod selection_mode {
+    use crate::config::token_enum::token_enum;
+    use crate::ui::theme::Selection;
+
+    token_enum! {
+        /// How a selection reads: the theme's, or one of its own. An unknown
+        /// value falls back to `Theme`.
+        pub enum SelectionMode {
+            default Theme;
+            Theme => "theme", "Theme",
+            /// Tinted and outlined.
+            Wash => "wash", "Wash",
+            /// A solid bar.
+            Bar => "bar", "Bar",
+        }
+    }
+
+    impl SelectionMode {
+        /// The selection this puts over the theme's; `None` keeps the theme's.
+        pub fn style(self) -> Option<Selection> {
+            match self {
+                Self::Theme => None,
+                Self::Wash => Some(Selection::Wash),
+                Self::Bar => Some(Selection::Bar),
+            }
+        }
+    }
+
+    impl From<Selection> for SelectionMode {
+        fn from(selection: Selection) -> Self {
+            match selection {
+                Selection::Wash => Self::Wash,
+                Selection::Bar => Self::Bar,
+            }
+        }
+    }
+}
+
+mod cursor_mode {
+    use crate::config::token_enum::token_enum;
+    use crate::ui::theme::Cursor;
+
+    token_enum! {
+        /// The pad cursor's shape: the theme's, or one of its own. An unknown
+        /// value falls back to `Theme`.
+        pub enum CursorMode {
+            default Theme;
+            Theme => "theme", "Theme",
+            /// Clicks at its center.
+            Disc => "disc", "Disc",
+            /// Clicks at its tip.
+            Arrow => "arrow", "Arrow",
+        }
+    }
+
+    impl CursorMode {
+        /// The shape this puts over the theme's; `None` keeps the theme's.
+        pub fn style(self) -> Option<Cursor> {
+            match self {
+                Self::Theme => None,
+                Self::Disc => Some(Cursor::Disc),
+                Self::Arrow => Some(Cursor::Arrow),
+            }
+        }
+    }
+
+    impl From<Cursor> for CursorMode {
+        fn from(cursor: Cursor) -> Self {
+            match cursor {
+                Cursor::Disc => Self::Disc,
+                Cursor::Arrow => Self::Arrow,
+            }
+        }
+    }
+}
+
 mod tab_layout {
     use crate::config::token_enum::token_enum;
 
@@ -125,5 +284,31 @@ token_enum! {
         /// At the bottom of the window, below the page — handy when the device's
         /// face buttons sit low and a top bar is a reach.
         Bottom => "bottom", "Bottom",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drawer_opacity_reads_the_theme_word_or_a_share() {
+        let read = |text: &str| {
+            toml::from_str::<InterfaceConfig>(text)
+                .expect("one bad key keeps the parse")
+                .drawer_opacity
+        };
+        assert_eq!(read("drawer_opacity = \"theme\""), DrawerOpacity::Theme);
+        assert_eq!(read("drawer_opacity = 0.8"), DrawerOpacity::Share(0.8));
+        assert_eq!(read("drawer_opacity = 1"), DrawerOpacity::Share(1.0));
+        assert_eq!(read("drawer_opacity = true"), DrawerOpacity::Theme);
+        for opacity in [DrawerOpacity::Theme, DrawerOpacity::Share(0.7)] {
+            let config = InterfaceConfig {
+                drawer_opacity: opacity,
+                ..InterfaceConfig::default()
+            };
+            let text = toml::to_string(&config).expect("serializes");
+            assert_eq!(read(&text), opacity, "{text}");
+        }
     }
 }

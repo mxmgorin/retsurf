@@ -56,6 +56,12 @@ pub const SCALE: FloatBounds = FloatBounds {
 /// Both the settings step and the grid the zoom snaps to: a press that landed
 /// back on the zoom it left would do nothing.
 pub const SCALE_STEP: f64 = 0.05;
+/// A share of full opacity.
+pub const DRAWER_OPACITY: FloatBounds = FloatBounds {
+    min: 0.0,
+    max: 1.0,
+    default: 1.0,
+};
 pub const CURSOR_LINGER_MS: IntBounds = IntBounds {
     min: 0,
     max: 10_000,

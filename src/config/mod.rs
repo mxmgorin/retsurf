@@ -54,7 +54,10 @@ pub use experimental::{ExperimentalConfig, ExperimentalPreset};
 pub use game_mode::{GameModeConfig, Scaling};
 pub use history::HistoryConfig;
 pub use home::{HomeBookmarksConfig, HomeConfig, HomeLayout, HomeSearch, HomeSize, HomeSort};
-pub use interface::{InterfaceConfig, PageIconMode, TabLayout, ToolbarPosition};
+pub use interface::{
+    CornerMode, CursorMode, DrawerOpacity, InterfaceConfig, PageIconMode, SelectionMode, TabLayout,
+    ToolbarPosition,
+};
 pub use osk::{OskConfig, OskStyle};
 pub use pad_layout::{Face, FaceLabels, FacePlaces, PadLayout};
 pub use paths::{cache_dir, data_dir, device_scale, servo_data_dir};
@@ -176,6 +179,9 @@ impl AppConfig {
             b::MAX_FPS,
         );
         fix_f32("interface.scale", &mut self.interface.scale, b::SCALE);
+        if let DrawerOpacity::Share(share) = &mut self.interface.drawer_opacity {
+            fix_f32("interface.drawer_opacity", share, b::DRAWER_OPACITY);
+        }
         fix_u64(
             "interface.cursor_linger_ms",
             &mut self.interface.cursor_linger_ms,

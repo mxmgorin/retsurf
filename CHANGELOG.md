@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Color schemes (Settings > Interface > Color scheme): each theme has its own; Modern has Dusk, Night, OLED, Sand and DMG
 - Your own themes and color schemes: `themes/<id>.toml` in the data directory, adding to a built-in or starting from one ([Themes](docs/THEMES.md))
 - `--check-theme FILE` prints the problems in a theme file
+- Settings > Interface > Look: Corners, Selection, Cursor and Drawer opacity over the theme's own (`[interface] corners`, `selection`, `cursor`, `drawer_opacity`)
 - Intro at a start: the pad's layout and its A button, the theme, color scheme, interface scale and page theme, and the main controls; each card shows once, and deleting `intro` in the data directory shows them all again
 
 ### Changed

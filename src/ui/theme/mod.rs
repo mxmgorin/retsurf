@@ -38,6 +38,10 @@ struct Theme {
 /// The user's choices that win over a theme's style.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Overrides {
+    pub corners: Option<f32>,
+    pub selection: Option<Selection>,
+    pub cursor: Option<Cursor>,
+    pub drawer_opacity: Option<f32>,
     pub page_icons: Option<PageIconStyle>,
 }
 
@@ -57,9 +61,18 @@ pub struct Applied {
 pub fn set(theme: &str, scheme: &str, overrides: Overrides) -> Applied {
     let loaded = file::load(theme, scheme);
     let mut style = loaded.style.clone();
-    if let Some(page_icons) = overrides.page_icons {
-        style.page_icons = page_icons;
-    }
+    let Overrides {
+        corners,
+        selection,
+        cursor,
+        drawer_opacity,
+        page_icons,
+    } = overrides;
+    style.corners = corners.unwrap_or(style.corners);
+    style.selection = selection.unwrap_or(style.selection);
+    style.cursor = cursor.unwrap_or(style.cursor);
+    style.drawer_opacity = drawer_opacity.unwrap_or(style.drawer_opacity);
+    style.page_icons = page_icons.unwrap_or(style.page_icons);
     let theme = Theme {
         style,
         own: loaded.style,

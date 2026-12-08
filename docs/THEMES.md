@@ -4,6 +4,9 @@ A theme sets how the browser's own screens look; its color schemes set their col
 them in Settings > Interface > Theme and Color scheme, or with `[interface] theme` and
 `color_scheme` ([configuration](CONFIGURATION.md)).
 
+The same group has Corners, Selection, Cursor, Drawer opacity and Page icons: any value but
+Theme wins over the theme's own.
+
 | Theme | Look | Color schemes |
 | --- | --- | --- |
 | `modern` | Rounded panels in a proportional font | `dusk` (default), `night`, `oled`, `sand`, `dmg` |

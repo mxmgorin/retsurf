@@ -69,10 +69,14 @@ theme = "modern"           # "modern", "retro" (text mode: VGA font, box-line fr
 color_scheme = "dusk"      # one of the theme's: modern has "dusk" (plum), "night", "oled" (black),
                            # "sand" (light), "dmg" (Game Boy green); retro has "surf" (brand teal
                            # and coral), "amber", "dos" (cyan on blue) and "green"
+corners = "theme"          # "theme", "square" or "round"
+selection = "theme"        # selected row: "theme", "wash" (tinted and outlined) or "bar" (solid)
+cursor = "theme"           # pad cursor: "theme", "disc" or "arrow"
+drawer_opacity = "theme"   # Quick Tabs and Quick Access over the page: "theme" or 0 to 1
+page_icons = "theme"       # site icons in tabs, bookmarks, history and Home: "off", "theme", "color" or "mono"
 scale = 1.0                # UI size, 0.6 to 1.6
 toolbar_position = "top"   # "top" or "bottom"
 toolbar_autohide = false   # hide on scroll down, show on scroll up
-page_icons = "theme"       # site icons in tabs, bookmarks, history and Home: "off", "theme", "color" or "mono"
 button_hints = true        # name what the buttons do in the Hub, Settings, Home, Quick Access and Quick Tabs
 tab_layout = "list"        # open tabs in the Hub: "list" (rows) or "grid" (cards with a picture of each page)
 cursor_linger_ms = 1500    # how long the cursor stays visible after moving

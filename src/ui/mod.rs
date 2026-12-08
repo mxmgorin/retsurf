@@ -83,6 +83,10 @@ pub fn set_theme(interface: &InterfaceConfig) -> Vec<String> {
 /// The `[interface]` choices that win over the theme's style.
 fn theme_overrides(interface: &InterfaceConfig) -> theme::Overrides {
     theme::Overrides {
+        corners: interface.corners.share(),
+        selection: interface.selection.style(),
+        cursor: interface.cursor.style(),
+        drawer_opacity: interface.drawer_opacity.share(),
         page_icons: interface.page_icons.style(),
     }
 }

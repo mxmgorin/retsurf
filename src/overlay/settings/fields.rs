@@ -6,9 +6,10 @@
 
 use super::SettingsSection;
 use crate::config::{
-    bounds, js_preset, AppConfig, Brand, Channel, ExperimentalPreset, HomeLayout, HomeSearch,
-    HomeSize, HomeSort, MemoryProfile, OskStyle, PadLayout, PageIconMode, PageTheme, Scaling,
-    ShaderResolution, StickRole, TabLayout, TextureFilter, TextureLimit, ToolbarPosition,
+    bounds, js_preset, AppConfig, Brand, Channel, CornerMode, CursorMode, DrawerOpacity,
+    ExperimentalPreset, HomeLayout, HomeSearch, HomeSize, HomeSort, MemoryProfile, OskStyle,
+    PadLayout, PageIconMode, PageTheme, Scaling, SelectionMode, ShaderResolution, StickRole,
+    TabLayout, TextureFilter, TextureLimit, ToolbarPosition,
 };
 use crate::overlay::drawer::Modes;
 use crate::platform::render::shaders;
@@ -496,6 +497,127 @@ fn page_icons_label(value: &str) -> String {
     }
 }
 
+/// A choice row's options from a `token_enum!`'s `CHOICES`, each under `label`.
+fn listed(choices: &[(&str, &str)], label: fn(&str) -> String) -> Vec<(String, String)> {
+    choices
+        .iter()
+        .map(|(_, token)| (label(token), token.to_string()))
+        .collect()
+}
+
+/// A Theme value's label, naming what the theme in force sets.
+fn theme_own(own: &str) -> String {
+    format!("Theme ({own})")
+}
+
+/// Corners: the theme's, square or round.
+const CORNERS: Kind = Kind::Choice {
+    opts: Opts::Listed {
+        list: |_| listed(CornerMode::CHOICES, corners_label),
+        label: |_, v| corners_label(v),
+    },
+    get: |c| c.interface.corners.as_str().to_string(),
+    set: |c, v| c.interface.corners = CornerMode::from_value(v),
+};
+
+/// How the corner mode `value` reads; a theme's rounding between square and
+/// round as a percentage of round.
+fn corners_label(value: &str) -> String {
+    let mode = CornerMode::from_value(value);
+    if mode != CornerMode::Theme {
+        return mode.label().to_string();
+    }
+    let share = theme::own_style().corners;
+    let own = [CornerMode::Square, CornerMode::Round]
+        .into_iter()
+        .find(|mode| mode.share() == Some(share))
+        .map_or_else(|| percent(share), |mode| mode.label().to_string());
+    theme_own(&own)
+}
+
+/// Selection: the theme's, a wash or a bar.
+const SELECTION: Kind = Kind::Choice {
+    opts: Opts::Listed {
+        list: |_| listed(SelectionMode::CHOICES, selection_label),
+        label: |_, v| selection_label(v),
+    },
+    get: |c| c.interface.selection.as_str().to_string(),
+    set: |c, v| c.interface.selection = SelectionMode::from_value(v),
+};
+
+fn selection_label(value: &str) -> String {
+    match SelectionMode::from_value(value) {
+        SelectionMode::Theme => {
+            theme_own(SelectionMode::from(theme::own_style().selection).label())
+        }
+        mode => mode.label().to_string(),
+    }
+}
+
+/// The pad cursor: the theme's, a disc or an arrow.
+const CURSOR: Kind = Kind::Choice {
+    opts: Opts::Listed {
+        list: |_| listed(CursorMode::CHOICES, cursor_label),
+        label: |_, v| cursor_label(v),
+    },
+    get: |c| c.interface.cursor.as_str().to_string(),
+    set: |c, v| c.interface.cursor = CursorMode::from_value(v),
+};
+
+fn cursor_label(value: &str) -> String {
+    match CursorMode::from_value(value) {
+        CursorMode::Theme => theme_own(CursorMode::from(theme::own_style().cursor).label()),
+        mode => mode.label().to_string(),
+    }
+}
+
+/// The drawer row's step from full opacity down, in percent.
+const DRAWER_OPACITY_STEP: u32 = 10;
+/// The least opacity the drawer row offers, in percent: below it rows lose to a
+/// busy page.
+const DRAWER_OPACITY_LEAST: u32 = 60;
+/// Percentage points in a whole.
+const PERCENT: f32 = 100.0;
+
+/// Drawer opacity: the theme's, or a share of full in steps.
+const DRAWER_OPACITY: Kind = Kind::Choice {
+    opts: Opts::Listed {
+        list: |_| {
+            let full = (bounds::DRAWER_OPACITY.max as f32 * PERCENT) as u32;
+            let steps = (DRAWER_OPACITY_LEAST..=full)
+                .rev()
+                .step_by(DRAWER_OPACITY_STEP as usize);
+            std::iter::once(DrawerOpacity::THEME.to_string())
+                .chain(steps.map(|pct| pct.to_string()))
+                .map(|token| (drawer_opacity_label(&token), token))
+                .collect()
+        },
+        label: |_, v| drawer_opacity_label(v),
+    },
+    get: |c| match c.interface.drawer_opacity {
+        DrawerOpacity::Theme => DrawerOpacity::THEME.to_string(),
+        DrawerOpacity::Share(share) => format!("{:.0}", share * PERCENT),
+    },
+    set: |c, v| {
+        c.interface.drawer_opacity = match v.parse::<f32>() {
+            Ok(pct) => DrawerOpacity::Share(pct / PERCENT),
+            Err(_) => DrawerOpacity::Theme,
+        }
+    },
+};
+
+fn drawer_opacity_label(value: &str) -> String {
+    match value.parse::<f32>() {
+        Ok(pct) => percent(pct / PERCENT),
+        Err(_) => theme_own(&percent(theme::own_style().drawer_opacity)),
+    }
+}
+
+/// `share` of full as a whole percentage.
+fn percent(share: f32) -> String {
+    format!("{:.0}%", share * PERCENT)
+}
+
 /// Home's bookmark filter; a tag set in the file shows verbatim and
 /// cycles back into the list when adjusted.
 const HOME_FILTER: Kind = Kind::Choice {
@@ -571,12 +693,17 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Browser,  "Experimental", "Async clipboard",       flag!(experimental.async_clipboard), false),
     f(S::Browser,  "Experimental", "Permissions",           flag!(experimental.permissions), false),
 
-    f(S::Interface, "Interface",  "Theme",                  THEME, false),
-    f(S::Interface, "Interface",  "Color scheme",           COLOR_SCHEME, false),
+    f(S::Interface, "Look",       "Theme",                  THEME, false),
+    f(S::Interface, "Look",       "Color scheme",           COLOR_SCHEME, false),
+    f(S::Interface, "Look",       "Corners",                CORNERS, false),
+    f(S::Interface, "Look",       "Selection",              SELECTION, false),
+    f(S::Interface, "Look",       "Cursor",                 CURSOR, false),
+    f(S::Interface, "Look",       "Drawer opacity",         DRAWER_OPACITY, false),
+    f(S::Interface, "Look",       "Page icons",             PAGE_ICONS, false),
+
     f(S::Interface, "Interface",  "Interface scale",        float!(interface.scale as f32, bounds::SCALE, bounds::SCALE_STEP, 2), false),
     f(S::Interface, "Interface",  "Toolbar position",       choice!(interface.toolbar_position: ToolbarPosition), false),
     f(S::Interface, "Interface",  "Auto-hide toolbar",      flag!(interface.toolbar_autohide), false),
-    f(S::Interface, "Interface",  "Page icons",             PAGE_ICONS, false),
     f(S::Interface, "Interface",  "Button hints",           flag!(interface.button_hints), false),
     f(S::Interface, "Interface",  "Tab layout",             choice!(interface.tab_layout: TabLayout), false),
     f(S::Interface, "Interface",  "Cursor linger (ms)",     int!(interface.cursor_linger_ms as u64, bounds::CURSOR_LINGER_MS, 100), false),
