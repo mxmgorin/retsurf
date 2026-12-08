@@ -23,6 +23,7 @@ use crate::overlay::drawer::Drawer;
 use crate::overlay::home::Home;
 use egui_phosphor::bold;
 use egui_sdl2::egui;
+use egui_sdl2::egui::emath::GuiRounding as _;
 
 /// Typeface for the Home body text: the UI face or `Hack`; swap the call
 /// below to flip between them. The wordmark stays on Hack via [`wordmark`]
@@ -584,7 +585,8 @@ fn add_search_bar(
     // Selected with frames, the bar is boxed in the frame line instead.
     let boxed = selected && theme::style().frames == theme::Frames::Single;
     let stroke = match (boxed, selected) {
-        (true, _) => egui::Stroke::NONE,
+        // Unpainted: the box's lines take its place, and its room.
+        (true, _) => egui::Stroke::new(theme::BOX_UPRIGHT, egui::Color32::TRANSPARENT),
         (false, true) => egui::Stroke::new(BAR_STROKE, palette().accent),
         (false, false) => egui::Stroke::new(LINE_W, palette().border),
     };
@@ -598,6 +600,9 @@ fn add_search_bar(
         ui.set_width(inner_w);
         ui.set_height(BAR_H);
         ui.horizontal_centered(|ui| {
+            // One gap throughout: an edge button sits as far from the frame as
+            // from its divider.
+            ui.spacing_mut().item_spacing.x = BAR_MARGIN_X as f32;
             if buttons {
                 drawer_button(ui, Drawer::QuickTabs, commands);
                 divider(ui);
@@ -617,7 +622,7 @@ fn add_search_bar(
         });
     });
     if boxed {
-        theme::frame_box(ui.painter(), bar.response.rect);
+        theme::frame_edge(ui.painter(), bar.response.rect);
     }
     keep_visible(ui, bar.response.id, bar.response.rect, selected);
 }
@@ -640,9 +645,13 @@ fn drawer_button(ui: &mut egui::Ui, drawer: Drawer, commands: &mut Vec<AppComman
     } else {
         palette().ink
     };
-    let center = egui::Align2::CENTER_CENTER;
-    ui.painter()
-        .text(rect.center(), center, icon, font(FIELD_FONT), color);
+    // An icon's ink sits off centre in its glyph box: centre the ink.
+    let galley = ui
+        .painter()
+        .layout_no_wrap(icon.to_string(), font(FIELD_FONT), color);
+    let at = rect.center() - keys::ink(&galley).center().to_vec2();
+    let ppp = ui.painter().pixels_per_point();
+    ui.painter().galley(at.round_to_pixels(ppp), galley, color);
     if resp.clicked() {
         commands.push(AppCommand::Drawer(DrawerAction::Toggle(drawer)));
     }

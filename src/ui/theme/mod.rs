@@ -214,7 +214,7 @@ pub const HARD_SHADOW: egui::Shadow = egui::Shadow {
 /// A frame line's inset from its box's edge, across and down. The upright lines
 /// are [`BOX_UPRIGHT`] wide, the level ones a point, as the VGA face draws them.
 const BOX_INSET: egui::Vec2 = egui::vec2(3.0, 5.0);
-const BOX_UPRIGHT: f32 = 2.0;
+pub const BOX_UPRIGHT: f32 = 2.0;
 
 /// Box `rect` in the style's frame line, in the palette's frame color; nothing
 /// without frames.
@@ -236,6 +236,11 @@ pub fn frame_box(painter: &egui::Painter, rect: egui::Rect) {
     for line in lines {
         painter.rect_filled(line, 0.0, palette().frame);
     }
+}
+
+/// [`frame_box`] with its lines on `rect`'s edge.
+pub fn frame_edge(painter: &egui::Painter, rect: egui::Rect) {
+    frame_box(painter, rect.expand2(BOX_INSET));
 }
 
 /// A divider as drawn, for the [`frame_box`] around it.

@@ -76,7 +76,7 @@ fn cap_label(ui: &egui::Ui, key: &str, size: f32) -> std::sync::Arc<egui::Galley
 }
 
 /// The box `galley`'s glyphs ink, in its own coordinates; all of it when nothing inks.
-fn ink(galley: &egui::Galley) -> egui::Rect {
+pub(super) fn ink(galley: &egui::Galley) -> egui::Rect {
     galley
         .rows
         .iter()
