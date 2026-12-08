@@ -381,6 +381,8 @@ pub struct AppUi {
     tab_layout: TabLayout,
     /// `[interface] theme` and `color_scheme`, as last applied.
     theme_id: (String, String),
+    /// The `[interface]` overrides of the theme's style, as last applied.
+    theme_overrides: theme::Overrides,
     /// The problems last reported with the theme's files.
     theme_problems: Vec<String>,
     /// Link-hint navigation state; the rects come from the browser.
@@ -475,6 +477,7 @@ impl AppUi {
             tab_thumbs: tab_thumbs::TabThumbs::default(),
             tab_layout: interface.tab_layout,
             theme_id: (interface.theme.clone(), interface.color_scheme.clone()),
+            theme_overrides: theme_overrides(interface),
             theme_problems: Vec::new(),
             home_config: home_config.clone(),
             home_pad: false,
@@ -804,7 +807,8 @@ impl AppUi {
     /// visuals, a new palette its visuals; the brand images redraw on their next use.
     pub fn set_theme(&mut self, interface: &InterfaceConfig) {
         let (theme, scheme) = (&interface.theme, &interface.color_scheme);
-        let applied = theme::set(theme, scheme, theme_overrides(interface));
+        let overrides = theme_overrides(interface);
+        let applied = theme::set(theme, scheme, overrides);
         if applied.style {
             theme::apply(&self.egui_ctx);
         } else if applied.palette {
@@ -815,6 +819,24 @@ impl AppUi {
             self.report_theme(theme, &applied.problems);
         }
         self.theme_id = id;
+        self.theme_overrides = overrides;
+    }
+
+    /// Applies the theme edited in the open Settings draft once it differs from
+    /// the one last applied.
+    fn preview_theme(&mut self) {
+        let Some(interface) = self.settings.draft_interface() else {
+            return;
+        };
+        let (theme, scheme) = &self.theme_id;
+        if *theme == interface.theme
+            && *scheme == interface.color_scheme
+            && self.theme_overrides == theme_overrides(interface)
+        {
+            return;
+        }
+        let interface = interface.clone();
+        self.set_theme(&interface);
     }
 
     /// Log the problems with `theme`'s files and toast the first.
@@ -851,6 +873,8 @@ impl AppUi {
         if self.egui_ctx != *window.egui_ctx() {
             self.egui_ctx = window.egui_ctx().clone();
         }
+        // Before the pass: egui swaps in new fonts only as one begins.
+        self.preview_theme();
         // Before the layout: every rect below is measured in the zoom in force.
         self.sync_scale(browser);
         // Before the idle wakes are scheduled: an ending mark adds one.

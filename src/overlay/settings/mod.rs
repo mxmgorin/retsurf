@@ -250,6 +250,12 @@ impl Settings {
         self.draft().map(|draft| &draft.config.update)
     }
 
+    /// The draft's `[interface]` while the overlay is open; `None` once closed.
+    #[inline]
+    pub fn draft_interface(&self) -> Option<&crate::config::InterfaceConfig> {
+        self.draft().map(|draft| &draft.config.interface)
+    }
+
     /// The focused row, flattened for the renderer: the Controls cursor, a
     /// [`fields::FIELDS`] index, or an About row — the section says which.
     #[inline]

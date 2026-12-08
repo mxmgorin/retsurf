@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Quick Tabs and Quick Access: no sun and waves at the bottom
+- Settings > Interface > Look: theme, color scheme and the other Look rows apply at once, with Settings still open
 - Quick Access: Theme reads Page theme
 - `[interface] page_icons` is `off`, `theme`, `color` or `mono` (Settings > Interface > Page icons); `true` and `false` reset to `theme`
 - `[interface] theme` is `modern` or `retro`, and Dusk, Night, OLED, Sand and DMG are its `color_scheme`; a theme set to one of those resets to Modern in Dusk
