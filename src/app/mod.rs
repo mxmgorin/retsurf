@@ -9,7 +9,7 @@ mod router;
 
 use crate::command::{
     AppCommand, DrawerAction, GameInputMapsAction, GameMapEditAction, HomeAction, HubAction,
-    InputCommand, PromptAction, SettingsAction, UpdateNoticeAction,
+    InputCommand, IntroAction, PromptAction, SettingsAction, UpdateNoticeAction,
 };
 
 use crate::browser::{AppBrowser, Favicon, LocalSite};
@@ -284,6 +284,10 @@ impl App {
         // Before the page loads: a game sizes its canvas once.
         if game_mode && !self.browser.in_game_mode() {
             self.enter_game_mode(&mut commands);
+        }
+        // A launch that names its page or its mode wants that first.
+        if first.is_none() && !game_mode {
+            self.open_intro();
         }
         // Throttled background check for a newer build (`[update] auto_check`); its
         // result surfaces via the toolbar update chip, never a blocking prompt.

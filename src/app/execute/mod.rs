@@ -7,6 +7,7 @@
 mod bookmarks;
 pub(super) use bookmarks::SiteSeen;
 mod game;
+mod intro;
 
 use super::{
     App, AppCommand, HomeAction, HubAction, InputCommand, PromptAction, SettingsAction,
@@ -75,6 +76,7 @@ impl App {
             },
             AppCommand::Settings(action) => self.settings_action(action, out),
             AppCommand::UpdateNotice(action) => self.update_notice_action(action, out),
+            AppCommand::Intro(action) => self.intro_action(action, out),
             AppCommand::Home(action) => self.home_action(action, out),
             AppCommand::UseSearchEngine(i) => self.use_search_engine(*i),
         };

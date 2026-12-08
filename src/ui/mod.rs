@@ -14,6 +14,7 @@ mod game_mode;
 mod hints;
 mod home;
 mod hub;
+mod intro;
 mod keys;
 mod labels;
 mod mark;
@@ -58,6 +59,7 @@ use crate::{
     overlay::hints::Hints,
     overlay::home::Home,
     overlay::hub::{Hub, Section},
+    overlay::intro::Intro,
     overlay::osk::Osk,
     overlay::prompt::Prompt,
     overlay::settings::Settings,
@@ -354,6 +356,7 @@ pub struct AppUi {
     pub update: Updater,
     /// The startup notice of what [`Updater::take_startup_offer`] found.
     pub update_notice: UpdateNotice,
+    pub intro: Intro,
     /// The Home overlay's selection / search-field state.
     pub home: Home,
     /// Whether the active tab is on Home (mirrored each frame from
@@ -461,6 +464,7 @@ impl AppUi {
             settings: Settings::new(),
             update: Updater::new(update),
             update_notice: UpdateNotice::default(),
+            intro: Intro::default(),
             home: Home::new(search_field(home_config.search)),
             home_active: false,
             page_icons: favicon::PageIcons::new(interface.page_icons.shown()),
@@ -1134,6 +1138,11 @@ impl AppUi {
                 if self.update_notice.visible() {
                     drop_egui_focus(ctx);
                     update_notice::add_update_notice(ctx, &self.update_notice, &update, commands);
+                }
+
+                if self.intro.visible() {
+                    drop_egui_focus(ctx);
+                    intro::add_intro(ctx, &self.intro, self.pad_layout, commands);
                 }
 
                 self.transients_built.cursor = false;

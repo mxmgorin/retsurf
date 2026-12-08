@@ -26,11 +26,23 @@ pub(super) const SHOULDERS: [&str; 2] = ["L1", "R1"];
 /// One button or key as a cap, its label at `size`.
 pub(super) fn key_cap(ui: &mut egui::Ui, key: &str, size: f32) {
     let (rect, _) = ui.allocate_exact_size(cap_size(ui, key, size), egui::Sense::hover());
+    paint_cap(ui, rect, key, size, palette().cap);
+}
+
+/// `key` as a cap of `fill` over `rect`, which [`cap_size`] sized; its label at
+/// `size` in the screen's background colour.
+pub(super) fn paint_cap(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    key: &str,
+    size: f32,
+    fill: egui::Color32,
+) {
     let painter = ui.painter();
     let radius = rect.height() / 2.0;
     match is_round(key) && style().corners == 1.0 {
-        true => painter.circle_filled(rect.center(), radius, palette().cap),
-        false => painter.rect_filled(rect, corner(radius), palette().cap),
+        true => painter.circle_filled(rect.center(), radius, fill),
+        false => painter.rect_filled(rect, corner(radius), fill),
     };
     if cell().is_none() {
         painter.text(

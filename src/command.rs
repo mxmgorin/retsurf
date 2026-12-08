@@ -10,6 +10,7 @@ use crate::overlay::hub::Section;
 use crate::overlay::osk::{OskCommand, PadInput};
 use crate::overlay::settings::SettingsSection;
 use crate::overlay::update_notice::Choice;
+use inputbind::Pad;
 
 #[derive(Clone)]
 pub enum AppCommand {
@@ -24,6 +25,8 @@ pub enum AppCommand {
     Input(InputCommand),
     Hub(HubAction),
     UpdateNotice(UpdateNoticeAction),
+    /// An action on the intro (see [`crate::overlay::intro`]).
+    Intro(IntroAction),
     ToggleBookmark,
     /// Put the caret in the address bar, with the keyboard up for a pad.
     FocusAddressBar,
@@ -57,6 +60,7 @@ impl AppCommand {
             | AppCommand::Input(_)
             | AppCommand::Prompt(_)
             | AppCommand::UpdateNotice(_)
+            | AppCommand::Intro(_)
             | AppCommand::Drawer(_)
             | AppCommand::GameInputMaps(_)
             | AppCommand::GameMapEdit(_) => true,
@@ -83,6 +87,7 @@ impl AppCommand {
             AppCommand::Browser(_)
             | AppCommand::Hub(_)
             | AppCommand::UpdateNotice(_)
+            | AppCommand::Intro(_)
             | AppCommand::ToggleBookmark
             | AppCommand::FocusAddressBar
             | AppCommand::CloseTab
@@ -244,6 +249,23 @@ pub enum UpdateNoticeAction {
     Choose(Choice),
     /// Dismiss, as Later does.
     Cancel,
+}
+
+/// Actions on the intro (see [`crate::overlay::intro`]).
+#[derive(Clone)]
+pub enum IntroAction {
+    /// On to the next card; past the last, finish.
+    Next,
+    /// Back a card; from the first, skip.
+    Back,
+    /// Close for good, keeping what was set.
+    Skip,
+    /// Focus row `index` of the card.
+    Select(usize),
+    /// Step the focused row's value by `dx`.
+    Adjust(i32),
+    /// A face button as the pad reports it, before any swap.
+    Face(Pad),
 }
 
 /// Actions on the Hub (Tabs / Bookmarks / History / Downloads).

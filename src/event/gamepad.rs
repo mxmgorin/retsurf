@@ -109,8 +109,8 @@ impl Gamepad {
     }
 
     /// The gesture machine pairs a held action's edges; this carries them through.
-    /// `settings_up`: whether the settings overlay holds focus, muting the actions
-    /// that do not fire there.
+    /// `settings_up`: whether an overlay muting like the settings holds focus,
+    /// muting the actions that do not fire there.
     fn dispatch(&mut self, settings_up: bool, commands: &mut Vec<AppCommand>) {
         let mut actions = std::mem::take(&mut self.actions);
         for &(action, edge) in &actions {

@@ -21,6 +21,8 @@ pub enum Focus {
     Osk,
     /// A modal page prompt (select picker / JS dialog) with no keyboard over it.
     Prompt,
+    /// The intro's cards, up until finished or skipped.
+    Intro,
     /// The startup notice of a newer build.
     UpdateNotice,
     /// The Hub (Tabs / Bookmarks / History / Downloads).
@@ -50,6 +52,7 @@ impl Focus {
             Focus::Drawer | Focus::GameInputMaps | Focus::GameMapEdit => true,
             Focus::Osk
             | Focus::Prompt
+            | Focus::Intro
             | Focus::UpdateNotice
             | Focus::Hub
             | Focus::Settings
@@ -64,6 +67,7 @@ impl Focus {
     pub fn takes_over(self) -> bool {
         match self {
             Focus::Settings
+            | Focus::Intro
             | Focus::UpdateNotice
             | Focus::Drawer
             | Focus::GameInputMaps
@@ -71,6 +75,27 @@ impl Focus {
             Focus::Osk | Focus::Prompt | Focus::Hub | Focus::Hints | Focus::Home | Focus::Page => {
                 false
             }
+        }
+    }
+
+    /// Overlays that let through only the actions that fire in the settings
+    /// (see [`Action::fires_in_settings`]). Exhaustive so a new variant must
+    /// place itself.
+    ///
+    /// [`Action::fires_in_settings`]: crate::event::bindings::Action::fires_in_settings
+    pub fn settings_actions_only(self) -> bool {
+        match self {
+            Focus::Settings | Focus::Intro => true,
+            Focus::Osk
+            | Focus::Prompt
+            | Focus::UpdateNotice
+            | Focus::Hub
+            | Focus::Drawer
+            | Focus::GameInputMaps
+            | Focus::GameMapEdit
+            | Focus::Hints
+            | Focus::Home
+            | Focus::Page => false,
         }
     }
 }
@@ -108,6 +133,8 @@ impl AppUi {
     fn focus_below_osk(&self) -> Focus {
         if self.prompt.visible() {
             Focus::Prompt
+        } else if self.intro.visible() {
+            Focus::Intro
         } else if self.update_notice.visible() {
             Focus::UpdateNotice
         } else if self.hub.visible {

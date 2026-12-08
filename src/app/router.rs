@@ -5,7 +5,7 @@
 
 use super::{
     App, AppCommand, DrawerAction, GameInputMapsAction, GameMapEditAction, HomeAction,
-    InputCommand, PromptAction, UpdateNoticeAction,
+    InputCommand, IntroAction, PromptAction, UpdateNoticeAction,
 };
 use crate::browser::BrowserCommand;
 use crate::command::Analog;
@@ -46,6 +46,11 @@ impl App {
                 Focus::Prompt => {
                     if *pressed {
                         out.push(AppCommand::Prompt(PromptAction::Activate));
+                    }
+                }
+                Focus::Intro => {
+                    if *pressed {
+                        out.push(AppCommand::Intro(IntroAction::Next));
                     }
                 }
                 Focus::UpdateNotice => {
@@ -96,6 +101,7 @@ impl App {
                     self.osk_input(PadInput::B, out);
                 }
                 Focus::Prompt => out.push(AppCommand::Prompt(PromptAction::Cancel)),
+                Focus::Intro => out.push(AppCommand::Intro(IntroAction::Back)),
                 Focus::UpdateNotice => {
                     out.push(AppCommand::UpdateNotice(UpdateNoticeAction::Cancel))
                 }
@@ -130,6 +136,7 @@ impl App {
                 // X is unused in settings (rows edit with A and Left/Right) and
                 // on Game Mode's screens (the keyboard has a row of its own).
                 Focus::Settings | Focus::UpdateNotice => {}
+                Focus::Intro => out.push(AppCommand::Intro(IntroAction::Skip)),
                 Focus::GameInputMaps => {}
                 // X sets a site's own value back to the global one, or closes a tab.
                 Focus::Drawer => out.push(AppCommand::Drawer(DrawerAction::Remove)),
@@ -171,6 +178,14 @@ impl App {
                     self.osk_input(PadInput::Nav(*dx, *dy), out);
                 }
                 Focus::Prompt => self.ui.prompt.move_sel(*dx, *dy),
+                // Up/Down moves between rows, Left/Right steps the focused value.
+                Focus::Intro => {
+                    if *dy != 0 {
+                        self.ui.intro.move_sel(*dy);
+                    } else if *dx != 0 {
+                        out.push(AppCommand::Intro(IntroAction::Adjust(*dx)));
+                    }
+                }
                 Focus::UpdateNotice => {
                     let state = self.ui.update.snapshot();
                     self.ui.update_notice.move_sel(*dx, &state);
@@ -215,7 +230,7 @@ impl App {
                 // Y on Home cycles the grid's sort.
                 Focus::Home => self.home_action(&HomeAction::StepSort(1), out),
                 Focus::Prompt | Focus::Settings => {}
-                Focus::UpdateNotice => {}
+                Focus::Intro | Focus::UpdateNotice => {}
                 Focus::Drawer | Focus::GameInputMaps | Focus::GameMapEdit => {}
                 Focus::Hints | Focus::Page => {
                     self.ui.hints_begin_collect();
@@ -235,7 +250,7 @@ impl App {
                     // No sections to switch here — and page navigation under one of
                     // Game Mode's screens would leave the game.
                     Focus::GameInputMaps | Focus::GameMapEdit => {}
-                    Focus::UpdateNotice => {}
+                    Focus::Intro | Focus::UpdateNotice => {}
                     // On Home they cycle the grid's filter.
                     Focus::Home => self.home_action(&HomeAction::StepFilter(*delta), out),
                     Focus::Osk | Focus::Prompt | Focus::Hints | Focus::Page => {

@@ -15,6 +15,7 @@ use crate::config::{js_preset, overlay, AppConfig, HomeSort};
 use crate::data::bookmarks::{self, Launch};
 use crate::overlay::drawer::{Drawer, Entry, HomeTile, OptionsRow, OptionsText};
 use crate::overlay::osk::OskCommand;
+use crate::overlay::settings::{self, Kind};
 use crate::ui::{bookmark_label, Toast};
 use egui_phosphor::bold;
 
@@ -191,6 +192,19 @@ impl App {
     pub(super) fn global_config(&self) -> Option<AppConfig> {
         let base = self.site_base.as_ref()?;
         Some(overlay::apply(&self.config, base, SITE_PATH))
+    }
+
+    /// Step a settings row's global value by `dx`, keeping what the shown site
+    /// holds as its own over it, and apply the result live.
+    pub(super) fn step_global(&mut self, kind: &Kind, dx: i32, out: &mut Vec<AppCommand>) {
+        let mut config = self.global_config().unwrap_or_else(|| self.config.clone());
+        settings::step(kind, &mut config, dx);
+        if let Some(base) = &self.site_base {
+            let own = overlay::changes(&overlay::site_part(&self.config), base);
+            self.site_base = Some(overlay::site_part(&config));
+            config = overlay::apply(&config, &own, SITE_PATH);
+        }
+        self.apply_config(config, out);
     }
 
     /// How many settings the shown site holds as its own, its reader view

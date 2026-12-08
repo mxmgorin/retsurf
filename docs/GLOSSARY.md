@@ -14,6 +14,7 @@ Each is one screen or mode with a name of its own, capitalized as the app writes
 | **Hub** | The full-screen view of the browser's lists, a section for each |
 | **Settings** | The full-screen settings, a section for each area |
 | **Game Mode** | A tab run as a game: input goes to the page through an input map |
+| **Intro** | The cards at a start that set the pad and the look, name the main controls and show what is new; each card shows once |
 
 ## Parts of the screen
 

@@ -105,7 +105,7 @@ fn pad_caps(gesture: PadGesture) -> (&'static str, Vec<String>) {
 }
 
 /// A keyboard gesture as caps: `ctrl+alt+a` reads `Ctrl`, `Alt`, `A`.
-fn key_caps(gesture: &str) -> (&'static str, Vec<String>) {
+pub(super) fn key_caps(gesture: &str) -> (&'static str, Vec<String>) {
     let caps = gesture
         .split('+')
         .filter(|part| !part.is_empty())

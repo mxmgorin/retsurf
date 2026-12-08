@@ -477,6 +477,16 @@ pub fn key_gestures(action: Action) -> Vec<String> {
         .collect()
 }
 
+/// The first keyboard gesture `action` answers to in `store`, as the file
+/// spells it; `None` where nothing binds it.
+pub fn key_gesture(store: &Store, action: Action) -> Option<String> {
+    store
+        .keyboard
+        .iter()
+        .find(|(_, name)| name.as_str() == action.name())
+        .map(|(gesture, _)| gesture.clone())
+}
+
 /// The pad gesture `action` answers to, parsed from the file. `None` where
 /// nothing binds it; the first wins where two do, and a spelling the pad machine
 /// cannot parse is skipped rather than taken as the answer.

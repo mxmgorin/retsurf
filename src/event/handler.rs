@@ -8,7 +8,7 @@ use super::keyboard::KeyEvent;
 use crate::event::bindings::{self, Action};
 use crate::{
     browser::AppBrowser,
-    command::{AppCommand, GameMapEditAction, InputCommand, SettingsAction},
+    command::{AppCommand, GameMapEditAction, InputCommand, IntroAction, SettingsAction},
     config::ControlsConfig,
     event::gamepad::labelled_pad,
     event::window::handle_window,
@@ -282,6 +282,11 @@ impl AppEventHandler {
         !self.game_controllers.is_empty() || self.keymap != Keymap::Desktop
     }
 
+    /// Whether a controller is open, whose face buttons may arrive swapped.
+    pub fn has_controller(&self) -> bool {
+        !self.game_controllers.is_empty()
+    }
+
     /// Reports whether this pass waited on the event queue. The loop's other
     /// pacing ([`crate::app::App::pace_frame`]) is for the passes that did not.
     pub fn wait(
@@ -371,7 +376,9 @@ impl AppEventHandler {
         // and fire any hold or repeat whose deadline just passed.
         match self.routing_input() {
             Some(input) => input.tick(browser, commands),
-            None => self.gamepad.tick(ui.focus() == Focus::Settings, commands),
+            None => self
+                .gamepad
+                .tick(ui.focus().settings_actions_only(), commands),
         }
         waited
     }
@@ -675,7 +682,7 @@ impl AppEventHandler {
         if !owed && osk_claims(pad, pressed, ui, commands) {
             return;
         }
-        let settings_up = ui.focus() == Focus::Settings;
+        let settings_up = ui.focus().settings_actions_only();
         self.gamepad
             .on_pad(pad, pressed, &self.bindings, settings_up, commands);
     }
@@ -700,6 +707,14 @@ impl AppEventHandler {
         self.to_page(browser, which, |slot| {
             gamepad_api::button(slot, button, pressed)
         });
+        // The intro asks which button is A, so it reads the pad unswapped.
+        let face = labelled_pad(button, false).filter(|&pad| ui.intro.takes_face(pad));
+        if let Some(face) = face.filter(|_| ui.focus() == Focus::Intro) {
+            if pressed {
+                commands.push(AppCommand::Intro(IntroAction::Face(face)));
+            }
+            return;
+        }
         if let Some(pad) = labelled_pad(button, self.gamepad.cfg.swap_face_buttons) {
             self.pad_edge(pad, pressed, ui, commands);
         }

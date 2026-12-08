@@ -47,7 +47,11 @@ pub fn on_key(
 
     // A modal page prompt or the update notice captures the keyboard first, muting
     // everything but Enter, Esc and the `nav_*` bindings, so no shortcut fires under it.
-    if matches!(ui.focus(), Focus::Prompt | Focus::UpdateNotice) {
+    // The intro mutes the same.
+    if matches!(
+        ui.focus(),
+        Focus::Prompt | Focus::Intro | Focus::UpdateNotice
+    ) {
         if key.pressed {
             match key.kc {
                 Keycode::Return | Keycode::KpEnter => {
@@ -369,6 +373,7 @@ mod tests {
         let overlays = [
             Focus::Osk,
             Focus::Prompt,
+            Focus::Intro,
             Focus::UpdateNotice,
             Focus::Hub,
             Focus::Drawer,

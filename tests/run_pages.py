@@ -544,6 +544,9 @@ def run_case(case, harness, binary, keep):
         config.write(f'[home]\npage = "http://127.0.0.1:{harness.port}/{case.url}"\n')
         if case.config:
             config.write("\n" + case.config.format(profile=profile))
+    # Every intro card's id (src/overlay/intro.rs), so the intro stays closed.
+    with open(os.path.join(profile, "intro"), "w") as seen:
+        seen.write("pad\nlook\ncontrols\n")
 
     env = dict(os.environ)
     env.pop("WAYLAND_DISPLAY", None)
