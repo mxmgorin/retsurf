@@ -207,7 +207,7 @@ fn gradient(f: f32) -> egui::Color32 {
         true => lerp_color(palette().brand.sun_top, palette().brand.warm, f / WARM_STOP),
         false => lerp_color(
             palette().brand.warm,
-            palette().accent,
+            palette().brand.sun_bottom,
             (f - WARM_STOP) / (1.0 - WARM_STOP),
         ),
     }

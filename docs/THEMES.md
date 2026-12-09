@@ -169,6 +169,7 @@ too faint are reported.
 | --- | --- |
 | `warm` | The sun and the warm end of the name |
 | `sun_top` | The top of the sun |
+| `sun_bottom` | The bottom of the sun; `accent` when left out |
 | `far_wave`, `mid_wave` | The far and middle waves of the `art` logo; the near one and all `block` logo waves are `accent`. `far_wave` also shadows the `block` logo and outlines the cursor |
 | `sea` | The sea under the waves |
 | `sun_drop` | How low the sun sits, as a share of its size; below `0` it rises |

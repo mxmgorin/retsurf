@@ -75,6 +75,8 @@ pub struct Brand {
     pub warm: Color32,
     /// The sun gradient's top stop, warmer than `warm`.
     pub sun_top: Color32,
+    /// The sun gradient's bottom stop.
+    pub sun_bottom: Color32,
     /// The painted sea under the horizon wave.
     pub sea: Color32,
     /// How far the sun sits below the artwork's height, as a share of its
@@ -139,6 +141,7 @@ impl Palette {
                     mid_wave,
                     warm,
                     sun_top,
+                    sun_bottom,
                     sea,
                     sun_drop: _,
                 },
@@ -186,6 +189,7 @@ impl Palette {
             ("brand.mid_wave", mid_wave),
             ("brand.warm", warm),
             ("brand.sun_top", sun_top),
+            ("brand.sun_bottom", sun_bottom),
             ("brand.sea", sea),
             ("wheel.rim", rim),
             ("wheel.core", core),
@@ -419,6 +423,7 @@ const ROLES: &[Role] = &[
         "brand.sun_top",
         Rule::Derive(|r, _| color::lighten(r.get("brand.warm"), SUN_TOP_LIFT)),
     ),
+    role("brand.sun_bottom", Rule::Same("accent")),
     role(
         "wheel.rim",
         Rule::Derive(|r, _| color::with_alpha(r.get("background"), RIM_ALPHA)),

@@ -3,8 +3,8 @@
 //! shadow down and right, over three wave lines in the accent drawn in
 //! half-size pixels. `ret` is in ink, `surf` warm over its top rows and accent
 //! below with a row alternating the two between. The sun is in bands of its top
-//! colour, warm and the accent, cut by one stripe as thin as a wave pixel, its
-//! lowest rows as thin and its foot on the far wave.
+//! colour, warm and its bottom colour, cut by one stripe as thin as a wave
+//! pixel, its lowest rows as thin and its foot on the far wave.
 
 use super::theme::{palette, Palette, VGA_CELL};
 use egui_sdl2::egui;
@@ -14,6 +14,7 @@ use egui_sdl2::egui;
 enum Ink {
     SunTop,
     Warm,
+    SunBottom,
     Accent,
     Text,
     FarWave,
@@ -24,6 +25,7 @@ impl Ink {
         match self {
             Ink::SunTop => p.brand.sun_top,
             Ink::Warm => p.brand.warm,
+            Ink::SunBottom => p.brand.sun_bottom,
             Ink::Accent => p.accent,
             Ink::Text => p.ink,
             Ink::FarWave => p.brand.far_wave,
@@ -54,10 +56,10 @@ const SUN_BANDS: [Ink; SUN.len()] = [
     Ink::Warm,
     Ink::Warm,
     Ink::Warm,
-    Ink::Accent,
-    Ink::Accent,
-    Ink::Accent,
-    Ink::Accent,
+    Ink::SunBottom,
+    Ink::SunBottom,
+    Ink::SunBottom,
+    Ink::SunBottom,
 ];
 /// The [`SUN`] row whose lower part the stripe cuts away.
 const SUN_STRIPE_ROW: usize = 8;
