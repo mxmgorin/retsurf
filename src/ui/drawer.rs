@@ -421,7 +421,7 @@ fn glyph(entry: Entry) -> &'static str {
             "Font size" => bold::TEXT_AA,
             "Ad blocker" => bold::SHIELD_CHECK,
             "User agent" => bold::DEVICES,
-            "JS engine" => bold::LIGHTNING,
+            "JS preset" => bold::LIGHTNING,
             "Sort" => bold::SORT_ASCENDING,
             "Layout" => bold::SQUARES_FOUR,
             "Size" => bold::MAGNIFYING_GLASS_PLUS,

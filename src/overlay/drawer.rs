@@ -251,7 +251,7 @@ const ACCESS_GAME: Layout = &[&[
     Slot::Quick("Shader"),
     Slot::Quick("Shader resolution"),
     Slot::Quick("Cursor"),
-    Slot::Quick(settings::JS_ENGINE),
+    Slot::Quick(settings::JS_PRESET),
     Slot::QuickRows(Modes::Game),
     Slot::Row(Entry::InputMap),
 ]];
@@ -266,7 +266,7 @@ const ACCESS_MORE: Layout = &[&[
     Slot::Row(Entry::Settings),
     Slot::Row(Entry::Quit),
 ]];
-/// Put before the JS engine or font size row's value while A would reopen the
+/// Put before the JS preset or font size row's value while A would reopen the
 /// page.
 const REOPEN_HINT: &str = "Reopen: ";
 
@@ -939,14 +939,14 @@ impl Drawers {
         }
     }
 
-    /// Whether `row` is the JS engine or font size row set to another value
+    /// Whether `row` is the JS preset or font size row set to another value
     /// than the page opened with, which A then reopens it in.
     pub fn wants_reopen(&self, row: Entry, config: &AppConfig) -> bool {
         let Entry::Quick(i) = row else {
             return false;
         };
         match Settings::fields()[i].label {
-            settings::JS_ENGINE => self
+            settings::JS_PRESET => self
                 .page_js
                 .as_deref()
                 .is_some_and(|page| page != config.performance.js_preset),
@@ -1263,7 +1263,7 @@ mod tests {
                         "Scaling",
                         "Shader resolution",
                         "Cursor",
-                        "JS engine",
+                        "JS preset",
                         "Input map"
                     ])
                 ),
@@ -1294,7 +1294,7 @@ mod tests {
                         "Scaling",
                         "Shader resolution",
                         "Cursor",
-                        "JS engine",
+                        "JS preset",
                         "Input map"
                     ])
                 ),
@@ -1913,7 +1913,7 @@ mod tests {
         panel.open(&page, &config);
         assert_eq!(press_on(&mut panel, "Font size"), Press::Reopen);
         let mut panel = open(TabMode::Game);
-        assert_eq!(press_on(&mut panel, "JS engine"), Press::Next);
+        assert_eq!(press_on(&mut panel, "JS preset"), Press::Next);
         // The game opened under another preset than the one in force.
         let opened = format!("not-{}", config.performance.js_preset);
         let game = Opening {
@@ -1921,7 +1921,7 @@ mod tests {
             ..Opening::bare(Drawer::QuickAccess, Over::Tab(TabMode::Game))
         };
         panel.open(&game, &config);
-        assert_eq!(press_on(&mut panel, "JS engine"), Press::Reopen);
+        assert_eq!(press_on(&mut panel, "JS preset"), Press::Reopen);
         assert_eq!(press_on(&mut panel, "Input map"), Press::Open);
         assert_eq!(press_on(&mut panel, "Reload"), Press::Select);
         panel.confirm(Entry::Reload);

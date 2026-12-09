@@ -32,7 +32,7 @@ Built on [Servo](https://servo.org/), an independent web engine written in Rust,
 
 <table>
   <tr>
-    <td width="50%"><img src="resources/images/retsurf-game-mode.png" alt="Quick Access over the WebGL racer HexGL through the zfast CRT shader, the browser chrome hidden, on its Game section: exit game mode, scaling, shader, shader resolution, cursor, JS engine and the input map in use"></td>
+    <td width="50%"><img src="resources/images/retsurf-game-mode.png" alt="Quick Access over the WebGL racer HexGL through the zfast CRT shader, the browser chrome hidden, on its Game section: exit game mode, scaling, shader, shader resolution, cursor, JS preset and the input map in use"></td>
     <td width="50%"><img src="resources/images/retsurf-hints.png" alt="Vimium-style link hints over a Wikipedia article, each link labeled with the gamepad buttons that open it"></td>
   </tr>
   <tr>
