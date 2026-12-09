@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- New brand colors: a gold-to-rust sun over a teal sea, in the app icon, Night, OLED, Sand and Surf
 - Quick Tabs and Quick Access: no sun and waves at the bottom
 - Settings > Interface > Look: theme, color scheme and the other Look rows apply at once, with Settings still open
 - Quick Access: Theme reads Page theme

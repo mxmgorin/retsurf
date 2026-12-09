@@ -19,7 +19,7 @@ Theme wins over the theme's own.
 | `oled` | Black, for OLED screens |
 | `sand` | Light: dark ink on sand |
 | `dmg` | The original Game Boy's four greens |
-| `surf` | The brand's teal and coral on its dark slate |
+| `surf` | The brand's teal and orange on its dark slate |
 | `amber` | An amber monochrome monitor |
 | `dos` | DOS: cyan on blue, as in Norton Commander |
 | `green` | A green monochrome monitor |

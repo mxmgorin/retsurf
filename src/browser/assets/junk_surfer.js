@@ -41,14 +41,15 @@
   var SCORE_STEP = 12;
   var HI_KEY = "junk-surfer-hi";
 
-  var BG = "#16171a";
-  var INK = "#ececea";
-  var MUTED = "#8a8f98";
-  var TEAL = "#3fb8a0";
-  var DEEP_TEAL = "#265750";
-  var SEA_FILL = "#1a2a2a";
-  var CORAL = "#ff8c69";
-  var GOLD = "#ffb870";
+  var BG = "#0d191e";
+  var INK = "#f0ece5";
+  var MUTED = "#879195";
+  var TEAL = "#20ccb1";
+  var DEEP_TEAL = "#015b57";
+  var SEA_FILL = "#132b2c";
+  var ORANGE = "#f48135";
+  var GOLD = "#f9c647";
+  var RUST = "#a8372a";
   var PLASTIC = "#2f3238";
   var GREY = "#9aa0a8";
   var METAL = "#c9ccd1";
@@ -285,8 +286,8 @@
     var cy = horizon - r * 0.4;
     var g = ctx.createLinearGradient(0, cy - r, 0, cy + r);
     g.addColorStop(0, GOLD);
-    g.addColorStop(0.3, CORAL);
-    g.addColorStop(1, TEAL);
+    g.addColorStop(0.3, ORANGE);
+    g.addColorStop(1, RUST);
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, W, horizon);
@@ -357,7 +358,7 @@
     ctx.rotate(0.15);
     ctx.translate(-w / 2, 0);
     rounded(0, -h, w, h, 2, GREY);
-    box(3, -h + 6, w - 6, h * 0.45, CORAL);
+    box(3, -h + 6, w - 6, h * 0.45, ORANGE);
     box(3, -h + 6, w - 6, 3, GOLD);
     for (var i = 0; i < 4; i++) box(4 + i * 4, -h + 1.5, 2, 3, PLASTIC);
   }
@@ -367,7 +368,7 @@
     box(w * 0.28, -h, w * 0.44, h * 0.36, METAL);
     box(w * 0.5, -h + 2, w * 0.1, h * 0.26, PLASTIC);
     box(w * 0.14, -h * 0.5, w * 0.72, h * 0.44, INK);
-    box(w * 0.14, -h * 0.5, w * 0.72, 3, CORAL);
+    box(w * 0.14, -h * 0.5, w * 0.72, 3, ORANGE);
   }
 
   function drawCrt(w, h) {
@@ -376,13 +377,13 @@
     ctx.globalAlpha = 0.5;
     for (var i = 0; i < 3; i++) box(6, -h + 8 + i * 5, w - 17, 1.5, TEAL);
     ctx.globalAlpha = 1;
-    ellipse(w - 4.5, -h + 8, 1.6, 1.6, CORAL);
+    ellipse(w - 4.5, -h + 8, 1.6, 1.6, ORANGE);
     ellipse(w - 4.5, -h + 13, 1.6, 1.6, PLASTIC);
   }
 
   function drawStick(w, h) {
     rounded(0, -9, w, 9, 2, PLASTIC);
-    ellipse(w - 5, -6, 2, 1.4, CORAL);
+    ellipse(w - 5, -6, 2, 1.4, ORANGE);
     ctx.strokeStyle = METAL;
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
@@ -390,7 +391,7 @@
     ctx.moveTo(w / 2 - 2, -9);
     ctx.lineTo(w / 2, -h + 8);
     ctx.stroke();
-    ellipse(w / 2, -h + 6, 5.5, 5.5, CORAL);
+    ellipse(w / 2, -h + 6, 5.5, 5.5, ORANGE);
   }
 
   // The banner mascot, in its own units: a handheld with a face on its screen,
@@ -400,7 +401,7 @@
     ctx.translate(x, base);
     ctx.scale(RIDER_SCALE, RIDER_SCALE);
     ctx.rotate(tilt);
-    ellipse(0, -1.6, 11, 1.8, CORAL);
+    ellipse(0, -1.6, 11, 1.8, ORANGE);
 
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.6;
@@ -427,7 +428,7 @@
     ctx.quadraticCurveTo(1.09, -12.56, 2.66, -14.32);
     ctx.stroke();
     ellipse(2.75, -16.68, 0.73, 1.08, TEAL);
-    ctx.strokeStyle = CORAL;
+    ctx.strokeStyle = ORANGE;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(-9.34, -15.5);
@@ -435,8 +436,8 @@
     ctx.moveTo(-7.9, -16.94);
     ctx.lineTo(-7.9, -14.06);
     ctx.stroke();
-    ellipse(8.04, -14.64, 1.2, 1.2, CORAL);
-    ellipse(9.76, -16.36, 1.2, 1.2, CORAL);
+    ellipse(8.04, -14.64, 1.2, 1.2, ORANGE);
+    ellipse(9.76, -16.36, 1.2, 1.2, ORANGE);
     ctx.restore();
   }
 

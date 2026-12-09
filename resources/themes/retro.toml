@@ -16,7 +16,7 @@ cursor = "arrow"
 page_icons = "mono"
 drawer_opacity = 1.0
 
-# The brand's own colors: teal and coral on its dark slate.
+# The brand's own colors: teal and orange on its dark slate.
 [schemes.surf]
 name = "Surf"
 background = "$ground"
@@ -35,31 +35,33 @@ heading = "$sun"
 frame = "$mid"
 icon = "$ink"
 on_accent = "$well"
-warn = "$coral"
+warn = "$orange"
 
 [schemes.surf.palette]
-ink = "#ececea"
-grey = "#8a8f98"
-teal = "#3fb8a0"
-mid = "#338878"
-far = "#265750"
-coral = "#ff8c69"
-sun = "#ffb870"
-shoal = "#1c2b29"
-raised = "#1e2024"
-ground = "#16171a"
-well = "#0e0f11"
+ink = "#f0ece5"
+grey = "#879195"
+teal = "#20ccb1"
+mid = "#0b8f80"
+far = "#015b57"
+orange = "#f48135"
+sun = "#f9c647"
+rust = "#a8372a"
+shoal = "#142c2d"
+raised = "#162227"
+ground = "#0d191e"
+well = "#051116"
 
 [schemes.surf.brand]
-warm = "$coral"
+warm = "$orange"
 far_wave = "$far"
 mid_wave = "$mid"
 sea = "$shoal"
 sun_top = "$sun"
+sun_bottom = "$rust"
 
 [schemes.surf.wheel]
-rim = "#0e0f11e0"
-core = "#265750a0"
+rim = "#051116e0"
+core = "#015b57a0"
 group = "$shoal"
 face_idle = "$raised"
 tab = "$shoal"

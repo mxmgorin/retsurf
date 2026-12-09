@@ -83,13 +83,14 @@ fn rasterize(svg: &[u8], height: u32) -> Option<egui::ColorImage> {
 /// The brand colors the bundled brand SVGs are drawn in, as lowercase `#rrggbb`.
 mod drawn {
     use egui_sdl2::egui::Color32;
-    pub const BACKGROUND: Color32 = Color32::from_rgb(0x16, 0x17, 0x1a);
-    pub const INK: Color32 = Color32::from_rgb(0xec, 0xec, 0xea);
-    pub const ACCENT: Color32 = Color32::from_rgb(0x3f, 0xb8, 0xa0);
-    pub const WARM: Color32 = Color32::from_rgb(0xff, 0x8c, 0x69);
-    pub const FAR_WAVE: Color32 = Color32::from_rgb(0x26, 0x57, 0x50);
-    pub const SUN_TOP: Color32 = Color32::from_rgb(0xff, 0xb8, 0x70);
-    pub const MID_WAVE: Color32 = Color32::from_rgb(0x33, 0x88, 0x78);
+    pub const BACKGROUND: Color32 = Color32::from_rgb(0x0d, 0x19, 0x1e);
+    pub const INK: Color32 = Color32::from_rgb(0xf0, 0xec, 0xe5);
+    pub const ACCENT: Color32 = Color32::from_rgb(0x20, 0xcc, 0xb1);
+    pub const WARM: Color32 = Color32::from_rgb(0xf4, 0x81, 0x35);
+    pub const FAR_WAVE: Color32 = Color32::from_rgb(0x01, 0x5b, 0x57);
+    pub const SUN_TOP: Color32 = Color32::from_rgb(0xf9, 0xc6, 0x47);
+    pub const SUN_BOTTOM: Color32 = Color32::from_rgb(0xa8, 0x37, 0x2a);
+    pub const MID_WAVE: Color32 = Color32::from_rgb(0x0b, 0x8f, 0x80);
 }
 
 /// `svg` with each of its drawn brand colors swapped for the palette in force's,
@@ -104,6 +105,7 @@ fn recolor(svg: &[u8], sun_diameter: Option<f32>) -> std::borrow::Cow<'_, [u8]> 
         (drawn::WARM, p.brand.warm),
         (drawn::FAR_WAVE, p.brand.far_wave),
         (drawn::SUN_TOP, p.brand.sun_top),
+        (drawn::SUN_BOTTOM, p.brand.sun_bottom),
         (drawn::MID_WAVE, p.brand.mid_wave),
     ];
     if p.brand.sun_drop == 0.0 && swaps.iter().all(|(from, to)| from == to) {

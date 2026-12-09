@@ -117,7 +117,7 @@ const SITE_PARAMS: &[SiteParams] = &[
 
 /// Background of the built-in pages (`assets/*.html`), so the stand-in does
 /// not flash white on the way.
-const BACKGROUND: &str = "#16171a";
+const BACKGROUND: &str = "#0d191e";
 
 /// Longest label of the top-level suffix a `name.*` site ends in: country codes
 /// and the short generic labels under them.
