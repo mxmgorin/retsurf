@@ -66,7 +66,7 @@ permissions = false           # Permissions API                  full
 [interface]
 theme = "modern"           # "modern", "retro" (text mode: VGA font, box-line frames)
                            # or the id of a themes/<id>.toml (see THEMES.md)
-color_scheme = "dusk"      # one of the theme's: modern has "dusk" (lilac), "night", "oled" (black),
+color_scheme = "night"     # one of the theme's: modern has "night", "dusk" (lilac), "oled" (black),
                            # "sand" (light), "woodgrain" (seventies), "dmg" (Game Boy green); retro
                            # has "surf" (brand teal and orange), "amber", "dos" (cyan on blue) and "green"
 corners = "theme"          # "theme", "square" or "round"

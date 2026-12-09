@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Retro theme: a text-mode interface with a VGA font, pixel icons, page icons in the scheme's shades and box-line frames, in the color schemes DOS, Amber and Green (monochrome monitors)
 - Pad cursor shapes for theme files: a disc or a pixel arrow (`cursor`, [Themes](docs/THEMES.md))
-- Color schemes (Settings > Interface > Color scheme): each theme has its own; Modern has Dusk, Night, OLED, Sand, Woodgrain and DMG
+- Color schemes (Settings > Interface > Color scheme): each theme has its own; Modern has Night, Dusk, OLED, Sand, Woodgrain and DMG
 - Your own themes and color schemes: `themes/<id>.toml` in the data directory, adding to a built-in or starting from one ([Themes](docs/THEMES.md))
 - `--check-theme FILE` prints the problems in a theme file
 - Settings > Interface > Look: Corners, Selection, Cursor and Drawer opacity over the theme's own (`[interface] corners`, `selection`, `cursor`, `drawer_opacity`)
@@ -21,11 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - New brand colors: a gold-to-rust sun over a teal sea, in the app icon, Night, OLED, Sand and Surf
 - Dusk is lilac
+- Night is the default color scheme
 - Quick Tabs and Quick Access: no sun and waves at the bottom
 - Settings > Interface > Look: theme, color scheme and the other Look rows apply at once, with Settings still open
 - Quick Access: Theme reads Page theme
 - `[interface] page_icons` is `off`, `theme`, `color` or `mono` (Settings > Interface > Page icons); `true` and `false` reset to `theme`
-- `[interface] theme` is `modern` or `retro`, and Dusk, Night, OLED, Sand and DMG are its `color_scheme`; a theme set to one of those resets to Modern in Dusk
+- `[interface] theme` is `modern` or `retro`, and Dusk, Night, OLED, Sand and DMG are its `color_scheme`; a theme set to one of those resets to Modern in Night
 
 ### Fixed
 

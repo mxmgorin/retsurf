@@ -18,6 +18,51 @@ page_icons = "color"
 # Enough to read rows over any page.
 drawer_opacity = 0.92
 
+# The brand's dark slate.
+[schemes.night]
+name = "Night"
+background = "#0d191e"
+text = "#ffffff"
+accent = "#20ccb1"
+panel = "#0e1a1f"
+window = "#111d22"
+surface = "#162227"
+field = "#030c10"
+border = "#222f35"
+button = "#313f44"
+button_hover = "#3b494e"
+key = "#303d43"
+spent = "#2f3d42"
+hairline = "#4a585e"
+control_line = "#39474c"
+disabled = "#5c696e"
+muted = "#879195"
+dim = "#929b9f"
+cap = "#515f64"
+spent_ink = "#bbc1c4"
+ink = "#f0ece5"
+control_ink = "#dbe1e4"
+icon = "#aeb5b8"
+on_accent = "#061116"
+
+[schemes.night.brand]
+warm = "#f48135"
+far_wave = "#015b57"
+mid_wave = "#0b8f80"
+sea = "#132b2c"
+sun_top = "#f9c647"
+sun_bottom = "#a8372a"
+
+[schemes.night.wheel]
+rim = "#162228e0"
+core = "#48565ca0"
+group = "#3d4b50"
+aimed = "#57656a"
+face_idle = "#212e34"
+tab = "#2b383e"
+tab_action = "#a2aaad"
+core_dim = "#778287"
+
 # Night in lilac: a peach sun over a periwinkle sea, set lower.
 [schemes.dusk]
 name = "Dusk"
@@ -64,51 +109,6 @@ face_idle = "#2c2a3a"
 tab = "#363445"
 tab_action = "#a8a7b2"
 core_dim = "#807e8d"
-
-# The brand's dark slate.
-[schemes.night]
-name = "Night"
-background = "#0d191e"
-text = "#ffffff"
-accent = "#20ccb1"
-panel = "#0e1a1f"
-window = "#111d22"
-surface = "#162227"
-field = "#030c10"
-border = "#222f35"
-button = "#313f44"
-button_hover = "#3b494e"
-key = "#303d43"
-spent = "#2f3d42"
-hairline = "#4a585e"
-control_line = "#39474c"
-disabled = "#5c696e"
-muted = "#879195"
-dim = "#929b9f"
-cap = "#515f64"
-spent_ink = "#bbc1c4"
-ink = "#f0ece5"
-control_ink = "#dbe1e4"
-icon = "#aeb5b8"
-on_accent = "#061116"
-
-[schemes.night.brand]
-warm = "#f48135"
-far_wave = "#015b57"
-mid_wave = "#0b8f80"
-sea = "#132b2c"
-sun_top = "#f9c647"
-sun_bottom = "#a8372a"
-
-[schemes.night.wheel]
-rim = "#162228e0"
-core = "#48565ca0"
-group = "#3d4b50"
-aimed = "#57656a"
-face_idle = "#212e34"
-tab = "#2b383e"
-tab_action = "#a2aaad"
-core_dim = "#778287"
 
 # Black under everything, for OLED screens.
 [schemes.oled]

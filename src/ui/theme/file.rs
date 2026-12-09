@@ -30,7 +30,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// The theme a missing or unusable one falls back to, and its first scheme.
 pub const DEFAULT: &str = "modern";
-pub const DEFAULT_SCHEME: &str = "dusk";
+pub const DEFAULT_SCHEME: &str = "night";
 /// The built-in every style chain ends in.
 const ROOT_STYLE: &str = "modern";
 
@@ -837,7 +837,7 @@ mod tests {
 
     #[test]
     fn schemes_keep_the_files_order() {
-        let modern = ["dusk", "night", "oled", "sand", "woodgrain", "dmg"];
+        let modern = ["night", "dusk", "oled", "sand", "woodgrain", "dmg"];
         assert_eq!(scheme_ids(&[], "modern"), modern);
         assert_eq!(scheme_ids(&[], "retro"), ["surf", "amber", "dos", "green"]);
         assert_eq!(scheme_ids(&[], DEFAULT)[0], DEFAULT_SCHEME);
