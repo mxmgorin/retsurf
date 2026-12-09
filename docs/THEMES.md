@@ -9,15 +9,16 @@ Theme wins over the theme's own.
 
 | Theme | Look | Color schemes |
 | --- | --- | --- |
-| `modern` | Rounded panels in a proportional font | `dusk` (default), `night`, `oled`, `sand`, `dmg` |
+| `modern` | Rounded panels in a proportional font | `dusk` (default), `night`, `oled`, `sand`, `woodgrain`, `dmg` |
 | `retro` | A text-mode interface: VGA font, pixel icons, box-line frames, a solid selection bar | `surf` (default), `amber`, `dos`, `green` |
 
 | Color scheme | Colors |
 | --- | --- |
-| `dusk` | Dark plum |
+| `dusk` | Dark lilac |
 | `night` | The brand's dark slate |
 | `oled` | Black, for OLED screens |
 | `sand` | Light: dark ink on sand |
+| `woodgrain` | Seventies: cream on dark wood |
 | `dmg` | The original Game Boy's four greens |
 | `surf` | The brand's teal and orange on its dark slate |
 | `amber` | An amber monochrome monitor |
