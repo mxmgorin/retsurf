@@ -231,7 +231,7 @@ mod cursor_mode {
             default Theme;
             Theme => "theme", "Theme",
             /// Clicks at its center.
-            Disc => "disc", "Disc",
+            Ring => "ring", "Ring",
             /// Clicks at its tip.
             Arrow => "arrow", "Arrow",
         }
@@ -242,7 +242,7 @@ mod cursor_mode {
         pub fn style(self) -> Option<Cursor> {
             match self {
                 Self::Theme => None,
-                Self::Disc => Some(Cursor::Disc),
+                Self::Ring => Some(Cursor::Ring),
                 Self::Arrow => Some(Cursor::Arrow),
             }
         }
@@ -251,7 +251,7 @@ mod cursor_mode {
     impl From<Cursor> for CursorMode {
         fn from(cursor: Cursor) -> Self {
             match cursor {
-                Cursor::Disc => Self::Disc,
+                Cursor::Ring => Self::Ring,
                 Cursor::Arrow => Self::Arrow,
             }
         }

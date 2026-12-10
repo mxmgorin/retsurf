@@ -554,7 +554,7 @@ fn selection_label(value: &str) -> String {
     }
 }
 
-/// The pad cursor: the theme's, a disc or an arrow.
+/// The pad cursor: the theme's, a ring or an arrow.
 const CURSOR: Kind = Kind::Choice {
     opts: Opts::Listed {
         list: |_| listed(CursorMode::CHOICES, cursor_label),

@@ -31,6 +31,11 @@ impl App {
     /// [`Focus`] for the overlay precedence.
     pub(super) fn route_input(&mut self, command: &InputCommand, out: &mut Vec<AppCommand>) {
         let focus = self.ui.focus();
+        // A release lands on whatever has focus by then; the pressed look ends
+        // with it regardless.
+        if let InputCommand::Confirm(false) = command {
+            self.ui.press_cursor(false);
+        }
         // Hint mode reads each intent first; what it passes keeps the bare page's
         // meaning, hence `Focus::Hints | Focus::Page` below.
         if focus == Focus::Hints && self.hints_input(command) {
@@ -356,6 +361,7 @@ impl App {
     /// The A button with no overlay up: click the page in Servo or the egui
     /// toolbar — whichever the cursor is currently over.
     fn primary_action(&mut self, pressed: bool) {
+        self.ui.press_cursor(pressed);
         if self.ui.cursor_over_browser() {
             let (x, y) = self.ui.cursor_browser_rel();
             self.page_button(sdl2::mouse::MouseButton::Left, x, y, pressed);

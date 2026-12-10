@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dusk is lilac
 - Night is the default color scheme
 - Pad cursor: a white ring with a dark edge and a shadow; while scrolling the page at the screen's edge it keeps showing, with an arrowhead inside
+- Pad cursor: over a link the ring grows and the arrow turns into a hand, a press shrinks or dims it and shows it again, and it fades out instead of vanishing
 - Quick Tabs and Quick Access: no sun and waves at the bottom
 - Settings > Interface > Look: theme, color scheme and the other Look rows apply at once, with Settings still open
 - Quick Access: Theme reads Page theme

@@ -73,6 +73,15 @@ use std::time::{Duration, Instant};
 /// How often a fading toast is redrawn.
 const FADE_FRAME: Duration = Duration::from_millis(33);
 
+/// The wait before the next frame of an overlay that has `left` to live and
+/// fades through its last `fade`: until the fade starts, then [`FADE_FRAME`].
+fn fade_wake(left: Duration, fade: Duration) -> Duration {
+    match left.checked_sub(fade) {
+        Some(until_fade) if !until_fade.is_zero() => until_fade,
+        _ => FADE_FRAME.min(left),
+    }
+}
+
 /// Pick the theme and its color scheme before any context is styled with them;
 /// returns the problems with the theme's files.
 pub fn set_theme(interface: &InterfaceConfig) -> Vec<String> {
@@ -328,11 +337,15 @@ pub struct AppUi {
     /// Gamepad cursor position (logical px). The UI owns it — it draws the
     /// overlay — and the gamepad moves it via `move_cursor` (see [`cursor`]).
     cursor: (f32, f32),
-    /// When the cursor last moved, or `None` if it has never moved. Drives the
-    /// auto-hide: the overlay shows only within `cursor_linger` of this.
+    /// When the cursor last moved or clicked, or `None` if it never has. Drives
+    /// the auto-hide: the overlay shows only within `cursor_linger` of this.
     cursor_last_move: Option<Instant>,
     /// How long the cursor stays visible after a move (from the interface config).
     cursor_linger: Duration,
+    /// The click button is held.
+    cursor_pressed: bool,
+    /// When the click button was last pressed.
+    cursor_pressed_at: Option<Instant>,
     /// What the frame last built, and the one last drawn, show of the overlays
     /// that expire on a timer: the frame that hides one has to reach the panel.
     transients_built: Transients,
@@ -457,6 +470,8 @@ impl AppUi {
             },
             cursor_last_move: None,
             cursor_linger: Duration::from_millis(interface.cursor_linger_ms),
+            cursor_pressed: false,
+            cursor_pressed_at: None,
             transients_built: Transients::default(),
             transients_drawn: Transients::default(),
             ui_scale: interface.scale,
@@ -640,7 +655,11 @@ impl AppUi {
     /// Fold the idle-repaint sources into `repaint_delay` so the blocking wait
     /// wakes when something time-based comes due. Each source only shortens it.
     fn schedule_idle_repaints(&mut self, cursor_visible: Option<Duration>) {
-        self.repaint_delay = cursor_visible;
+        self.repaint_delay = cursor_visible.map(|left| fade_wake(left, cursor::FADE));
+        // A tap let go before its least showing ends needs a frame to unpress.
+        if let Some(left) = self.press_shown_for() {
+            self.repaint_delay = Some(self.repaint_delay.map_or(left, |d| d.min(left)));
+        }
         // Without this the wait blocks on input and the hint refresh never fires.
         if let Some(refresh) = self.hints.refresh_in() {
             self.repaint_delay = Some(self.repaint_delay.map_or(refresh, |d| d.min(refresh)));
@@ -653,10 +672,7 @@ impl AppUi {
         // A toast wakes once as its fade starts, every frame through it, and
         // once more at its expiry to be erased.
         if let Some(left) = self.toast_visible_for() {
-            let wake = match left.checked_sub(toast::FADE) {
-                Some(until_fade) if !until_fade.is_zero() => until_fade,
-                _ => FADE_FRAME.min(left),
-            };
+            let wake = fade_wake(left, toast::FADE);
             self.repaint_delay = Some(self.repaint_delay.map_or(wake, |d| d.min(wake)));
         }
         if self.take_fresh_toast() {
@@ -891,6 +907,7 @@ impl AppUi {
         self.schedule_idle_repaints(cursor_visible);
 
         let snapshot = self.frame_snapshot(browser);
+        let cursor_on_link = self.cursor_over_browser() && browser.points_at_link();
         let shaded = snapshot.chrome_hidden.game_mode
             && self.page_shader.is_some()
             && !self.shader.is_empty()
@@ -1233,12 +1250,17 @@ impl AppUi {
                         let codes = self.hints.show_codes.then_some(face);
                         hints::add_hints(ctx, &self.hints, self.webview_rect, codes);
                     }
-                } else if cursor_visible.is_some()
-                    && (self.game_cursor || !snapshot.chrome_hidden.game_mode)
+                } else if let Some(left) =
+                    cursor_visible.filter(|_| self.game_cursor || !snapshot.chrome_hidden.game_mode)
                 {
                     self.transients_built.cursor = true;
-                    let pos = egui::pos2(self.cursor.0, self.cursor.1);
-                    cursor::paint_cursor(ctx, pos, self.edge_scroll);
+                    let look = cursor::Look {
+                        edge_scroll: self.edge_scroll,
+                        on_link: cursor_on_link,
+                        pressed: self.cursor_pressed || self.press_shown_for().is_some(),
+                        left,
+                    };
+                    cursor::paint_cursor(ctx, egui::pos2(self.cursor.0, self.cursor.1), &look);
                 }
 
                 self.transients_built.toast = self.add_toast(ctx);

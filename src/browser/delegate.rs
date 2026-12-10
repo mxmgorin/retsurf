@@ -212,6 +212,14 @@ impl servo::WebViewDelegate for AppBrowserInner {
         self.event_sender.send(UserEvent::BrowserFrameReady);
     }
 
+    /// The chrome is rebuilt after the wait, so without an event of its own the
+    /// active page's new cursor would show only on whatever came next.
+    fn notify_cursor_changed(&self, webview: WebView, _cursor: servo::Cursor) {
+        if self.tab_index(webview.id()) == Some(self.active.get()) {
+            self.event_sender.send(UserEvent::BrowserFrameReady);
+        }
+    }
+
     /// Servo can't download: navigating to a file URL would just fail to render.
     /// Deny those navigations and queue the URL for our own fetch instead (see
     /// [`crate::data::downloads`]). Everything else proceeds normally.

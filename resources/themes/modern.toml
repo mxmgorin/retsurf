@@ -13,7 +13,7 @@ shadows = "soft"
 selection = "wash"
 switch = "toggle"
 logo = "art"
-cursor = "disc"
+cursor = "ring"
 page_icons = "color"
 # Enough to read rows over any page.
 drawer_opacity = 0.92

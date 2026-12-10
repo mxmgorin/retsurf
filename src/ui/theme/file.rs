@@ -1026,7 +1026,7 @@ mod tests {
 
     #[test]
     fn each_built_in_style_has_its_cursor() {
-        assert_eq!(built_in("modern", "dusk").style.cursor, Cursor::Disc);
+        assert_eq!(built_in("modern", "dusk").style.cursor, Cursor::Ring);
         assert_eq!(built_in("retro", "dos").style.cursor, Cursor::Arrow);
         let file = "base = \"modern\"\n[style]\ncursor = \"arrow\"";
         let loaded = load_with(&[("mine", file)], "mine", "dusk");

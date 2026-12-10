@@ -125,7 +125,7 @@ named! {
     /// The pad cursor's shape.
     Cursor {
         /// A ring that clicks at its center.
-        Disc = "disc",
+        Ring = "ring",
         /// An arrow that clicks at its tip, in pixels with the pixel icons.
         Arrow = "arrow",
     }
