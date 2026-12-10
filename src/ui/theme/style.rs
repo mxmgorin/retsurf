@@ -124,9 +124,9 @@ pub enum Switch {
 named! {
     /// The pad cursor's shape.
     Cursor {
-        /// A disc that clicks at its center.
+        /// A ring that clicks at its center.
         Disc = "disc",
-        /// A pixel arrow that clicks at its tip.
+        /// An arrow that clicks at its tip, in pixels with the pixel icons.
         Arrow = "arrow",
     }
 }
