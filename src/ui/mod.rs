@@ -929,6 +929,11 @@ impl AppUi {
                 chrome_hidden,
             } = snapshot;
             let caret_for = |f| (osk_field == f).then_some(osk_caret);
+            let editing = self.address_bar_editing();
+            // A draft still open once editing ends was left, not submitted.
+            if !editing {
+                state.draft = None;
+            }
             let ToolbarLayout {
                 position,
                 shown: toolbar_shown,
@@ -962,6 +967,7 @@ impl AppUi {
                     downloads: self.download_chip.shown(),
                     zoom_pct,
                     osk_caret: caret_for(OskField::AddressBar),
+                    editing,
                     position,
                     search_engines: &self.search_engines,
                 };

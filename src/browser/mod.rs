@@ -100,9 +100,8 @@ pub struct AppBrowser {
 }
 
 pub struct BrowserState {
-    /// Address bar text: an edit buffer, not necessarily the loaded page (a
-    /// half-typed draft must not pass for the current page — see `page_url`).
-    pub location: String,
+    /// What is being typed into the address bar; `None` while it shows the site.
+    pub draft: Option<String>,
     /// The tab's loaded URL, written only by [`delegate`] on real navigations.
     page_url: String,
     /// Where a load of ours is taking the tab, until its URL commits or the
@@ -157,6 +156,19 @@ impl BrowserState {
         self.heading.as_deref().unwrap_or(&self.page_url)
     }
 
+    /// What the address bar shows: the draft being typed, else the site.
+    pub fn address(&self) -> &str {
+        self.draft.as_deref().unwrap_or_else(|| self.site_url())
+    }
+
+    /// The draft to type into, begun from the site when none is open.
+    pub fn draft_mut(&mut self) -> &mut String {
+        if self.draft.is_none() {
+            self.draft = Some(self.site_url().to_string());
+        }
+        self.draft.get_or_insert_default()
+    }
+
     /// For a tab whose webview was built already fetching a URL.
     fn loading() -> Self {
         Self {
@@ -169,7 +181,7 @@ impl BrowserState {
 impl Default for BrowserState {
     fn default() -> Self {
         Self {
-            location: "".into(),
+            draft: None,
             page_url: "".into(),
             heading: None,
             js_preset: String::new(),

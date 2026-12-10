@@ -175,8 +175,7 @@ impl AppUi {
             // On Home, typed text goes to its own search field, not
             // the address bar (which only ever shows `retsurf:home` there).
             Focus::Home if self.home_config.search.shown() => OskDest::Home,
-            _ if self.address_bar_focused() => OskDest::AddressBar,
-            _ if self.osk.visible && self.osk_on_address_bar => OskDest::AddressBar,
+            _ if self.address_bar_editing() => OskDest::AddressBar,
             _ => OskDest::Page,
         }
     }
@@ -408,9 +407,9 @@ impl AppUi {
         self.hints.show(rects, near, top_center);
     }
 
-    pub fn focus_address_bar(&mut self) {
-        let id = egui::Id::new(super::ids::LOCATION);
-        self.egui_ctx.memory_mut(|m| m.request_focus(id));
+    /// Focuses the address bar with its text selected, so typing replaces it.
+    pub fn focus_address_bar(&self, browser: &AppBrowser) {
+        super::toolbar::begin_edit(&self.egui_ctx, &mut browser.get_state_mut());
     }
 
     /// Whether the latest input came from the keyboard rather than a pad.
@@ -422,6 +421,11 @@ impl AppUi {
     /// guards plain-key keyboard shortcuts in the event handler).
     pub fn address_bar_focused(&self) -> bool {
         self.field_focused(super::ids::LOCATION)
+    }
+
+    /// Whether the address bar is being typed into, by keyboard or OSK.
+    pub(super) fn address_bar_editing(&self) -> bool {
+        self.address_bar_focused() || (self.osk.visible && self.osk_on_address_bar)
     }
 
     /// Whether Home's search field holds egui keyboard focus (a desktop

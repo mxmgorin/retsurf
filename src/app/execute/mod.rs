@@ -580,7 +580,7 @@ impl App {
             Focus::Home if self.config.home.search.shown() => self.ui.home.focus_search(),
             Focus::Home | Focus::Page | Focus::Hints => {
                 self.ui.hints.hide();
-                self.ui.focus_address_bar();
+                self.ui.focus_address_bar(&self.browser);
             }
             _ => return,
         }
@@ -668,7 +668,7 @@ impl App {
 
     /// Load `url` in the focused tab and close the Hub.
     fn open_url(&mut self, url: String, out: &mut Vec<AppCommand>) {
-        self.browser.get_state_mut().location = url;
+        self.browser.get_state_mut().draft = Some(url);
         self.load(&BrowserCommand::Load, out);
         self.ui.hub.close();
     }

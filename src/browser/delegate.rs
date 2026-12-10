@@ -123,7 +123,6 @@ impl servo::WebViewDelegate for AppBrowserInner {
             if tabs[i].state.loading || tabs[i].state.font_size == 0 {
                 tabs[i].state.font_size = self.font_size.get();
             }
-            tabs[i].state.location = url.clone();
             tabs[i].state.page_url = url.clone();
             tabs[i].state.heading = None;
             drop(tabs);

@@ -53,11 +53,10 @@ impl AppBrowser {
                     log::warn!("failed to parse the address to load");
                     return;
                 };
+                self.get_state_mut().draft = None;
                 // The embedder's own loads skip the navigation check a page's go through.
                 if self.inner.is_download_url(&url) {
                     self.inner.queue_download(&url, None);
-                    let mut state = self.get_state_mut();
-                    state.location = state.page_url().to_string();
                     return;
                 }
                 let Some(webview) = self.inner.active_webview() else {
@@ -104,7 +103,7 @@ impl AppBrowser {
     pub fn load_target(&self, command: &BrowserCommand, config: &AppConfig) -> Option<::url::Url> {
         let search = config.browser.search_url();
         match command {
-            BrowserCommand::Load => try_into_url(&self.state().location, search),
+            BrowserCommand::Load => try_into_url(self.state().address(), search),
             BrowserCommand::Home => try_into_url(&config.home.page, search),
             _ => None,
         }

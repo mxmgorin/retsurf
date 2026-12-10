@@ -158,7 +158,7 @@ impl App {
                     if focus == Focus::Home {
                         match self.config.home.search.shown() {
                             true => self.ui.home.focus_search(),
-                            false => self.ui.focus_address_bar(),
+                            false => self.ui.focus_address_bar(&self.browser),
                         }
                     }
                     self.ui.osk(OskCommand::Show, &self.browser, out);

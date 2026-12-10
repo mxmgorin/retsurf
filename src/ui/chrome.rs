@@ -125,7 +125,7 @@ impl AppUi {
     pub(super) fn toolbar_layout(&self, chrome_hidden: ChromeHidden) -> ToolbarLayout {
         // Game Mode is the exception: nothing it opens types into the chrome,
         // so an overlay of its own must not bring the bar back over the game.
-        let address = self.address_bar_focused() || (self.osk.visible && self.osk_on_address_bar);
+        let address = self.address_bar_editing();
         let typing = match chrome_hidden.home {
             // Home without a bar has its own field; only the address brings the bar.
             true => address,

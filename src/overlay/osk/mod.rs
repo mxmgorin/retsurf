@@ -513,7 +513,7 @@ impl Osk {
     /// directly, a page field through the DOM.
     fn clear_field(&mut self, target: OskTarget, browser: &AppBrowser) {
         match target {
-            OskTarget::AddressBar => browser.get_state_mut().location.clear(),
+            OskTarget::AddressBar => browser.get_state_mut().draft_mut().clear(),
             OskTarget::Prompt(buf)
             | OskTarget::Home(buf)
             | OskTarget::Settings(buf)
@@ -554,7 +554,7 @@ impl Osk {
     /// **Backspace** key or **X**).
     fn backspace(&mut self, target: OskTarget, browser: &AppBrowser) {
         match target {
-            OskTarget::AddressBar => self.remove_before(&mut browser.get_state_mut().location),
+            OskTarget::AddressBar => self.remove_before(browser.get_state_mut().draft_mut()),
             OskTarget::Prompt(buf)
             | OskTarget::Home(buf)
             | OskTarget::Settings(buf)
@@ -584,7 +584,7 @@ impl Osk {
     /// to the page as a key event.
     fn input_char(&mut self, target: OskTarget, c: char, shift: bool, browser: &AppBrowser) {
         match target {
-            OskTarget::AddressBar => self.insert(&mut browser.get_state_mut().location, c),
+            OskTarget::AddressBar => self.insert(browser.get_state_mut().draft_mut(), c),
             OskTarget::Prompt(buf)
             | OskTarget::Home(buf)
             | OskTarget::Settings(buf)
@@ -688,7 +688,7 @@ fn caret_field(target: &OskTarget) -> bool {
 /// Char length of the target's buffer (0 for the buffer-less `Page`).
 fn target_char_len(target: &OskTarget, browser: &AppBrowser) -> usize {
     match target {
-        OskTarget::AddressBar => browser.get_state_mut().location.chars().count(),
+        OskTarget::AddressBar => browser.state().address().chars().count(),
         OskTarget::Prompt(buf)
         | OskTarget::Home(buf)
         | OskTarget::Settings(buf)

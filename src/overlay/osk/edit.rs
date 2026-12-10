@@ -31,7 +31,7 @@ impl Osk {
         let clipboard = browser.clipboard();
         let mut state = browser.get_state_mut();
         let buf = match target {
-            OskTarget::AddressBar => &mut state.location,
+            OskTarget::AddressBar => state.draft_mut(),
             OskTarget::Prompt(buf) | OskTarget::Home(buf) => buf,
             _ => unreachable!("caret_field admits only the address bar and buffer fields"),
         };

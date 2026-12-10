@@ -128,9 +128,8 @@ pub(super) fn display_address(location: &str) -> (String, String) {
     (host, rest.to_string())
 }
 
-/// Paint the at-rest address over the field's own (invisible) text: the host in
-/// ink, the rest muted, cut to one line. An address that reads as nothing gets
-/// the hint, which egui draws only for an empty buffer.
+/// Paint the at-rest address: the host in ink, the rest muted, cut to one
+/// line. An address that reads as nothing gets the hint.
 fn paint_display_address(ui: &egui::Ui, rect: egui::Rect, location: &str, hint: &str) {
     let (host, rest) = match display_address(location) {
         (host, _) if host.is_empty() && location.is_empty() => return,
@@ -151,6 +150,16 @@ fn paint_display_address(ui: &egui::Ui, rect: egui::Rect, location: &str, hint: 
     ui.painter().galley(at, galley, theme::palette().ink);
 }
 
+/// Open the address for editing: focus the field with its text selected, so
+/// typing replaces it.
+pub(super) fn begin_edit(ctx: &egui::Context, state: &mut BrowserState) {
+    let id = egui::Id::new(super::ids::LOCATION);
+    let char_count = state.draft_mut().chars().count();
+    ctx.memory_mut(|m| m.request_focus(id));
+    // Focus given outside the field's own pass never reads as gained: select here.
+    super::select_all(ctx, id, char_count);
+}
+
 /// The address field: a pill with the site glyph, the address, and its own
 /// buttons. Editing (egui focus or the OSK typing here) swaps those buttons for
 /// a clear button and shows the raw URL.
@@ -161,7 +170,7 @@ fn add_address_field(
     inputs: &ToolbarInputs<'_>,
 ) {
     let id = egui::Id::new(super::ids::LOCATION);
-    let editing = ui.memory(|m| m.has_focus(id)) || inputs.osk_caret.is_some();
+    let editing = inputs.editing;
     let avail = ui.available_size();
     let radius = theme::corner(FIELD_H / 2.0);
     let mut refocus = false;
@@ -177,10 +186,10 @@ fn add_address_field(
             // on the text edit raced it for the hit-test.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if editing {
-                    if !state.location.is_empty()
+                    if !state.address().is_empty()
                         && add_field_button(ui, icon(bold::X_CIRCLE), false).clicked()
                     {
-                        state.location.clear();
+                        state.draft_mut().clear();
                         // The click took focus off the edit; hand it back.
                         refocus = true;
                     }
@@ -218,35 +227,27 @@ fn add_address_field(
                     } else {
                         ui.label(icon(glyph).size(theme::text_size(FIELD_ICON)).color(color));
                     }
-                    if let Some(pos) = inputs.osk_caret {
-                        super::park_caret(ui.ctx(), id, pos, state.location.chars().count());
-                    }
-                    let char_count = state.location.chars().count();
                     let hint = &inputs.search_engines.hint;
-                    let hint = egui::RichText::new(hint).color(theme::palette().muted);
-                    let mut edit = new_text_edit(&mut state.location, super::ids::LOCATION)
-                        .frame(egui::Frame::new())
-                        .hint_text(hint);
-                    // At rest the address is painted over the edit, not by it.
-                    if !editing {
-                        edit = edit.text_color(egui::Color32::TRANSPARENT);
-                    }
-                    let location = ui.add_sized(ui.available_size(), edit);
-                    if !editing {
-                        paint_display_address(
-                            ui,
-                            location.rect,
-                            &state.location,
-                            &inputs.search_engines.hint,
-                        );
-                    }
-                    // Focus selects the URL, so typing replaces it; skipped when
-                    // the OSK owns the caret.
-                    if location.gained_focus() && inputs.osk_caret.is_none() {
-                        super::select_all(ui.ctx(), id, char_count);
-                    }
-                    if is_key_pressed(ui, location.clone(), egui::Key::Enter) {
-                        commands.push(AppCommand::Browser(BrowserCommand::Load));
+                    if editing {
+                        let draft = state.draft_mut();
+                        if let Some(pos) = inputs.osk_caret {
+                            super::park_caret(ui.ctx(), id, pos, draft.chars().count());
+                        }
+                        let hint = egui::RichText::new(hint).color(theme::palette().muted);
+                        let edit = new_text_edit(draft, super::ids::LOCATION)
+                            .frame(egui::Frame::new())
+                            .hint_text(hint);
+                        let location = ui.add_sized(ui.available_size(), edit);
+                        if is_key_pressed(ui, location, egui::Key::Enter) {
+                            commands.push(AppCommand::Browser(BrowserCommand::Load));
+                        }
+                    } else {
+                        let (rect, rest) =
+                            ui.allocate_exact_size(ui.available_size(), egui::Sense::click());
+                        paint_display_address(ui, rect, state.address(), hint);
+                        if rest.on_hover_cursor(egui::CursorIcon::Text).clicked() {
+                            begin_edit(ui.ctx(), state);
+                        }
                     }
                 });
             });
@@ -350,6 +351,8 @@ pub(super) struct ToolbarInputs<'a> {
     pub zoom_pct: Option<u16>,
     /// The OSK's caret, when it types here; egui's caret is parked on it.
     pub osk_caret: Option<OskCaret>,
+    /// Whether the address is being typed, by keyboard or OSK.
+    pub editing: bool,
     pub position: ToolbarPosition,
     /// What the search glyph offers and the empty field names.
     pub search_engines: &'a SearchEngines,
