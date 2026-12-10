@@ -147,7 +147,7 @@ impl App {
         self.game_mode();
         // Read at entry, not at startup: a pad can be plugged in later, and the
         // gestures named have to be the ones the tables actually hold.
-        let keys: Vec<(String, Drawer)> = bindings::key_gestures(Action::QuickAccess)
+        let keys: Vec<(String, Drawer)> = bindings::game_mode_key_gestures(Action::QuickAccess)
             .into_iter()
             .take(1)
             .map(|gesture| (gesture, Drawer::QuickAccess))

@@ -99,25 +99,27 @@ The stock layout on a page. Every action can be rebound in Settings; see [Contro
 
 | Effect | Gamepad | Keyboard and mouse |
 | --- | --- | --- |
-| move the cursor | Left stick, D-pad | mouse |
-| click | A | click |
-| scroll | Right stick | wheel |
-| back / forward | B, L1 / R1 | `ctrl+left` / `ctrl+right` |
-| Home / reload | hold L1 / hold R1 | `ctrl+h` / `ctrl+r` |
+| move the cursor | Left stick, D-pad | mouse, `shift` + arrows or `h` / `j` / `k` / `l` |
+| click | A | click, `shift+enter` |
+| scroll | Right stick | wheel, `h` / `j` / `k` / `l` |
+| back / forward | B, L1 / R1 | `[` / `]` |
+| Home / reload | hold L1 / hold R1 | `b` / `r` |
 | on-screen keyboard | X | |
-| address field | hold X | `ctrl+l` |
-| link hints | Y, L3 | `ctrl+f` |
-| bookmark the page | hold Y | `ctrl+b` |
-| zoom out / in / reset | L2 / R2 / both | `ctrl+-` / `ctrl+=` / `ctrl+0` |
-| Quick Tabs | Select | `ctrl+m` |
-| previous / next tab | Select + L1 / R1 | `ctrl+shift+tab` / `ctrl+tab` |
-| Quick Access | Start | `ctrl+alt+a` |
-| close / new tab | Start + L1 / R1 | `ctrl+w` / `ctrl+t` |
-| reader view | | `ctrl+e` |
-| Settings | | `ctrl+,` |
-| quit | Select + Start | |
+| address field | hold X | `o` |
+| link hints | Y, L3 | `f` |
+| bookmark the page | hold Y | `shift+m` |
+| zoom out / in / reset | L2 / R2 / both | `-` / `=` / `0` |
+| Quick Tabs | Select | `shift+t` |
+| previous / next tab | Select + L1 / R1 | `shift+[` / `shift+]` |
+| Quick Access | Start | `shift+;`, `f10` |
+| close / new tab | Start + L1 / R1 | `ctrl+x` / `t` |
+| reader view | | `shift+r` |
+| Settings | | `,` |
+| quit | Select + Start | `ctrl+q` |
 
-In Game Mode the buttons and keys go to the game; holding Start or `ctrl+alt+a` opens Quick Access.
+Letter and symbol keys work while no text field has focus; [Controls](docs/CONTROLS.md) lists
+their Ctrl and F-key doubles. In Game Mode the buttons and keys go to the game; holding Start or `f10`
+opens Quick Access.
 
 ## Limitations
 

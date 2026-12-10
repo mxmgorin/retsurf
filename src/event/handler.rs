@@ -578,7 +578,10 @@ impl AppEventHandler {
     /// the rest go.
     fn game_key(&mut self, key: &KeyEvent, browser: &AppBrowser, commands: &mut Vec<AppCommand>) {
         let code = key_code(key.kc);
-        let reserved = match self.bindings.key(code, mods_for(key.kc, key.keymod)) {
+        let mods = mods_for(key.kc, key.keymod);
+        let reserved = match self.bindings.key(code, mods) {
+            // A key that types is the game's, whatever the tables bind it to.
+            _ if super::keyboard::types_text(key.kc, mods) => None,
             Some(Action::Quit) => Some(Action::Quit),
             Some(Action::QuickAccess) if !self.kiosk => Some(Action::QuickAccess),
             _ => None,
@@ -735,7 +738,7 @@ impl AppEventHandler {
             return;
         }
 
-        // A modified key stays ours: egui reports *every* key consumed while a
+        // A shortcut key stays ours: egui reports *every* key consumed while a
         // text field has focus. Game Mode's keys belong to the page, not egui.
         let egui_first = !self.is_pad_as_keys(&event) && !(self.routing() && is_key(&event));
         if egui_first && ui.handle_event(window, &event) && !is_shortcut_key(&event) {
@@ -999,14 +1002,22 @@ fn is_key(event: &Event) -> bool {
 }
 
 /// `keyboard` tells the tables apart: their gesture text collides (`"a"` is both).
-/// A key event carrying Ctrl or Alt — a shortcut, not typing.
+/// A key event that types no text (see [`super::keyboard::types_text`]) — a
+/// shortcut, not typing.
 fn is_shortcut_key(event: &Event) -> bool {
-    let keymod = match event {
-        Event::KeyDown { keymod, .. } | Event::KeyUp { keymod, .. } => keymod,
-        _ => return false,
-    };
-    use sdl2::keyboard::Mod;
-    keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD | Mod::LALTMOD | Mod::RALTMOD)
+    match event {
+        Event::KeyDown {
+            keycode: Some(kc),
+            keymod,
+            ..
+        }
+        | Event::KeyUp {
+            keycode: Some(kc),
+            keymod,
+            ..
+        } => !super::keyboard::types_text(*kc, mods_for(*kc, *keymod)),
+        _ => false,
+    }
 }
 
 /// Hand a captured gesture to whichever screen is listening.

@@ -1,8 +1,8 @@
 //! retsurf's bindable vocabulary and its `bindings.toml`, over [`inputbind`],
 //! which holds the gesture machine, the file, capture and the editor model; this
 //! supplies what it asks of a host: an [`Action`] set, the default [`Store`] and
-//! a key-name resolver. The file format is in `docs/CONTROLS.md`. Plain key
-//! gestures are muted while a text input holds focus ([`crate::event::keyboard`]).
+//! a key-name resolver. The file format is in `docs/CONTROLS.md`. Keys a text
+//! field claims are muted while one holds focus ([`crate::event::keyboard`]).
 
 use crate::browser::BrowserCommand;
 use crate::command::{AppCommand, DrawerAction, HubAction, InputCommand, SettingsAction};
@@ -12,6 +12,7 @@ use crate::overlay::osk::OskCommand;
 use inputbind::editor::{Groups, Requirement};
 use inputbind::sdl::KeyNames;
 use inputbind::{Action as Bindable, Bindings, PadGesture, Store};
+use sdl2::keyboard::Keycode;
 
 /// Generate [`Action`], its `bindings.toml` tokens and Controls labels, and
 /// [`GROUPS`] from one table. Listing an action under a group is what makes it
@@ -377,31 +378,63 @@ fn default_gamepad_bindings() -> inputbind::Table {
     .collect()
 }
 
-/// The stock keyboard shortcuts: all on Ctrl, so an unfocused page (a game)
-/// gets every plain key. The arrows are the one exception: `nav_*` fires only
-/// inside an overlay, never on the page.
+/// The stock keyboard shortcuts: one key per action. Ctrl on the same key serves
+/// the actions wanted mid-typing and alone carries the destructive ones; function
+/// keys double the frequent ones.
 fn default_keyboard_bindings() -> inputbind::Table {
     [
+        ("f", Action::LinkHints),
+        ("f7", Action::LinkHints),
+        ("[", Action::Prev),
+        ("]", Action::Next),
+        ("h", Action::ScrollLeft),
+        ("j", Action::ScrollDown),
+        ("k", Action::ScrollUp),
+        ("l", Action::ScrollRight),
+        ("shift+up", Action::CursorUp),
+        ("shift+down", Action::CursorDown),
+        ("shift+left", Action::CursorLeft),
+        ("shift+right", Action::CursorRight),
+        ("shift+k", Action::CursorUp),
+        ("shift+j", Action::CursorDown),
+        ("shift+h", Action::CursorLeft),
+        ("shift+l", Action::CursorRight),
+        // Clicks at the cursor; plain Enter stays the page's.
+        ("shift+enter", Action::Confirm),
+        ("r", Action::Reload),
         ("ctrl+r", Action::Reload),
-        ("ctrl+b", Action::Bookmark),
-        ("ctrl+h", Action::Home),
-        ("ctrl+e", Action::Reader),
-        ("ctrl+m", Action::QuickTabs),
-        ("ctrl+l", Action::Address),
-        ("ctrl+,", Action::Settings),
-        ("ctrl+f", Action::LinkHints),
-        // A Ctrl+Alt chord because no game binds one, and inside Game Mode this
-        // is the only key the browser still answers.
-        ("ctrl+alt+a", Action::QuickAccess),
-        ("ctrl+left", Action::Prev),
-        ("ctrl+right", Action::Next),
+        ("f5", Action::Reload),
+        ("o", Action::Address),
+        ("ctrl+o", Action::Address),
+        ("f6", Action::Address),
+        ("t", Action::NewTab),
         ("ctrl+t", Action::NewTab),
-        ("ctrl+w", Action::CloseTab),
-        ("ctrl+tab", Action::TabNext),
-        ("ctrl+shift+tab", Action::TabPrev),
+        // Ctrl only: a plain key is one a game outside Game Mode may press.
+        ("ctrl+x", Action::CloseTab),
+        ("ctrl+f4", Action::CloseTab),
+        ("shift+]", Action::TabNext),
+        ("shift+[", Action::TabPrev),
+        ("shift+t", Action::QuickTabs),
+        ("f2", Action::QuickTabs),
+        ("shift+;", Action::QuickAccess),
+        // The way out of Game Mode, where the keys that type go to the game.
+        ("f10", Action::QuickAccess),
+        // `b`: Home is the bookmark grid.
+        ("b", Action::Home),
+        ("f4", Action::Home),
+        ("shift+m", Action::Bookmark),
+        ("f8", Action::Bookmark),
+        ("shift+r", Action::Reader),
+        ("f9", Action::Reader),
+        ("=", Action::ZoomIn),
         ("ctrl+=", Action::ZoomIn),
+        ("-", Action::ZoomOut),
         ("ctrl+-", Action::ZoomOut),
+        ("0", Action::ZoomReset),
         ("ctrl+0", Action::ZoomReset),
+        (",", Action::Settings),
+        ("ctrl+,", Action::Settings),
+        ("ctrl+q", Action::Quit),
         ("up", Action::NavUp),
         ("down", Action::NavDown),
         ("left", Action::NavLeft),
@@ -465,16 +498,29 @@ pub fn build(store: &Store, keys: &KeyNames) -> Bindings<Action> {
     Bindings::new(store, SURFACES, |name| keys.code(name))
 }
 
-/// The gestures `action` answers to on the keyboard, as the file spells them —
-/// for naming a way out on screen rather than assuming one. Read on demand:
-/// [`Bindings`] holds no text, and the file is 7 KB for a handful of words.
-pub fn key_gestures(action: Action) -> Vec<String> {
+/// The keyboard gestures `action` answers to in Game Mode, as the file spells
+/// them — for naming a way out on screen rather than assuming one. Read on
+/// demand: [`Bindings`] holds no text, and the file is 7 KB for a handful of words.
+pub fn game_mode_key_gestures(action: Action) -> Vec<String> {
+    let names = super::key_names();
     load_store()
         .keyboard
         .into_iter()
-        .filter(|(_, name)| name.as_str() == action.name())
+        .filter(|(text, name)| name.as_str() == action.name() && fires_in_game_mode(text, &names))
         .map(|(gesture, _)| gesture)
         .collect()
+}
+
+/// Whether a key gesture, as the file spells it, still reaches the browser in
+/// Game Mode; `false` for one SDL cannot resolve.
+fn fires_in_game_mode(text: &str, names: &KeyNames) -> bool {
+    let Some(gesture) = inputbind::KeyGesture::parse(text) else {
+        return false;
+    };
+    names
+        .code(&gesture.name)
+        .and_then(|code| Keycode::from_i32(code as i32))
+        .is_some_and(|kc| !super::keyboard::types_text(kc, gesture.mods))
 }
 
 /// The first keyboard gesture `action` answers to in `store`, as the file
@@ -536,9 +582,9 @@ mod tests {
     }
 
     /// The cursor and scroll actions pair their edges, route nowhere and ship
-    /// unbound.
+    /// unbound on the pad, whose sticks already move both.
     #[test]
-    fn the_motion_actions_are_held_and_unbound() {
+    fn the_motion_actions_are_held_and_off_the_pad() {
         let motions: Vec<Action> = ALL.into_iter().filter(|a| a.motion().is_some()).collect();
         assert_eq!(motions.len(), 8);
         let store = default_store();
@@ -547,9 +593,8 @@ mod tests {
                 action.is_held() && action.command(true).is_none(),
                 "{action:?}"
             );
-            let bound = store.gamepad.values().chain(store.keyboard.values());
             assert!(
-                !bound.into_iter().any(|name| name == action.name()),
+                !store.gamepad.values().any(|name| name == action.name()),
                 "{action:?}"
             );
         }
@@ -599,22 +644,19 @@ mod tests {
         }
     }
 
-    /// The one key that still fires inside Game Mode, where every other one goes
-    /// to the page — so a plain key would be one the game wanted.
+    /// Inside Game Mode the keys that type go to the game, so the way out needs
+    /// a default key that does not.
     #[test]
-    fn the_quick_access_key_carries_a_modifier() {
+    fn a_quick_access_key_fires_in_game_mode() {
+        let names = crate::event::test_key_names();
         let store = default_store();
-        let mut found = 0;
-        for (text, name) in &store.keyboard {
-            if Action::parse(name) != Some(Action::QuickAccess) {
-                continue;
-            }
-            found += 1;
-            let gesture = inputbind::KeyGesture::parse(text)
-                .unwrap_or_else(|| panic!("`{text}` is not a key gesture"));
-            assert!(!gesture.mods.is_plain(), "`{text}` is a plain key");
-        }
-        assert_eq!(found, 1, "quick_access needs exactly one default key");
+        let way_out = store.keyboard.iter().any(|(text, name)| {
+            Action::parse(name) == Some(Action::QuickAccess) && fires_in_game_mode(text, names)
+        });
+        assert!(
+            way_out,
+            "no default quick_access key reaches out of Game Mode"
+        );
     }
 
     /// The case this exists for: a file written before `quick_access` existed. It
@@ -644,7 +686,7 @@ mod tests {
             store.keyboard.get("ctrl+g").map(String::as_str),
             Some("quick_access")
         );
-        assert_eq!(store.keyboard.get("ctrl+alt+a"), None);
+        assert_eq!(store.keyboard.get("f10"), None);
         assert_eq!(
             store.gamepad.get("start").map(String::as_str),
             Some("quick_access")
@@ -673,13 +715,14 @@ mod tests {
         assert_eq!(store, default_store());
     }
 
-    /// `scroll` latches inside the pad, so a key bound to it would do nothing.
+    /// A key reaches an action through its command or, for a motion, by holding
+    /// it; an action with neither would do nothing from a key.
     #[test]
     fn no_default_keyboard_binding_is_a_no_op() {
         for (text, name) in &default_store().keyboard {
             let action = Action::parse(name).unwrap_or_else(|| panic!("`{name}` is not an action"));
             assert!(
-                action.command(true).is_some(),
+                action.command(true).is_some() || action.motion().is_some(),
                 "`{text}` is bound to `{name}`, which does nothing from a key"
             );
         }

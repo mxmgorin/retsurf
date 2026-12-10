@@ -14,9 +14,9 @@ a = "confirm"              # tap: fires on press
 y = "none"                 # unbind
 
 [keyboard]
-"ctrl+r" = "reload"        # shortcuts with Ctrl or Alt always fire
-f = "link_hints"           # plain keys fire only while no text field has focus
-k = "nav_up"
+"ctrl+r" = "reload"        # Ctrl, Alt and F keys fire in a text field too
+f = "link_hints"           # other keys fire only while no text field has focus
+"shift+h" = "prev"
 ```
 
 **Gamepad buttons**: `a b x y l1 r1 l2 r2 l3 r3 start select`. The D-pad is not bindable.
@@ -25,27 +25,42 @@ What the D-pad and each stick do on a page is set by `[controls] dpad` / `left_s
 with a hold or chord fires its tap on release, and `confirm` takes no hold or chord, since
 clicks and drags need its press.
 
-**Keyboard**: any key with optional `ctrl`, `alt`, `shift`, matched exactly. Every default
-is on Ctrl, so pages get all plain keys:
+**Keyboard**: any key with optional `ctrl`, `alt`, `shift`, matched exactly. A key without
+Ctrl or Alt, other than F1 to F24, fires only while no text field has focus, and in Game Mode
+goes to the game. In a text field `ctrl+x`, `ctrl+c`, `ctrl+v`, `ctrl+a`, `ctrl+z` and
+`ctrl+y` stay with the field. The defaults:
 
-| Keys | Action | Keys | Action |
+| Action | Key | With Ctrl | F key |
 | --- | --- | --- | --- |
-| `ctrl+r` | reload | `ctrl+left` / `ctrl+right` | back / forward |
-| `ctrl+b` | bookmark | `ctrl+t` / `ctrl+w` | new / close tab |
-| `ctrl+h` | home | `ctrl+tab` / `ctrl+shift+tab` | next / previous tab |
-| `ctrl+e` | reader view | `ctrl+=` / `ctrl+-` / `ctrl+0` | zoom in / out / reset |
-| `ctrl+m` | Quick Tabs | `ctrl+f` | link hints |
-| `ctrl+l` | address bar | `ctrl+,` | settings |
-| `ctrl+alt+a` | Quick Access | arrows | overlay navigation |
+| link hints | `f` | | `f7` |
+| back / forward | `[` / `]` | | |
+| scroll left / down / up / right, while held | `h` / `j` / `k` / `l` | | |
+| cursor up / down / left / right, while held | `shift+k` / `shift+j` / `shift+h` / `shift+l`, `shift` + arrows | | |
+| click at the cursor | `shift+enter` | | |
+| reload | `r` | `ctrl+r` | `f5` |
+| address bar | `o` | `ctrl+o` | `f6` |
+| new tab | `t` | `ctrl+t` | |
+| close tab | | `ctrl+x` | `ctrl+f4` |
+| next / previous tab | `shift+]` / `shift+[` | | |
+| Quick Tabs | `shift+t` | | `f2` |
+| Quick Access | `shift+;` | | `f10` |
+| Home | `b` | | `f4` |
+| bookmark | `shift+m` | | `f8` |
+| reader view | `shift+r` | | `f9` |
+| zoom in / out / reset | `=` / `-` / `0` | `ctrl+=` / `ctrl+-` / `ctrl+0` | |
+| settings | `,` | `ctrl+,` | |
+| quit | | `ctrl+q` | |
+| overlay navigation | arrows | | |
 
-In an open overlay and on Home the plain arrows always navigate, whatever they are bound to.
+In an open overlay and on Home the plain arrows always navigate, whatever they are bound to, and
+the keys bound to scroll or cursor actions navigate too.
 
 **Actions**: `confirm`, `cancel`, `quick_tabs` (Quick Tabs), `quick_access` (Quick Access, the way
 in and out of Game Mode), `settings`, `osk` (on-screen keyboard), `quit`, `prev` / `next`
 (a section in the Hub, Settings or Quick Access, else history), `home`, `address`, `link_hints`, `nav_up` / `nav_down` / `nav_left` / `nav_right`
 (a step in the open overlay or on Home, else the key goes to the page), `cursor_up` / `cursor_down` /
 `cursor_left` / `cursor_right` and `scroll_up` / `scroll_down` / `scroll_left` /
-`scroll_right` (move the cursor or scroll the page while held; unbound by default), `reload`, `reader`,
+`scroll_right` (move the cursor or scroll the page while held; on the keyboard only by default), `reload`, `reader`,
 `bookmark`, `zoom_in` / `zoom_out` / `zoom_reset`, `tab_next` / `tab_prev` / `new_tab` /
 `close_tab`, `none`.
 

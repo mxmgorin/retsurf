@@ -1,8 +1,8 @@
 //! Translates raw keyboard input into [`AppCommand`]s — the keyboard
 //! counterpart of [`crate::event::gamepad`]. It applies the firing rules over
 //! the `[keyboard]` table: `nav_*` steps need an open overlay (and auto-repeat
-//! while held), plain shortcuts (no Ctrl/Alt) are muted while anything editable
-//! has focus, and the Hub and link hints get their fixed keys first. Whatever
+//! while held), keys a text field claims are muted while anything editable has
+//! focus, and the Hub and link hints get their fixed keys first. Whatever
 //! isn't consumed is forwarded to the page as a Servo keyboard event.
 
 use crate::browser::{AppBrowser, BrowserCommand};
@@ -10,7 +10,7 @@ use crate::command::{AppCommand, HubAction, InputCommand};
 use crate::event::bindings::Action;
 use crate::ui::{AppUi, Focus};
 use inputbind::sdl::{key_code, mods_for};
-use inputbind::Bindings;
+use inputbind::{Bindings, Mods};
 use sdl2::keyboard::{Keycode, Mod, Scancode};
 
 /// One key edge as SDL reports it, bundled for resolution.
@@ -41,8 +41,13 @@ pub fn on_key(
     }
 
     // Over an overlay the plain arrows navigate, whatever they are bound to.
-    if key.pressed && navigable(ui.focus(), typing(ui, browser)) && arrows_move(key, commands) {
-        return;
+    // Keyboard hint mode types its codes, so its letters never step.
+    let typing = typing(ui, browser);
+    if key.pressed && navigable(ui.focus(), typing) {
+        let codes = ui.hints.visible && ui.hints.is_keyboard() && ui.hints.show_codes;
+        if arrows_move(key, commands) || (!codes && motion_steps(key, bindings, typing, commands)) {
+            return;
+        }
     }
 
     // A modal page prompt or the update notice captures the keyboard first, muting
@@ -168,8 +173,8 @@ fn tab_step(key: &KeyEvent, commands: &mut Vec<AppCommand>) -> bool {
     true
 }
 
-/// Plain arrows as overlay Nav; Ctrl'd ones fall through to the bindings
-/// (`prev`/`next`). `false` = not a plain arrow.
+/// Plain arrows as overlay Nav; Ctrl'd ones fall through to the bindings.
+/// `false` = not a plain arrow.
 fn arrows_move(key: &KeyEvent, commands: &mut Vec<AppCommand>) -> bool {
     if key.keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD) {
         return false;
@@ -178,6 +183,29 @@ fn arrows_move(key: &KeyEvent, commands: &mut Vec<AppCommand>) -> bool {
         return false;
     };
     commands.push(AppCommand::Input(InputCommand::Nav(dx, dy)));
+    true
+}
+
+/// A key bound to a cursor or scroll motion as an overlay step in its direction,
+/// repeating while held; a key a focused field claims stays the field's.
+/// `false` = not such a key.
+fn motion_steps(
+    key: &KeyEvent,
+    bindings: &Bindings<Action>,
+    typing: bool,
+    commands: &mut Vec<AppCommand>,
+) -> bool {
+    let mods = mods_for(key.kc, key.keymod);
+    let Some((_, (dx, dy))) = bindings
+        .key(key_code(key.kc), mods)
+        .and_then(Action::motion)
+    else {
+        return false;
+    };
+    if typing && claimed_by_field(key.kc, mods) {
+        return false;
+    }
+    commands.push(AppCommand::Input(InputCommand::Nav(dx as i32, dy as i32)));
     true
 }
 
@@ -321,8 +349,8 @@ pub fn motion_of(
 }
 
 /// Resolve a key event against the `[keyboard]` bindings: `nav_*` steps need an
-/// open overlay and auto-repeat while held; a plain binding (no Ctrl/Alt) is
-/// muted while anything editable has focus, so it can't hijack typing.
+/// open overlay and auto-repeat while held; a key a text field claims (see
+/// [`claimed_by_field`]) is muted while anything editable has focus.
 fn lookup(
     key: &KeyEvent,
     bindings: &Bindings<Action>,
@@ -331,13 +359,38 @@ fn lookup(
 ) -> Option<Action> {
     let mods = mods_for(key.kc, key.keymod);
     let action = bindings.key(key_code(key.kc), mods)?;
-    let plain = mods.is_plain();
     let fire = if action.is_nav() {
         overlay
     } else {
-        !key.repeat && (!plain || !typing)
+        !key.repeat && !(typing && claimed_by_field(key.kc, mods))
     };
     fire.then_some(action)
+}
+
+/// Whether a focused text field keeps this key from the shortcut table: one that
+/// types, or an editing chord (cut, copy, paste, select all, undo, redo).
+fn claimed_by_field(kc: Keycode, mods: Mods) -> bool {
+    let edits = mods.contains(Mods::CTRL)
+        && !mods.contains(Mods::ALT)
+        && matches!(
+            kc,
+            Keycode::X | Keycode::C | Keycode::V | Keycode::A | Keycode::Z | Keycode::Y
+        );
+    edits || types_text(kc, mods)
+}
+
+/// Whether a key types into a text field: any key without Ctrl or Alt except a
+/// function key. Such a key also belongs to the game in Game Mode.
+pub fn types_text(kc: Keycode, mods: Mods) -> bool {
+    mods.is_plain() && !is_function_key(kc)
+}
+
+/// Whether `kc` is one of F1..F24, which SDL numbers in two contiguous runs.
+fn is_function_key(kc: Keycode) -> bool {
+    let code = kc.into_i32();
+    [(Keycode::F1, Keycode::F12), (Keycode::F13, Keycode::F24)]
+        .into_iter()
+        .any(|(first, last)| (first.into_i32()..=last.into_i32()).contains(&code))
 }
 
 pub(super) fn into_servo(key: &KeyEvent) -> servo::KeyboardEvent {
@@ -386,5 +439,62 @@ mod tests {
         assert!(overlays.into_iter().all(|focus| navigable(focus, false)));
         assert!(!navigable(Focus::Page, false));
         assert!(!navigable(Focus::Home, true));
+    }
+
+    #[test]
+    fn a_motion_key_steps_an_overlay_unless_a_field_claims_it() {
+        let bindings = crate::event::bindings::build(
+            &crate::event::bindings::default_store(),
+            crate::event::test_key_names(),
+        );
+        let press = |kc, sc, keymod| KeyEvent {
+            kc,
+            sc,
+            keymod,
+            repeat: true,
+            pressed: true,
+        };
+        let mut commands = vec![];
+        assert!(motion_steps(
+            &press(Keycode::J, Scancode::J, Mod::NOMOD),
+            &bindings,
+            false,
+            &mut commands
+        ));
+        assert!(motion_steps(
+            &press(Keycode::H, Scancode::H, Mod::LSHIFTMOD),
+            &bindings,
+            false,
+            &mut commands
+        ));
+        assert!(matches!(
+            commands[..],
+            [
+                AppCommand::Input(InputCommand::Nav(0, 1)),
+                AppCommand::Input(InputCommand::Nav(-1, 0))
+            ]
+        ));
+        assert!(!motion_steps(
+            &press(Keycode::J, Scancode::J, Mod::NOMOD),
+            &bindings,
+            true,
+            &mut commands
+        ));
+        assert!(!motion_steps(
+            &press(Keycode::R, Scancode::R, Mod::NOMOD),
+            &bindings,
+            false,
+            &mut commands
+        ));
+    }
+
+    #[test]
+    fn a_field_claims_typing_and_editing_but_not_function_keys() {
+        assert!(claimed_by_field(Keycode::R, Mods::NONE));
+        assert!(claimed_by_field(Keycode::H, Mods::SHIFT));
+        assert!(claimed_by_field(Keycode::X, Mods::CTRL));
+        assert!(!claimed_by_field(Keycode::R, Mods::CTRL));
+        assert!(!claimed_by_field(Keycode::F5, Mods::NONE));
+        assert!(!claimed_by_field(Keycode::F24, Mods::SHIFT));
     }
 }

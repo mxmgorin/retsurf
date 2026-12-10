@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- New keyboard defaults: `f` link hints, `h` / `j` / `k` / `l` scroll, `[` / `]` back and forward, `r` reload, `o` address bar, `t` new tab, `ctrl+x` close tab, `shift` + arrows or `h` / `j` / `k` / `l` and `shift+enter` move the cursor and click, with Ctrl and F-key doubles ([Controls](docs/CONTROLS.md)); an existing `bindings.toml` keeps its keys and gains `h` / `j` / `k` / `l`, the cursor keys and `shift+enter` until Settings > Controls > Restore keyboard defaults
+- Quick Access, Quick Tabs, the Hub, Settings and Home: the scroll and cursor keys move the selection, as the arrows do
+- F keys fire in text fields; `ctrl+x`, `ctrl+c`, `ctrl+v`, `ctrl+a`, `ctrl+z` and `ctrl+y` stay with the field
+- In Game Mode a key without Ctrl or Alt goes to the game even when bound to Quick Access or Quit
 - New brand colors: a gold-to-rust sun over a teal sea, in the app icon, Night, OLED, Sand and Surf
 - Dusk is lilac
 - Night is the default color scheme
