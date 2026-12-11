@@ -5,28 +5,24 @@
 //! [`delegate`]; address-bar text interpretation in [`url`]. Around those:
 //! [`engine`] (Servo construction and prefs), [`memory`] (reports and heap
 //! profile), [`pads`] (what the page knows of the gamepads), [`home`] /
-//! [`reader`] (the built-in pages), [`game_scaling`] (a game sized to the screen),
-//! [`game_textures`] (a game's textures shrunk to a limit),
-//! [`blob_download`] and [`page_theme`] (user-content scripts), [`adblock`] and
-//! [`content_filter`] (load filtering).
+//! [`reader`] (the built-in pages), [`game::scaling`] (a game sized to the screen),
+//! [`game::textures`] (a game's textures shrunk to a limit),
+//! [`blob_download`] and [`page_theme`] (user-content scripts), [`filter::adblock`] and
+//! [`filter::content_filter`] (load filtering).
 
 mod about;
-pub mod adblock;
 mod blob_download;
-pub mod content_filter;
 
 mod command;
 mod compositing;
 mod delegate;
 mod engine;
 mod favicon;
-mod game_patches;
-mod game_scaling;
-mod game_textures;
+pub mod filter;
+mod game;
 mod home;
 mod input;
 mod junk_surfer;
-mod link_cleaning;
 mod local_site;
 pub mod memory;
 mod page_theme;
@@ -39,7 +35,7 @@ pub use about::ABOUT_URL;
 pub use command::BrowserCommand;
 pub use engine::effective_user_agent;
 pub use favicon::Favicon;
-pub use game_scaling::GameGeometry;
+pub use game::scaling::GameGeometry;
 pub use home::HOME_URL;
 pub use junk_surfer::inline_game;
 use local_site::LocalServer;
@@ -53,7 +49,7 @@ pub use pads::PadSlots;
 use crate::data::downloads::{BlobDownload, DownloadRequest};
 use crate::platform::clipboard::Clipboard;
 use crate::{
-    browser::{adblock::Adblock, content_filter::ContentFilter},
+    browser::filter::{adblock::Adblock, content_filter::ContentFilter},
     config::{
         js_preset::{self, JsPreset},
         AppConfig, BrowserConfig, ExperimentalConfig, PageTheme, TabLayout,
@@ -204,7 +200,7 @@ struct Tab {
     /// Images allowed on this tab under the per-page cap. Cleared on top-level
     /// navigations; per tab so a background load can't spend the visible
     /// page's budget.
-    page_images: RefCell<content_filter::PageImages>,
+    page_images: RefCell<filter::content_filter::PageImages>,
     /// The page's icon, row-sized; dropped on top-level navigations, since
     /// Servo keeps the previous page's until the new one names its own.
     favicon: Option<Favicon>,
@@ -282,7 +278,7 @@ struct AppBrowserInner {
     /// Network-level ad blocking, consulted for every resource load.
     adblock: Adblock,
     /// `[privacy] clean_links`: whether documents load without their tracking
-    /// parameters (see [`link_cleaning`]).
+    /// parameters (see [`filter::link_cleaning`]).
     clean_links: Cell<bool>,
     /// Lightweight-mode content filter (block images/media/fonts), consulted for
     /// every resource load. A `Cell` so a settings save can swap in new flags live.
@@ -290,17 +286,17 @@ struct AppBrowserInner {
     /// Clickable-element rects reported by the page for hint mode (see
     /// [`AppBrowser::collect_hints`]), drained once by the main loop.
     hint_rects: RefCell<Option<Vec<crate::overlay::hints::Hint>>>,
-    /// The [`game_scaling`] mode in force, so each change is applied once.
+    /// The [`game::scaling`] mode in force, so each change is applied once.
     game_scaling: Cell<crate::config::Scaling>,
     /// Its user script while a mode is on, kept so it can be detached again.
     game_scaling_script: RefCell<Option<Rc<servo::UserScript>>>,
     /// The scaled game's last reported geometry (see [`AppBrowser::game_geometry`]).
-    game_geometry: Cell<Option<game_scaling::GameGeometry>>,
+    game_geometry: Cell<Option<game::scaling::GameGeometry>>,
     /// When the page was last asked for it.
     game_geometry_asked: Cell<Option<std::time::Instant>>,
-    /// The [`game_textures`] user script while a limit is on.
+    /// The [`game::textures`] user script while a limit is on.
     game_textures_script: RefCell<Option<Rc<servo::UserScript>>>,
-    /// The [`game_patches`] user scripts while they are on.
+    /// The [`game::patches`] user scripts while they are on.
     game_patch_scripts: RefCell<Vec<Rc<servo::UserScript>>>,
     /// The live IME request, present while an editable element on the page
     /// holds focus (see [`delegate`]). Plain-key keyboard shortcuts are
@@ -419,7 +415,7 @@ impl AppBrowserInner {
             None,
         )));
         let patch_scripts = match config.game_mode.patches {
-            true => game_patches::scripts(),
+            true => game::patches::scripts(),
             false => vec![],
         };
         for script in &patch_scripts {

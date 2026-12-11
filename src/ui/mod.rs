@@ -2,7 +2,6 @@
 //! lays the chrome out over the page; the widgets live in the submodules. egui
 //! itself belongs to [`crate::platform::window::AppWindow`].
 
-mod block_logo;
 mod brand;
 mod chrome;
 mod cursor;
@@ -27,19 +26,17 @@ mod prompt;
 mod scale;
 mod search_picker;
 mod settings;
-mod splash;
 mod svg;
 mod tab_thumbs;
 pub mod theme;
 mod toast;
 mod toolbar;
 mod update_notice;
-mod wordmark;
 
+pub use self::brand::splash::add_splash;
 pub use self::game_mode::game_mode_hint;
 pub use self::labels::bookmark_label;
 pub use self::overlays::Focus;
-pub use self::splash::add_splash;
 pub use self::toast::{browser_toast, Toast, NOTICE, TOAST};
 
 use crate::{

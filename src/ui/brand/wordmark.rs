@@ -3,8 +3,8 @@
 //! are tagged with a marker colour, tessellated here, and recoloured by height.
 //! Home and the splash draw it; the layout needs its size first.
 
-use super::brand::lerp_color;
-use super::theme::palette;
+use super::lerp_color;
+use crate::ui::theme::palette;
 use egui_sdl2::egui;
 
 /// Wordmark type size (logical px); the wave band and the reserved height
@@ -45,12 +45,12 @@ fn wordmark_job(size: f32) -> egui::text::LayoutJob {
 }
 
 /// The mark's laid-out height at its own size, wave band included.
-pub(super) fn wordmark_height(ui: &egui::Ui) -> f32 {
+pub(in crate::ui) fn wordmark_height(ui: &egui::Ui) -> f32 {
     wordmark_text_size(ui, WORDMARK_SIZE).y + WAVE_BAND
 }
 
 /// The wordmark at its own size, allocated in `ui`: the text over the wave.
-pub(super) fn add_wordmark(ui: &mut egui::Ui) {
+pub(in crate::ui) fn add_wordmark(ui: &mut egui::Ui) {
     let gsize = wordmark_text_size(ui, WORDMARK_SIZE);
     let (rect, _) = ui.allocate_exact_size(
         egui::vec2(gsize.x, gsize.y + WAVE_BAND),

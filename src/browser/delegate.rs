@@ -1,7 +1,7 @@
 //! Every reaction to Servo lives here: the [`servo::WebViewDelegate`] impl on
 //! [`AppBrowserInner`] — frame/URL/load-status notifications, the
 //! download-navigation interception (see [`crate::data::downloads`]), and the
-//! ad-block hook over every resource load (see [`crate::browser::adblock`]). New
+//! ad-block hook over every resource load (see [`crate::browser::filter::adblock`]). New
 //! delegate hooks (favicons, dialogs, notifications, …) belong in this file.
 
 use super::{AppBrowserInner, BrowserState, Favicon, Tab, TabMode};
@@ -79,7 +79,7 @@ impl AppBrowserInner {
     /// address about to replace itself is never kept.
     fn visit_url(&self, url: &Url) -> String {
         let clean = match self.clean_links.get() {
-            true => super::link_cleaning::clean(url),
+            true => super::filter::link_cleaning::clean(url),
             false => None,
         };
         clean.as_ref().unwrap_or(url).to_string()
@@ -360,7 +360,7 @@ impl servo::WebViewDelegate for AppBrowserInner {
 
         // A GET only: replaying a form's POST as a plain load would lose its body.
         if req.is_for_main_frame && req.method == http::Method::GET && self.clean_links.get() {
-            if let Some(clean) = super::link_cleaning::clean(&url) {
+            if let Some(clean) = super::filter::link_cleaning::clean(&url) {
                 let tab = self.tab_index(webview.id());
                 let bounced = req.is_redirect
                     && tab.is_some_and(|i| {
@@ -368,7 +368,7 @@ impl servo::WebViewDelegate for AppBrowserInner {
                     });
                 if !bounced {
                     log::debug!("clean links: {url} -> {clean}");
-                    let (response, body) = super::link_cleaning::replacement(url, &clean);
+                    let (response, body) = super::filter::link_cleaning::replacement(url, &clean);
                     if let Some(i) = tab {
                         *self.tabs.borrow()[i].cleaned.borrow_mut() = Some(clean);
                     }

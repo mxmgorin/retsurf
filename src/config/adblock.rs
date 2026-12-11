@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Ad-blocker settings (`[adblock]` in the config): network-level filtering via
-/// Brave's adblock-rust engine — see [`crate::browser::adblock`].
+/// Brave's adblock-rust engine — see [`crate::browser::filter::adblock`].
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AdblockConfig {

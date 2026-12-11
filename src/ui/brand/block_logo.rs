@@ -6,7 +6,7 @@
 //! colour, warm and its bottom colour, cut by one stripe as thin as a wave
 //! pixel, its lowest rows as thin and its foot on the far wave.
 
-use super::theme::{palette, Palette, VGA_CELL};
+use crate::ui::theme::{palette, Palette, VGA_CELL};
 use egui_sdl2::egui;
 
 /// A colour of the logo, as the palette in force names it.
@@ -150,7 +150,7 @@ fn wave_unit(unit: f32) -> f32 {
 }
 
 /// The mark's height in a column `width` wide: its pixels, then the waves.
-pub(super) fn height(width: f32) -> f32 {
+pub(in crate::ui) fn height(width: f32) -> f32 {
     let unit = unit(width);
     unit * HEIGHT_PX as f32 + wave_unit(unit) * (WAVE_GAP + WAVES.len()) as f32
 }
@@ -161,7 +161,7 @@ pub(super) fn size(width: f32) -> egui::Vec2 {
 }
 
 /// The mark at its [`size`] for `width`, allocated centred in `ui`.
-pub(super) fn add(ui: &mut egui::Ui, width: f32) {
+pub(in crate::ui) fn add(ui: &mut egui::Ui, width: f32) {
     let (rect, _) = ui.allocate_exact_size(size(width), egui::Sense::hover());
     paint(ui.painter(), rect.min, width);
 }

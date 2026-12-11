@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 #[serde(default)]
 pub struct PrivacyConfig {
     /// Strip tracking parameters from a document's address before it loads
-    /// (see [`crate::browser::link_cleaning`]).
+    /// (see [`crate::browser::filter::link_cleaning`]).
     pub clean_links: bool,
 }
 

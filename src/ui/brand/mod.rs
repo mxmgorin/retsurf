@@ -3,6 +3,12 @@
 //! needs no texture. Geometry and colors are fractions and stops taken from
 //! `resources/retsurf.svg`; the sea under the first wave occludes the sun, so
 //! it sets behind a real wave rather than a flat cut.
+//!
+//! Under it: the [`block_logo`], the [`wordmark`] and the start [`splash`].
+
+pub(super) mod block_logo;
+pub(super) mod splash;
+pub(super) mod wordmark;
 
 use super::theme::palette;
 use egui_sdl2::egui;

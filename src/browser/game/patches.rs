@@ -2,7 +2,7 @@
 //! game and does nothing on any other page. They wrap the page before its own
 //! scripts run, so a change reaches only documents loaded after it.
 
-use super::AppBrowser;
+use crate::browser::AppBrowser;
 use std::rc::Rc;
 
 const PATCHES: &[&str] = &[
@@ -10,7 +10,7 @@ const PATCHES: &[&str] = &[
     include_str!("assets/patches/humble_saves.js"),
 ];
 
-pub(super) fn scripts() -> Vec<Rc<servo::UserScript>> {
+pub(in crate::browser) fn scripts() -> Vec<Rc<servo::UserScript>> {
     PATCHES
         .iter()
         .map(|js| Rc::new(servo::UserScript::new(js.to_string(), None)))

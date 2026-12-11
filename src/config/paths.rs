@@ -53,7 +53,7 @@ pub fn servo_data_dir() -> String {
 /// Subdirectory of [`data_dir`] for regenerable cache files — the adblock engine
 /// (`adblock.dat`) and, when `[performance] http_disk_cache_mb` is set, Servo's
 /// HTTP cache (`http-cache.sqlite3`). Safe to wipe: anything here is rebuilt or
-/// re-downloaded on demand. Created on demand. See [`crate::browser::adblock`].
+/// re-downloaded on demand. Created on demand. See [`crate::browser::filter::adblock`].
 pub fn cache_dir() -> String {
     let dir = format!("{}cache/", data_dir());
     if let Err(e) = std::fs::create_dir_all(&dir) {

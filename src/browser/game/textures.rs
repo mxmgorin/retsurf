@@ -4,7 +4,7 @@
 //! reaches only documents loaded after it is set; a running game keeps the
 //! textures it has until it is reloaded.
 
-use super::AppBrowser;
+use crate::browser::AppBrowser;
 use crate::config::{TextureFilter, TextureLimit};
 use std::rc::Rc;
 

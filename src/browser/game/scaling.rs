@@ -5,7 +5,7 @@
 //! itself too, so the mode survives navigation; the per-page state lives in the
 //! page.
 
-use super::AppBrowser;
+use crate::browser::AppBrowser;
 use crate::config::Scaling;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
