@@ -168,18 +168,7 @@ impl App {
         // nice, so earlier would renice all 59 of them instead of one.
         crate::platform::priority::prioritize_main();
         let event_handler = AppEventHandler::new(sdl, config.controls.clone(), kiosk)?;
-        let mut ui = AppUi::new(
-            &window,
-            &config.interface,
-            &config.home,
-            &config.history,
-            &config.downloads,
-            &config.osk,
-            &config.controls,
-            &config.debug,
-            &config.update,
-            crate::browser::effective_user_agent(&config.browser),
-        );
+        let mut ui = AppUi::new(&window, &config);
         ui.set_search_engines(&config.browser);
         ui.set_shader(&config.game_mode.view.shader);
         ui.set_shader_resolution(config.game_mode.view.shader_resolution);

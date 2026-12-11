@@ -43,12 +43,11 @@ pub use self::splash::add_splash;
 pub use self::toast::{browser_toast, Toast, NOTICE, TOAST};
 
 use crate::{
-    browser::{AppBrowser, Favicon},
+    browser::{effective_user_agent, AppBrowser, Favicon},
     command::AppCommand,
     config::{
-        Brand, ControlsConfig, DebugConfig, DownloadsConfig, FaceLabels, HistoryConfig, HomeConfig,
-        HomeSearch, InterfaceConfig, OskConfig, PadLayout, TabLayout, ToolbarPosition,
-        UpdateConfig,
+        AppConfig, Brand, FaceLabels, HomeConfig, HomeSearch, InterfaceConfig, PadLayout,
+        TabLayout, ToolbarPosition,
     },
     data::bookmarks::{self, Filter, Launch},
     data::session::TabInfo,
@@ -420,21 +419,19 @@ pub struct AppUi {
 }
 
 impl AppUi {
-    // Each config section is passed in explicitly rather than the whole AppConfig,
-    // to keep the UI's dependencies visible; that legitimately runs past the lint.
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        window: &AppWindow,
-        interface: &InterfaceConfig,
-        home_config: &HomeConfig,
-        history: &HistoryConfig,
-        downloads: &DownloadsConfig,
-        osk: &OskConfig,
-        controls: &ControlsConfig,
-        debug: &DebugConfig,
-        update: &UpdateConfig,
-        user_agent: String,
-    ) -> Self {
+    pub fn new(window: &AppWindow, config: &AppConfig) -> Self {
+        let AppConfig {
+            interface,
+            home: home_config,
+            history,
+            downloads,
+            osk,
+            controls,
+            debug,
+            update,
+            ..
+        } = config;
+        let user_agent = effective_user_agent(&config.browser);
         Self {
             egui_ctx: window.egui_ctx().clone(),
             repaint_delay: None,
