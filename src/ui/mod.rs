@@ -9,7 +9,6 @@ mod download_chip;
 mod drawer;
 mod favicon;
 mod game;
-mod game_mode;
 mod hints;
 mod home;
 mod hub;
@@ -20,7 +19,6 @@ mod mark;
 mod memory;
 mod osk;
 mod overlays;
-mod page_shader;
 mod panel;
 mod prompt;
 mod scale;
@@ -34,7 +32,7 @@ mod toolbar;
 mod update_notice;
 
 pub use self::brand::splash::add_splash;
-pub use self::game_mode::game_mode_hint;
+pub use self::game::mode::game_mode_hint;
 pub use self::labels::bookmark_label;
 pub use self::overlays::Focus;
 pub use self::toast::{browser_toast, Toast, NOTICE, TOAST};
@@ -301,7 +299,7 @@ pub struct AppUi {
     /// `None` in software mode, where the window composites the page itself.
     browser_tex_id: Option<egui::TextureId>,
     /// The page drawn through [`Self::shader`]; `None` where `browser_tex_id` is.
-    page_shader: Option<page_shader::PageShader>,
+    page_shader: Option<game::shader::PageShader>,
     /// The shader id Game Mode draws the page through.
     shader: String,
     /// Whether the pad cursor is drawn over a game.
@@ -441,7 +439,7 @@ impl AppUi {
             repaint_pending: false,
             forced_passes: 1,
             browser_tex_id: window.browser_texture(),
-            page_shader: window.page_gl_texture().map(page_shader::PageShader::new),
+            page_shader: window.page_gl_texture().map(game::shader::PageShader::new),
             shader: crate::platform::render::shaders::NONE.to_string(),
             game_cursor: true,
             kiosk: false,

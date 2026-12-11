@@ -4,7 +4,7 @@
 //! pad buttons that press them, on a device with a pad.
 
 use super::drawer::drawer_icon;
-use super::game_mode::key_caps;
+use super::game::mode::key_caps;
 use super::keys::{self, BUTTON_HINT_FONT};
 use super::panel::{self, Lead, RowIcon, Tone, Trail, ROW_H};
 use super::theme::{self, palette, text_size, ROW_FONT};

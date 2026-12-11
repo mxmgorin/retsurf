@@ -1,10 +1,10 @@
 //! Game Mode's slice of the chrome: the screens that shrink the browser's
 //! vocabulary, the entry hint, and the map name the Game Mode section shows.
 
-use super::toast::{Part, Toast};
-use super::{drop_egui_focus, AppUi};
 use crate::overlay::drawer::Drawer;
 use crate::overlay::game::map_edit::pad_label;
+use crate::ui::toast::{Part, Toast};
+use crate::ui::{drop_egui_focus, AppUi};
 use egui_phosphor::bold;
 use inputbind::PadGesture;
 use std::time::Duration;
@@ -105,7 +105,7 @@ fn pad_caps(gesture: PadGesture) -> (&'static str, Vec<String>) {
 }
 
 /// A keyboard gesture as caps: `ctrl+alt+a` reads `Ctrl`, `Alt`, `A`.
-pub(super) fn key_caps(gesture: &str) -> (&'static str, Vec<String>) {
+pub(in crate::ui) fn key_caps(gesture: &str) -> (&'static str, Vec<String>) {
     let caps = gesture
         .split('+')
         .filter(|part| !part.is_empty())

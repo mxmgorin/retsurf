@@ -31,7 +31,7 @@ struct Built {
 }
 
 /// The page texture and what is built for the current shader.
-pub(super) struct PageShader {
+pub(in crate::ui) struct PageShader {
     texture: glow::NativeTexture,
     built: Arc<Mutex<Option<Built>>>,
     /// Whether a frame has drawn through a shader since the last [`Self::reset`].
@@ -106,7 +106,7 @@ impl Frame {
 }
 
 impl PageShader {
-    pub(super) fn new(texture: glow::NativeTexture) -> Self {
+    pub(in crate::ui) fn new(texture: glow::NativeTexture) -> Self {
         Self {
             texture,
             built: Arc::default(),
@@ -116,7 +116,7 @@ impl PageShader {
 
     /// Make the next [`Self::paint`] rebuild, reloading the file. That paint
     /// deletes the old programs, as only it runs with the GL context current.
-    pub(super) fn reset(&self) {
+    pub(in crate::ui) fn reset(&self) {
         if !self.live.replace(false) {
             return;
         }
@@ -131,7 +131,7 @@ impl PageShader {
 
     /// Draw the page over `rect` and the game through shader `id`;
     /// [`shaders::NONE`] is the caller's to draw as a plain image.
-    pub(super) fn paint(
+    pub(in crate::ui) fn paint(
         &self,
         ui: &egui::Ui,
         rect: egui::Rect,
