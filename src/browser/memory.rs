@@ -1,24 +1,16 @@
-//! Memory/performance profiles for the embedded Servo engine: each tier of
-//! [`MemoryProfile`] bundles Servo prefs for a class of hardware, the lower ones
-//! trading speed for memory. Thread counts are baselines that
-//! [`crate::browser::engine::build_preferences`] clamps to the cores and the
-//! `[performance]` config overrides. Sizes are in megabytes, heap growth in
-//! percent, the HTTP cache in responses. The target boards' GPUs share system
-//! RAM, so a tier's budget covers GPU memory too; their little cores are
-//! CPU-bound on JS, so no tier drops the baseline JIT.
+//! Memory profiles: each [`MemoryProfile`] tier is a set of Servo prefs for a
+//! class of hardware, lower tiers trading speed for memory; `Auto` resolves to a
+//! tier by build target and RAM.
+//!
+//! Thread counts are baselines, clamped to the cores and overridden by
+//! `[performance]`. Sizes are in MB, heap growth in percent, the HTTP cache in
+//! responses. Budgets cover GPU memory: the target boards share RAM with it.
+//! No tier drops the baseline JIT: handheld cores are CPU-bound on JS. WebGL2
+//! and WebGPU belong to `[experimental]`, applied over the tiers. Incremental
+//! and compacting GC stay at Servo's off: the DOM lacks the barriers the first
+//! needs, and layout breaks under the second.
 
-// Each tier builds its `Preferences` by starting from `Default` and mutating the
-// handful of fields that matter (see the module docs), with a comment per field.
-// That's far clearer here than a struct-update literal burying the overrides in a
-// 30-field initializer — and it keeps each field independent across servo bumps.
-//
-// NOTE: tiers do NOT set dom_webgl2_enabled / dom_webgpu_enabled — those are
-// owned by `[experimental]` (applied after build by engine::set_experimental_prefs),
-// so any tier value would just be overridden. Tiers manage only the subsystems
-// (WebXR, Bluetooth, service/shared workers, worklets) not exposed there.
-//
-// Tiers leave incremental and compacting GC at Servo's defaults (off): the DOM
-// lacks the barriers the first needs, and layout breaks under the second.
+// Tiers override a `Default` field by field, each override with its reason.
 #![allow(clippy::field_reassign_with_default)]
 
 use crate::config::MemoryProfile;
@@ -33,8 +25,8 @@ pub fn resolve(profile: MemoryProfile) -> MemoryProfile {
     for_target(detect_ram_mb())
 }
 
-/// The Servo preferences for a concrete tier. `Auto` is resolved by [`resolve`]
-/// before reaching here; it falls back to [`balanced`] defensively.
+/// The Servo preferences for a tier. Expects a resolved tier; `Auto` gets
+/// [`balanced`]'s.
 pub fn preferences(profile: MemoryProfile) -> Preferences {
     match profile {
         MemoryProfile::Micro => micro(),
@@ -47,15 +39,13 @@ pub fn preferences(profile: MemoryProfile) -> Preferences {
     }
 }
 
-/// Platform-aware selector for `Auto`. Android and desktop are decided by the
-/// compile target (they also report `target_os = "linux"` is false / true
-/// respectively); the handheld Linux boards fall back to RAM. The >6 GB guard
-/// avoids mistaking a high-RAM handheld for a desktop.
+/// The tier `Auto` picks: by build target on Android, Windows and macOS, by RAM
+/// on Linux.
 fn for_target(ram_mb: u64) -> MemoryProfile {
     if cfg!(target_os = "android") {
         MemoryProfile::Android
     } else if cfg!(any(target_os = "windows", target_os = "macos"))
-        // Desktop OSes always; high-RAM Linux too (>6 GB rules out a handheld).
+        // Linux with more RAM than any handheld is a desktop.
         || (cfg!(target_os = "linux") && ram_mb > 6144)
     {
         MemoryProfile::Desktop
@@ -64,23 +54,20 @@ fn for_target(ram_mb: u64) -> MemoryProfile {
     }
 }
 
-/// Pick a handheld tier from total RAM. Thresholds are deliberately conservative
-/// because GPU memory shares this same pool (unified memory).
+/// Picks a handheld tier from total RAM.
 fn suggest(ram_mb: u64) -> MemoryProfile {
     match ram_mb {
-        // The Miyoo Mini family reports 101 MB and browses on swap; nothing
-        // between it and a 512 MB board exists to be wrong about.
+        // No device sits between this tier and the next to be wrong about.
         0..=256 => MemoryProfile::Micro,
         257..=768 => MemoryProfile::Embedded,
-        769..=1536 => MemoryProfile::Tight, // ~1 GB boards: RK3326, H700, 1 GB RK3566
-        1537..=3072 => MemoryProfile::Balanced, // ~2 GB: RK3566, A527
-        _ => MemoryProfile::Generous,       // 4 GB+ handheld: A527, high-RAM RK3566
+        769..=1536 => MemoryProfile::Tight,
+        1537..=3072 => MemoryProfile::Balanced,
+        _ => MemoryProfile::Generous,
     }
 }
 
-/// Total system RAM in MB, read from `/proc/meminfo` (Linux/Android). Desktop
-/// Windows/macOS never reach the size decision (their tier is chosen by
-/// `target_os` in [`for_target`]), so a parse miss just yields a mid-range guess.
+/// Total system RAM in MB, from `/proc/meminfo`; a mid-range guess where it
+/// cannot be read.
 pub(crate) fn detect_ram_mb() -> u64 {
     const FALLBACK_MB: u64 = 2048;
     let Ok(text) = std::fs::read_to_string("/proc/meminfo") else {
@@ -100,45 +87,34 @@ pub(crate) fn detect_ram_mb() -> u64 {
     FALLBACK_MB
 }
 
-/// ~128 MB (the Miyoo Mini family): below the floor the other tiers assume. The
-/// working set does not fit in RAM here at all — the launcher gives the kernel a
-/// swapfile on the card to page into — so every knob is set to keep pages from
-/// being allocated in the first place, and a GC that runs more often is a better
-/// trade than one that swaps. Baseline JIT still kept: two in-order A7s have
-/// nothing to spare for an interpreter.
+/// The ~128 MB tier: [`embedded`] for a working set that lives in swap, where a
+/// GC run is cheaper than a page fault.
 fn micro() -> Preferences {
     let mut p = embedded();
 
-    // A quarter of what `embedded` allows the JS heap. Anything a page cannot do
-    // in this is a page this device was never going to run.
     p.js_mem_max = 24; // MB
     p.js_mem_gc_high_frequency_high_limit_mb = 16;
     p.js_mem_gc_high_frequency_low_limit_mb = 8;
-    // Barely any slack before the next collection: growth costs card I/O here,
-    // and the GC that avoids it costs cycles the frame budget already lost.
+    // Little slack before a collection: heap growth pages to the card.
     p.js_mem_gc_high_frequency_heap_growth_max = 115; // %
     p.js_mem_gc_high_frequency_heap_growth_min = 105; // %
     p.js_mem_gc_low_frequency_heap_growth = 105; // %
 
-    // Measured on the device: the malloc heap climbed 2.4 MB a navigation to
-    // SpiderMonkey's 38 MB default, a third of this machine's RAM.
+    // The malloc heap grows with every navigation.
     p.js_mem_gc_malloc_threshold_base_mb = 6;
     p.js_mem_gc_urgent_threshold_mb = 4;
 
-    // Keep no page alive for Back: `1` costs the whole previous document (48 MB
-    // of layout on an image-heavy page), and reloading is the cheaper trade.
+    // No page kept for Back: a kept document outweighs a reload.
     p.session_history_max_length = 0;
 
     p
 }
 
-/// ~512 MB (sub-1 GB boards): the floor. Baseline JIT kept (Ion off) because the
-/// target cores are weak and in-order; single-threaded layout and pools; tiniest
-/// GC ceiling; no caches. Slowest tier, but JS remains usable.
+/// The ~512 MB tier: single-threaded, no Ion, no caches.
 fn embedded() -> Preferences {
     let mut p = Preferences::default();
 
-    // Single worker everywhere — minimize per-thread stack/arena overhead.
+    // One worker per pool: each thread carries its own stack and arena.
     p.thread_pool_workers_max = 1;
     p.thread_pool_webrender_workers_max = 1;
     p.thread_pool_async_runtime_workers_max = 1;
@@ -147,41 +123,33 @@ fn embedded() -> Preferences {
     // Each large canvas starts a pool of its own; zero paints it on the canvas thread.
     p.thread_pool_canvas_workers = 0;
 
-    // Keep the BASELINE JIT (weak in-order cores need it); drop only the
-    // optimizing Ion compiler and its wasm counterpart to shed code memory.
-    // Off-thread compilation would spawn helper threads we don't want here.
+    // Ion costs code memory this tier lacks.
     p.js_ion_enabled = false;
     p.js_wasm_ion_enabled = false;
     p.js_offthread_compilation_enabled = false;
-    // p.js_disable_jit = true; // last resort only (interpreter only)
 
-    // Smallest practical GC ceiling; collect as eagerly as possible.
     p.js_mem_max = 64; // MB
     p.js_mem_gc_high_frequency_high_limit_mb = 48;
     p.js_mem_gc_high_frequency_low_limit_mb = 16;
     p.js_mem_gc_high_frequency_heap_growth_max = 130; // %
     p.js_mem_gc_high_frequency_heap_growth_min = 105; // %
     p.js_mem_gc_low_frequency_heap_growth = 105; // %
-    p.js_mem_gc_empty_chunk_count_min = 0; // hand empty chunks straight back to the OS
+    p.js_mem_gc_empty_chunk_count_min = 0; // empty chunks go back to the OS
 
-    // The malloc heap is what `js_mem_max` does not cover, and SpiderMonkey's own
-    // threshold for it (38 MB) assumes a desktop.
+    // The malloc heap, outside `js_mem_max`: SpiderMonkey's threshold assumes a desktop.
     p.js_mem_gc_malloc_threshold_base_mb = 12;
     p.js_mem_gc_urgent_threshold_mb = 8;
-    // Defensive: pin current Servo defaults so a crate bump can't silently flip them.
-    p.js_mem_gc_per_zone_enabled = false; // collect all zones together
-    p.js_baseline_interpreter_enabled = true; // never drop JS to the slow path
+    // Servo's defaults, pinned against a bump flipping them.
+    p.js_mem_gc_per_zone_enabled = false;
+    p.js_baseline_interpreter_enabled = true;
 
-    // Keep only the current page; no back-forward cache to speak of.
     p.session_history_max_length = 1;
 
-    // No in-memory HTTP cache.
     p.network_http_cache_disabled = true;
 
-    // Drop the glyph-cache cost of subpixel AA (grayscale AA still on).
+    // Subpixel AA multiplies the glyph cache.
     p.gfx_subpixel_text_antialiasing_enabled = false;
 
-    // Optional subsystems off (WebGL2/WebGPU are owned by [experimental]).
     p.dom_webxr_enabled = false;
     p.dom_bluetooth_enabled = false;
     p.dom_serviceworker_enabled = false;
@@ -192,8 +160,7 @@ fn embedded() -> Preferences {
     p
 }
 
-/// ~1 GB: aggressive. Minimal parallelism, low GC ceiling, most optional
-/// subsystems off; full JIT kept.
+/// The ~1 GB tier: little parallelism, a low GC ceiling, Ion kept.
 fn tight() -> Preferences {
     let mut p = Preferences::default();
 
@@ -204,39 +171,31 @@ fn tight() -> Preferences {
     p.thread_pool_canvas_workers = 2;
     p.layout_threads = 1;
 
-    // SpiderMonkey GC: collect early and often, keep the ceiling low.
     p.js_mem_max = 128; // MB
     p.js_mem_gc_high_frequency_high_limit_mb = 80;
     p.js_mem_gc_high_frequency_low_limit_mb = 30;
     p.js_mem_gc_high_frequency_heap_growth_max = 150; // %
     p.js_mem_gc_high_frequency_heap_growth_min = 110; // %
     p.js_mem_gc_low_frequency_heap_growth = 110; // %
-    p.js_mem_gc_empty_chunk_count_min = 0; // return empty chunks to the OS
+    p.js_mem_gc_empty_chunk_count_min = 0; // empty chunks go back to the OS
 
-    // Defensive: pin current Servo defaults so a crate bump can't silently flip them.
-    p.js_mem_gc_per_zone_enabled = false; // collect all zones together
-    p.js_baseline_interpreter_enabled = true; // never drop JS to the slow path
+    // Servo's defaults, pinned against a bump flipping them.
+    p.js_mem_gc_per_zone_enabled = false;
+    p.js_baseline_interpreter_enabled = true;
 
-    // Kept: JS is CPU-bound on these in-order cores, and Ion costs code memory, not heap.
+    // Ion stays: JS is CPU-bound on these cores.
     p.js_ion_enabled = true;
-    // Kept: asm.js compiles only through it, and only wasm and asm.js pay for it.
+    // asm.js compiles only through wasm Ion.
     p.js_wasm_ion_enabled = true;
 
-    // Back-forward cache: one step back. Three was priced on synthetic pages and
-    // is far too generous on real ones — measured on a 960 MB A55 handheld, two
-    // navigated-away Wikipedia articles held 54.1 and 53.7 MB of layout tree each
-    // while GitHub was open, and the kernel OOM-killed the process.
+    // One step back: each kept page holds its whole layout tree.
     p.session_history_max_length = 1;
 
-    // No in-memory HTTP cache.
     p.network_http_cache_disabled = true;
 
-    // Small LCD panels + weak GPU (Mali or PowerVR): skip subpixel AA (it
-    // ~3x's the glyph cache and often mis-renders on these panels). Grayscale
-    // AA stays on.
+    // Subpixel AA multiplies the glyph cache.
     p.gfx_subpixel_text_antialiasing_enabled = false;
 
-    // Skip optional subsystems (WebGL2/WebGPU are owned by [experimental]).
     p.dom_webxr_enabled = false;
     p.dom_bluetooth_enabled = false;
     p.dom_serviceworker_enabled = false;
@@ -247,8 +206,7 @@ fn tight() -> Preferences {
     p
 }
 
-/// ~2 GB: balanced. Modest parallelism, moderate GC ceiling, keep service
-/// workers; full JIT on. (WebGL2/WebGPU are owned by [experimental].)
+/// The ~2 GB tier: modest parallelism, a moderate GC ceiling, service workers on.
 fn balanced() -> Preferences {
     let mut p = Preferences::default();
 
@@ -266,16 +224,14 @@ fn balanced() -> Preferences {
     p.js_mem_gc_low_frequency_heap_growth = 120; // %
     p.js_mem_gc_empty_chunk_count_min = 0;
 
-    // Defensive: pin current Servo defaults so a crate bump can't silently flip them.
-    p.js_mem_gc_per_zone_enabled = false; // collect all zones together
-    p.js_baseline_interpreter_enabled = true; // never drop JS to the slow path
+    // Servo's defaults, pinned against a bump flipping them.
+    p.js_mem_gc_per_zone_enabled = false;
+    p.js_baseline_interpreter_enabled = true;
 
     p.session_history_max_length = 6;
 
-    // Small HTTP cache, in responses.
     p.network_http_cache_size = 32;
 
-    // Trim rarely-needed subsystems; keep service workers. (WebGL2/WebGPU: [experimental].)
     p.dom_webxr_enabled = false;
     p.dom_bluetooth_enabled = false;
     p.dom_sharedworker_enabled = false;
@@ -284,14 +240,13 @@ fn balanced() -> Preferences {
     p
 }
 
-/// 4 GB+: the relaxed handheld tier (realistically an octa-core A527 or a 4 GB
-/// RK3566). Higher GC ceiling and more capability, but thread counts stay modest
-/// — even 8 cores here are weak A55s sharing limited memory bandwidth.
+/// The 4 GB+ handheld tier: no JS heap ceiling, modest threads for cores that
+/// share memory bandwidth.
 fn generous() -> Preferences {
     let mut p = Preferences::default();
 
     p.thread_pool_workers_max = 6;
-    p.thread_pool_webrender_workers_max = 2; // bandwidth-bound; 2 is plenty
+    p.thread_pool_webrender_workers_max = 2;
     p.thread_pool_async_runtime_workers_max = 3;
     p.thread_pool_fallback_workers = 2;
     p.layout_threads = 3;
@@ -304,23 +259,20 @@ fn generous() -> Preferences {
     p.js_mem_gc_low_frequency_heap_growth = 150; // %
     p.js_mem_gc_empty_chunk_count_min = 1;
 
-    // Defensive: pin current Servo defaults so a crate bump can't silently flip them.
-    p.js_mem_gc_per_zone_enabled = false; // collect all zones together
-    p.js_baseline_interpreter_enabled = true; // never drop JS to the slow path
+    // Servo's defaults, pinned against a bump flipping them.
+    p.js_mem_gc_per_zone_enabled = false;
+    p.js_baseline_interpreter_enabled = true;
 
     p.session_history_max_length = 20;
 
-    // Only keep the exotic device APIs off; everything else default-on.
     p.dom_webxr_enabled = false;
     p.dom_bluetooth_enabled = false;
 
     p
 }
 
-/// Android phone/tablet (>3 GB, capable OoO cores, unified memory). Full JIT and
-/// decent parallelism, but bounded for thermal/battery, and tuned to RETURN
-/// memory promptly — Android's low-memory killer reclaims from apps that don't
-/// shrink under `onTrimMemory`/`onLowMemory`.
+/// Android phones and tablets: threads bounded for heat and battery, freed
+/// memory returned at once against the low-memory killer.
 fn android() -> Preferences {
     let mut p = Preferences::default();
 
@@ -330,39 +282,31 @@ fn android() -> Preferences {
     p.thread_pool_fallback_workers = 2;
     p.layout_threads = 4;
 
-    // Higher ceiling than handheld, but keep empty chunks at 0 so freed memory
-    // goes back to the OS quickly (critical for the Android memory model).
     p.js_mem_max = 512; // MB
     p.js_mem_gc_high_frequency_high_limit_mb = 300;
     p.js_mem_gc_high_frequency_low_limit_mb = 100;
     p.js_mem_gc_high_frequency_heap_growth_max = 250; // %
     p.js_mem_gc_high_frequency_heap_growth_min = 130; // %
     p.js_mem_gc_low_frequency_heap_growth = 130; // %
-    p.js_mem_gc_empty_chunk_count_min = 0; // hand memory back for onTrimMemory
+    p.js_mem_gc_empty_chunk_count_min = 0; // empty chunks go back to the OS
 
-    // Defensive: pin current Servo defaults so a crate bump can't silently flip them.
-    p.js_mem_gc_per_zone_enabled = false; // collect all zones together
-    p.js_baseline_interpreter_enabled = true; // never drop JS to the slow path
+    // Servo's defaults, pinned against a bump flipping them.
+    p.js_mem_gc_per_zone_enabled = false;
+    p.js_baseline_interpreter_enabled = true;
 
     p.session_history_max_length = 10;
 
-    // High-DPI panels: grayscale AA is indistinguishable from subpixel and
-    // cheaper on the glyph cache.
+    // Subpixel AA multiplies the glyph cache.
     p.gfx_subpixel_text_antialiasing_enabled = false;
 
-    // Keep service workers (PWAs common on Android); exotic-device APIs off.
-    // (WebGL2/WebGPU are owned by [experimental].)
+    // Service workers stay on for PWAs.
     p.dom_webxr_enabled = false;
     p.dom_bluetooth_enabled = false;
 
     p
 }
 
-/// Desktop / unconstrained: Servo's own defaults, untouched. No pref overrides,
-/// and [`crate::browser::engine::build_preferences`] skips the thread clamp for this
-/// tier, so the engine runs exactly as upstream ships it (unlimited JS heap,
-/// auto-scaled thread pools, subpixel AA on, service workers default-on;
-/// WebGL2/WebGPU per [experimental]).
+/// Desktop: Servo's defaults untouched, threads unclamped.
 fn desktop() -> Preferences {
     Preferences::default()
 }
