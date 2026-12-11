@@ -10,9 +10,6 @@
 //! and compacting GC stay at Servo's off: the DOM lacks the barriers the first
 //! needs, and layout breaks under the second.
 
-// Tiers override a `Default` field by field, each override with its reason.
-#![allow(clippy::field_reassign_with_default)]
-
 use crate::config::MemoryProfile;
 use servo::Preferences;
 
@@ -90,220 +87,214 @@ pub(crate) fn detect_ram_mb() -> u64 {
 /// The ~128 MB tier: [`embedded`] for a working set that lives in swap, where a
 /// GC run is cheaper than a page fault.
 fn micro() -> Preferences {
-    let mut p = embedded();
+    Preferences {
+        js_mem_max: 24, // MB
+        js_mem_gc_high_frequency_high_limit_mb: 16,
+        js_mem_gc_high_frequency_low_limit_mb: 8,
+        // Little slack before a collection: heap growth pages to the card.
+        js_mem_gc_high_frequency_heap_growth_max: 115, // %
+        js_mem_gc_high_frequency_heap_growth_min: 105, // %
+        js_mem_gc_low_frequency_heap_growth: 105,      // %
 
-    p.js_mem_max = 24; // MB
-    p.js_mem_gc_high_frequency_high_limit_mb = 16;
-    p.js_mem_gc_high_frequency_low_limit_mb = 8;
-    // Little slack before a collection: heap growth pages to the card.
-    p.js_mem_gc_high_frequency_heap_growth_max = 115; // %
-    p.js_mem_gc_high_frequency_heap_growth_min = 105; // %
-    p.js_mem_gc_low_frequency_heap_growth = 105; // %
+        // The malloc heap grows with every navigation.
+        js_mem_gc_malloc_threshold_base_mb: 6,
+        js_mem_gc_urgent_threshold_mb: 4,
 
-    // The malloc heap grows with every navigation.
-    p.js_mem_gc_malloc_threshold_base_mb = 6;
-    p.js_mem_gc_urgent_threshold_mb = 4;
-
-    // No page kept for Back: a kept document outweighs a reload.
-    p.session_history_max_length = 0;
-
-    p
+        // No page kept for Back: a kept document outweighs a reload.
+        session_history_max_length: 0,
+        ..embedded()
+    }
 }
 
 /// The ~512 MB tier: single-threaded, no Ion, no caches.
 fn embedded() -> Preferences {
-    let mut p = Preferences::default();
+    Preferences {
+        // One worker per pool: each thread carries its own stack and arena.
+        thread_pool_workers_max: 1,
+        thread_pool_webrender_workers_max: 1,
+        thread_pool_async_runtime_workers_max: 1,
+        thread_pool_fallback_workers: 1,
+        layout_threads: 1,
+        // Each large canvas starts a pool of its own; zero paints it on the canvas thread.
+        thread_pool_canvas_workers: 0,
 
-    // One worker per pool: each thread carries its own stack and arena.
-    p.thread_pool_workers_max = 1;
-    p.thread_pool_webrender_workers_max = 1;
-    p.thread_pool_async_runtime_workers_max = 1;
-    p.thread_pool_fallback_workers = 1;
-    p.layout_threads = 1;
-    // Each large canvas starts a pool of its own; zero paints it on the canvas thread.
-    p.thread_pool_canvas_workers = 0;
+        // Ion costs code memory this tier lacks.
+        js_ion_enabled: false,
+        js_wasm_ion_enabled: false,
+        js_offthread_compilation_enabled: false,
 
-    // Ion costs code memory this tier lacks.
-    p.js_ion_enabled = false;
-    p.js_wasm_ion_enabled = false;
-    p.js_offthread_compilation_enabled = false;
+        js_mem_max: 64, // MB
+        js_mem_gc_high_frequency_high_limit_mb: 48,
+        js_mem_gc_high_frequency_low_limit_mb: 16,
+        js_mem_gc_high_frequency_heap_growth_max: 130, // %
+        js_mem_gc_high_frequency_heap_growth_min: 105, // %
+        js_mem_gc_low_frequency_heap_growth: 105,      // %
+        js_mem_gc_empty_chunk_count_min: 0,            // empty chunks go back to the OS
 
-    p.js_mem_max = 64; // MB
-    p.js_mem_gc_high_frequency_high_limit_mb = 48;
-    p.js_mem_gc_high_frequency_low_limit_mb = 16;
-    p.js_mem_gc_high_frequency_heap_growth_max = 130; // %
-    p.js_mem_gc_high_frequency_heap_growth_min = 105; // %
-    p.js_mem_gc_low_frequency_heap_growth = 105; // %
-    p.js_mem_gc_empty_chunk_count_min = 0; // empty chunks go back to the OS
+        // The malloc heap, outside `js_mem_max`: SpiderMonkey's threshold assumes a desktop.
+        js_mem_gc_malloc_threshold_base_mb: 12,
+        js_mem_gc_urgent_threshold_mb: 8,
+        // Servo's defaults, pinned against a bump flipping them.
+        js_mem_gc_per_zone_enabled: false,
+        js_baseline_interpreter_enabled: true,
 
-    // The malloc heap, outside `js_mem_max`: SpiderMonkey's threshold assumes a desktop.
-    p.js_mem_gc_malloc_threshold_base_mb = 12;
-    p.js_mem_gc_urgent_threshold_mb = 8;
-    // Servo's defaults, pinned against a bump flipping them.
-    p.js_mem_gc_per_zone_enabled = false;
-    p.js_baseline_interpreter_enabled = true;
+        session_history_max_length: 1,
 
-    p.session_history_max_length = 1;
+        network_http_cache_disabled: true,
 
-    p.network_http_cache_disabled = true;
+        // Subpixel AA multiplies the glyph cache.
+        gfx_subpixel_text_antialiasing_enabled: false,
 
-    // Subpixel AA multiplies the glyph cache.
-    p.gfx_subpixel_text_antialiasing_enabled = false;
-
-    p.dom_webxr_enabled = false;
-    p.dom_bluetooth_enabled = false;
-    p.dom_serviceworker_enabled = false;
-    p.dom_sharedworker_enabled = false;
-    p.dom_worklet_enabled = false;
-    p.accessibility_enabled = false;
-
-    p
+        dom_webxr_enabled: false,
+        dom_bluetooth_enabled: false,
+        dom_serviceworker_enabled: false,
+        dom_sharedworker_enabled: false,
+        dom_worklet_enabled: false,
+        accessibility_enabled: false,
+        ..Preferences::default()
+    }
 }
 
 /// The ~1 GB tier: little parallelism, a low GC ceiling, Ion kept.
 fn tight() -> Preferences {
-    let mut p = Preferences::default();
+    Preferences {
+        thread_pool_workers_max: 2,
+        thread_pool_webrender_workers_max: 1,
+        thread_pool_async_runtime_workers_max: 1,
+        thread_pool_fallback_workers: 1,
+        thread_pool_canvas_workers: 2,
+        layout_threads: 1,
 
-    p.thread_pool_workers_max = 2;
-    p.thread_pool_webrender_workers_max = 1;
-    p.thread_pool_async_runtime_workers_max = 1;
-    p.thread_pool_fallback_workers = 1;
-    p.thread_pool_canvas_workers = 2;
-    p.layout_threads = 1;
+        js_mem_max: 128, // MB
+        js_mem_gc_high_frequency_high_limit_mb: 80,
+        js_mem_gc_high_frequency_low_limit_mb: 30,
+        js_mem_gc_high_frequency_heap_growth_max: 150, // %
+        js_mem_gc_high_frequency_heap_growth_min: 110, // %
+        js_mem_gc_low_frequency_heap_growth: 110,      // %
+        js_mem_gc_empty_chunk_count_min: 0,            // empty chunks go back to the OS
 
-    p.js_mem_max = 128; // MB
-    p.js_mem_gc_high_frequency_high_limit_mb = 80;
-    p.js_mem_gc_high_frequency_low_limit_mb = 30;
-    p.js_mem_gc_high_frequency_heap_growth_max = 150; // %
-    p.js_mem_gc_high_frequency_heap_growth_min = 110; // %
-    p.js_mem_gc_low_frequency_heap_growth = 110; // %
-    p.js_mem_gc_empty_chunk_count_min = 0; // empty chunks go back to the OS
+        // Servo's defaults, pinned against a bump flipping them.
+        js_mem_gc_per_zone_enabled: false,
+        js_baseline_interpreter_enabled: true,
 
-    // Servo's defaults, pinned against a bump flipping them.
-    p.js_mem_gc_per_zone_enabled = false;
-    p.js_baseline_interpreter_enabled = true;
+        // Ion stays: JS is CPU-bound on these cores.
+        js_ion_enabled: true,
+        // asm.js compiles only through wasm Ion.
+        js_wasm_ion_enabled: true,
 
-    // Ion stays: JS is CPU-bound on these cores.
-    p.js_ion_enabled = true;
-    // asm.js compiles only through wasm Ion.
-    p.js_wasm_ion_enabled = true;
+        // One step back: each kept page holds its whole layout tree.
+        session_history_max_length: 1,
 
-    // One step back: each kept page holds its whole layout tree.
-    p.session_history_max_length = 1;
+        network_http_cache_disabled: true,
 
-    p.network_http_cache_disabled = true;
+        // Subpixel AA multiplies the glyph cache.
+        gfx_subpixel_text_antialiasing_enabled: false,
 
-    // Subpixel AA multiplies the glyph cache.
-    p.gfx_subpixel_text_antialiasing_enabled = false;
-
-    p.dom_webxr_enabled = false;
-    p.dom_bluetooth_enabled = false;
-    p.dom_serviceworker_enabled = false;
-    p.dom_sharedworker_enabled = false;
-    p.dom_worklet_enabled = false;
-    p.accessibility_enabled = false;
-
-    p
+        dom_webxr_enabled: false,
+        dom_bluetooth_enabled: false,
+        dom_serviceworker_enabled: false,
+        dom_sharedworker_enabled: false,
+        dom_worklet_enabled: false,
+        accessibility_enabled: false,
+        ..Preferences::default()
+    }
 }
 
 /// The ~2 GB tier: modest parallelism, a moderate GC ceiling, service workers on.
 fn balanced() -> Preferences {
-    let mut p = Preferences::default();
+    Preferences {
+        thread_pool_workers_max: 4,
+        thread_pool_webrender_workers_max: 2,
+        thread_pool_async_runtime_workers_max: 2,
+        thread_pool_fallback_workers: 2,
+        layout_threads: 2,
 
-    p.thread_pool_workers_max = 4;
-    p.thread_pool_webrender_workers_max = 2;
-    p.thread_pool_async_runtime_workers_max = 2;
-    p.thread_pool_fallback_workers = 2;
-    p.layout_threads = 2;
+        js_mem_max: 256, // MB
+        js_mem_gc_high_frequency_high_limit_mb: 150,
+        js_mem_gc_high_frequency_low_limit_mb: 50,
+        js_mem_gc_high_frequency_heap_growth_max: 200, // %
+        js_mem_gc_high_frequency_heap_growth_min: 120, // %
+        js_mem_gc_low_frequency_heap_growth: 120,      // %
+        js_mem_gc_empty_chunk_count_min: 0,
 
-    p.js_mem_max = 256; // MB
-    p.js_mem_gc_high_frequency_high_limit_mb = 150;
-    p.js_mem_gc_high_frequency_low_limit_mb = 50;
-    p.js_mem_gc_high_frequency_heap_growth_max = 200; // %
-    p.js_mem_gc_high_frequency_heap_growth_min = 120; // %
-    p.js_mem_gc_low_frequency_heap_growth = 120; // %
-    p.js_mem_gc_empty_chunk_count_min = 0;
+        // Servo's defaults, pinned against a bump flipping them.
+        js_mem_gc_per_zone_enabled: false,
+        js_baseline_interpreter_enabled: true,
 
-    // Servo's defaults, pinned against a bump flipping them.
-    p.js_mem_gc_per_zone_enabled = false;
-    p.js_baseline_interpreter_enabled = true;
+        session_history_max_length: 6,
 
-    p.session_history_max_length = 6;
+        network_http_cache_size: 32,
 
-    p.network_http_cache_size = 32;
-
-    p.dom_webxr_enabled = false;
-    p.dom_bluetooth_enabled = false;
-    p.dom_sharedworker_enabled = false;
-    p.dom_worklet_enabled = false;
-
-    p
+        dom_webxr_enabled: false,
+        dom_bluetooth_enabled: false,
+        dom_sharedworker_enabled: false,
+        dom_worklet_enabled: false,
+        ..Preferences::default()
+    }
 }
 
 /// The 4 GB+ handheld tier: no JS heap ceiling, modest threads for cores that
 /// share memory bandwidth.
 fn generous() -> Preferences {
-    let mut p = Preferences::default();
+    Preferences {
+        thread_pool_workers_max: 6,
+        thread_pool_webrender_workers_max: 2,
+        thread_pool_async_runtime_workers_max: 3,
+        thread_pool_fallback_workers: 2,
+        layout_threads: 3,
 
-    p.thread_pool_workers_max = 6;
-    p.thread_pool_webrender_workers_max = 2;
-    p.thread_pool_async_runtime_workers_max = 3;
-    p.thread_pool_fallback_workers = 2;
-    p.layout_threads = 3;
+        js_mem_max: -1, // unlimited
+        js_mem_gc_high_frequency_high_limit_mb: 500,
+        js_mem_gc_high_frequency_low_limit_mb: 100,
+        js_mem_gc_high_frequency_heap_growth_max: 300, // %
+        js_mem_gc_high_frequency_heap_growth_min: 150, // %
+        js_mem_gc_low_frequency_heap_growth: 150,      // %
+        js_mem_gc_empty_chunk_count_min: 1,
 
-    p.js_mem_max = -1; // unlimited
-    p.js_mem_gc_high_frequency_high_limit_mb = 500;
-    p.js_mem_gc_high_frequency_low_limit_mb = 100;
-    p.js_mem_gc_high_frequency_heap_growth_max = 300; // %
-    p.js_mem_gc_high_frequency_heap_growth_min = 150; // %
-    p.js_mem_gc_low_frequency_heap_growth = 150; // %
-    p.js_mem_gc_empty_chunk_count_min = 1;
+        // Servo's defaults, pinned against a bump flipping them.
+        js_mem_gc_per_zone_enabled: false,
+        js_baseline_interpreter_enabled: true,
 
-    // Servo's defaults, pinned against a bump flipping them.
-    p.js_mem_gc_per_zone_enabled = false;
-    p.js_baseline_interpreter_enabled = true;
+        session_history_max_length: 20,
 
-    p.session_history_max_length = 20;
-
-    p.dom_webxr_enabled = false;
-    p.dom_bluetooth_enabled = false;
-
-    p
+        dom_webxr_enabled: false,
+        dom_bluetooth_enabled: false,
+        ..Preferences::default()
+    }
 }
 
 /// Android phones and tablets: threads bounded for heat and battery, freed
 /// memory returned at once against the low-memory killer.
 fn android() -> Preferences {
-    let mut p = Preferences::default();
+    Preferences {
+        thread_pool_workers_max: 6,
+        thread_pool_webrender_workers_max: 3,
+        thread_pool_async_runtime_workers_max: 3,
+        thread_pool_fallback_workers: 2,
+        layout_threads: 4,
 
-    p.thread_pool_workers_max = 6;
-    p.thread_pool_webrender_workers_max = 3;
-    p.thread_pool_async_runtime_workers_max = 3;
-    p.thread_pool_fallback_workers = 2;
-    p.layout_threads = 4;
+        js_mem_max: 512, // MB
+        js_mem_gc_high_frequency_high_limit_mb: 300,
+        js_mem_gc_high_frequency_low_limit_mb: 100,
+        js_mem_gc_high_frequency_heap_growth_max: 250, // %
+        js_mem_gc_high_frequency_heap_growth_min: 130, // %
+        js_mem_gc_low_frequency_heap_growth: 130,      // %
+        js_mem_gc_empty_chunk_count_min: 0,            // empty chunks go back to the OS
 
-    p.js_mem_max = 512; // MB
-    p.js_mem_gc_high_frequency_high_limit_mb = 300;
-    p.js_mem_gc_high_frequency_low_limit_mb = 100;
-    p.js_mem_gc_high_frequency_heap_growth_max = 250; // %
-    p.js_mem_gc_high_frequency_heap_growth_min = 130; // %
-    p.js_mem_gc_low_frequency_heap_growth = 130; // %
-    p.js_mem_gc_empty_chunk_count_min = 0; // empty chunks go back to the OS
+        // Servo's defaults, pinned against a bump flipping them.
+        js_mem_gc_per_zone_enabled: false,
+        js_baseline_interpreter_enabled: true,
 
-    // Servo's defaults, pinned against a bump flipping them.
-    p.js_mem_gc_per_zone_enabled = false;
-    p.js_baseline_interpreter_enabled = true;
+        session_history_max_length: 10,
 
-    p.session_history_max_length = 10;
+        // Subpixel AA multiplies the glyph cache.
+        gfx_subpixel_text_antialiasing_enabled: false,
 
-    // Subpixel AA multiplies the glyph cache.
-    p.gfx_subpixel_text_antialiasing_enabled = false;
-
-    // Service workers stay on for PWAs.
-    p.dom_webxr_enabled = false;
-    p.dom_bluetooth_enabled = false;
-
-    p
+        // Service workers stay on for PWAs.
+        dom_webxr_enabled: false,
+        dom_bluetooth_enabled: false,
+        ..Preferences::default()
+    }
 }
 
 /// Desktop: Servo's defaults untouched, threads unclamped.
