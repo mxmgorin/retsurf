@@ -43,7 +43,11 @@ pub(super) fn add_prompt(
                 SimpleDialog::Confirm(_) => (false, true),
                 SimpleDialog::Prompt(_) => (true, true),
             };
-            Some((d.message().to_string(), has_input, has_cancel))
+            Some(Dialog {
+                message: d.message().to_string(),
+                has_input,
+                has_cancel,
+            })
         }
         _ => None,
     };
@@ -57,10 +61,8 @@ pub(super) fn add_prompt(
         .show(ctx, |ui| {
             let card = theme::card_frame().show(ui, |ui| {
                 ui.set_max_width((screen.width() - 64.0).min(480.0));
-                if let Some((message, has_input, has_cancel)) = dialog {
-                    add_dialog(
-                        ui, screen, prompt, &message, has_input, has_cancel, osk_caret, commands,
-                    );
+                if let Some(dialog) = &dialog {
+                    add_dialog(ui, screen, prompt, dialog, osk_caret, commands);
                 } else if let Some(EmbedderControl::SelectElement(select)) = prompt.front() {
                     add_select(ui, screen, prompt, select, face, commands);
                 }
@@ -97,7 +99,6 @@ fn add_select(
     }
     ui.add_space(6.0);
 
-    let selected_slot = prompt.selected_slot();
     let rows = select_rows(select);
     // The OK button takes the slot past the options (see `Prompt::slot_count`).
     let ok_slot = rows
@@ -110,16 +111,7 @@ fn add_select(
             for row in rows {
                 match row {
                     SelectRow::Option { option, slot } => {
-                        add_option_row(
-                            ui,
-                            option,
-                            row_w,
-                            slot,
-                            selected_slot,
-                            prompt,
-                            multiple,
-                            commands,
-                        );
+                        add_option_row(ui, option, row_w, slot, prompt, multiple, commands);
                     }
                     SelectRow::Group(label) => {
                         ui.label(egui::RichText::new(label).color(dim).small());
@@ -130,12 +122,12 @@ fn add_select(
 
     if multiple {
         ui.add_space(6.0);
+        let on_ok = ok_slot == prompt.selected_slot();
         let ok = ui.add_sized(
             [90.0, ROW_H],
             egui::Button::selectable(
-                ok_slot == selected_slot,
-                egui::RichText::new("OK")
-                    .color(theme::ink(ok_slot == selected_slot, palette().text)),
+                on_ok,
+                egui::RichText::new("OK").color(theme::ink(on_ok, palette().text)),
             ),
         );
         if ok.clicked() {
@@ -147,13 +139,11 @@ fn add_select(
 /// One option row: enabled ones carry the slot [`select_rows`] gave them;
 /// disabled ones render dim and unclickable. The chosen state is marked with a
 /// check box (multi) or a radio dot (single).
-#[allow(clippy::too_many_arguments)]
 fn add_option_row(
     ui: &mut egui::Ui,
     option: &SelectElementOption,
     row_w: f32,
     slot: Option<usize>,
-    selected_slot: usize,
     prompt: &Prompt,
     multiple: bool,
     commands: &mut Vec<AppCommand>,
@@ -180,7 +170,7 @@ fn add_option_row(
         return;
     };
 
-    let selected = this == selected_slot;
+    let selected = this == prompt.selected_slot();
     let text = if chosen {
         egui::RichText::new(label)
             .color(theme::ink(selected, palette().accent))
@@ -197,16 +187,21 @@ fn add_option_row(
     }
 }
 
+/// What a simple dialog shows: the page's message, and whether it takes text
+/// and offers Cancel.
+struct Dialog {
+    message: String,
+    has_input: bool,
+    has_cancel: bool,
+}
+
 /// A simple dialog: the page's message (scrollable when long), the `prompt()`
 /// text field, and the OK / Cancel buttons (slots 0 / 1).
-#[allow(clippy::too_many_arguments)]
 fn add_dialog(
     ui: &mut egui::Ui,
     screen: egui::Rect,
     prompt: &mut Prompt,
-    message: &str,
-    has_input: bool,
-    has_cancel: bool,
+    dialog: &Dialog,
     osk_caret: Option<OskCaret>,
     commands: &mut Vec<AppCommand>,
 ) {
@@ -218,11 +213,11 @@ fn add_dialog(
     egui::ScrollArea::vertical()
         .max_height(screen.height() * 0.5)
         .show(ui, |ui| {
-            ui.label(egui::RichText::new(message).color(palette().text));
+            ui.label(egui::RichText::new(&dialog.message).color(palette().text));
         });
     ui.add_space(8.0);
 
-    if has_input {
+    if dialog.has_input {
         // The gamepad types into this buffer through the on-screen keyboard
         // (X opens it); a physical keyboard can click and type directly.
         let edit_id = egui::Id::new("prompt_input");
@@ -252,7 +247,7 @@ fn add_dialog(
         if ok.clicked() {
             commands.push(AppCommand::Prompt(PromptAction::ClickSlot(0)));
         }
-        if has_cancel {
+        if dialog.has_cancel {
             let cancel = ui.add_sized(
                 [90.0, ROW_H],
                 egui::Button::selectable(
