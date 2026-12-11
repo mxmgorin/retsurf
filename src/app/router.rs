@@ -7,8 +7,8 @@ use super::{
     App, AppCommand, DrawerAction, GameInputMapsAction, GameMapEditAction, HomeAction,
     InputCommand, IntroAction, PromptAction, UpdateNoticeAction,
 };
+use crate::app::command::Analog;
 use crate::browser::BrowserCommand;
-use crate::command::Analog;
 use crate::event::game::input_map::ClickButton;
 use crate::event::gamepad::cursor_curve;
 use crate::event::nav_repeat::Pace;

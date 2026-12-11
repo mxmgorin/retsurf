@@ -155,7 +155,7 @@ impl Downloads {
                     path: String::new(),
                     received: 0,
                     total: 0,
-                    time: crate::clock::now_unix(),
+                    time: crate::data::clock::now_unix(),
                     state: State::Failed(error.clone()),
                     shared: None,
                     cancelled: false,
@@ -211,7 +211,7 @@ impl Downloads {
                 path,
                 received: size,
                 total: size,
-                time: crate::clock::now_unix(),
+                time: crate::data::clock::now_unix(),
                 state: error.map_or(State::Done, State::Failed),
                 shared: None,
                 cancelled: false,
@@ -282,7 +282,7 @@ impl Downloads {
                     Ok(()) => State::Done,
                     Err(e) => State::Failed(e),
                 };
-                d.time = crate::clock::now_unix();
+                d.time = crate::data::clock::now_unix();
                 d.shared = None;
             }
         }

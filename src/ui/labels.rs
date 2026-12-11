@@ -54,13 +54,13 @@ pub(super) fn day_label(day: Option<i64>, today: i64) -> String {
     let Some(day) = day else {
         return "Undated".to_string();
     };
-    let (year, month, date) = crate::clock::civil_from_days(day);
+    let (year, month, date) = crate::data::clock::civil_from_days(day);
     let month = MONTHS[month as usize - 1];
     match today - day {
         0 => "Today".to_string(),
         1 => "Yesterday".to_string(),
-        _ if year == crate::clock::civil_from_days(today).0 => {
-            let weekday = WEEKDAYS[crate::clock::weekday(day)];
+        _ if year == crate::data::clock::civil_from_days(today).0 => {
+            let weekday = WEEKDAYS[crate::data::clock::weekday(day)];
             format!("{weekday}, {month} {date}")
         }
         _ => format!("{month} {date}, {year}"),
@@ -72,7 +72,7 @@ pub(super) fn time_label(secs: u64) -> String {
     if secs == 0 {
         return "\u{2014}".to_string();
     }
-    let (hour, minute) = crate::clock::local_time(secs);
+    let (hour, minute) = crate::data::clock::local_time(secs);
     format!("{hour:02}:{minute:02}")
 }
 
@@ -129,7 +129,7 @@ fn compute_brand_label(url: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{compute_brand_label, day_label};
-    use crate::clock::days_from_civil;
+    use crate::data::clock::days_from_civil;
 
     #[test]
     fn day_labels_name_recent_days_and_date_the_rest() {

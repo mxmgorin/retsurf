@@ -9,8 +9,8 @@
 mod github;
 mod install;
 
-use crate::clock::now_unix;
 use crate::config::{Channel, UpdateConfig};
+use crate::data::clock::now_unix;
 use crate::event::user::{UserEvent, UserEventSender};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;

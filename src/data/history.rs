@@ -5,8 +5,8 @@
 //! central router drives selection / open / delete / clear.
 
 use crate::browser::HOME_URL;
-use crate::clock::now_unix;
 use crate::config::HistoryConfig;
+use crate::data::clock::now_unix;
 use serde::{Deserialize, Serialize};
 
 /// A visited page and when it was last visited (unix seconds, `0` if the device

@@ -3,7 +3,7 @@
 
 use super::panel::ROW_H;
 use super::theme::{palette, text_size, ROW_FONT};
-use crate::command::AppCommand;
+use crate::app::command::AppCommand;
 use crate::config::BrowserConfig;
 use egui_sdl2::egui;
 

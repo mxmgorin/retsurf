@@ -114,7 +114,7 @@ impl App {
             .map(|m| m.id.clone())
             .collect();
         let at = ids.iter().position(|id| *id == live).unwrap_or(0);
-        let next = ids[crate::list::wrap(at, dx, ids.len())].clone();
+        let next = ids[crate::data::list::wrap(at, dx, ids.len())].clone();
         self.use_input_map(&next, out);
         let (_, name) = self.game_mode().live();
         self.ui.drawers.set_value(Entry::InputMap, name);

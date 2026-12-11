@@ -2,7 +2,7 @@
 //! [`crate::overlay::osk`]).
 
 use super::theme::{corner, palette, text_size};
-use crate::command::{AppCommand, InputCommand};
+use crate::app::command::{AppCommand, InputCommand};
 use crate::config::PadLayout;
 use crate::overlay::osk::{Key, Osk, OskCommand};
 use egui_sdl2::egui;

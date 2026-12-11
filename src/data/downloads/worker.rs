@@ -2,7 +2,7 @@
 //! rename into place. Requests present as the browser (User-Agent, Referer) and
 //! the save name is picked from the response (Content-Disposition, `download`
 //! attribute, redirect target). A peer that stops sending fails the read itself
-//! (see [`crate::net::agent`]); a watchdog resolves a cancel the worker, blocked
+//! (see [`crate::platform::net::agent`]); a watchdog resolves a cancel the worker, blocked
 //! in that read, cannot answer in time.
 
 use super::naming::{create_unique, pick_filename, sent_a_page};
@@ -129,7 +129,7 @@ fn watch(shared: Arc<Shared>, sender: UserEventSender) {
 fn fetch(job: &Job, shared: &Shared, sender: &UserEventSender) -> Result<(), String> {
     use ureq::ResponseExt;
 
-    let mut request = crate::net::agent()
+    let mut request = crate::platform::net::agent()
         .get(&job.url)
         .header("User-Agent", &job.user_agent);
     if let Some(referer) = &job.referer {
@@ -139,7 +139,7 @@ fn fetch(job: &Job, shared: &Shared, sender: &UserEventSender) -> Result<(), Str
         request = request.header("Cookie", cookie);
     }
     let response = request.call().map_err(|e| e.to_string())?;
-    if let Some(total) = crate::net::content_length(response.headers()) {
+    if let Some(total) = crate::platform::net::content_length(response.headers()) {
         shared.total.store(total, Ordering::Relaxed);
     }
 
@@ -161,7 +161,7 @@ fn fetch(job: &Job, shared: &Shared, sender: &UserEventSender) -> Result<(), Str
     sender.send(UserEvent::DownloadUpdate);
 
     let reader = response.into_body().into_reader();
-    let result = crate::net::stream(reader, file, |_, received, due| {
+    let result = crate::platform::net::stream(reader, file, |_, received, due| {
         shared.received.store(received, Ordering::Relaxed);
         if due {
             sender.send(UserEvent::DownloadUpdate);

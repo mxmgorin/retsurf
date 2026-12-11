@@ -6,7 +6,7 @@ use super::keys;
 use super::panel::{self, center_selected, section_scroll, Tone, ROW_GAP, ROW_RADIUS, SIDES};
 use super::svg::SvgTexture;
 use super::theme::{self, palette, text_size};
-use crate::command::{AppCommand, SettingsAction};
+use crate::app::command::{AppCommand, SettingsAction};
 use crate::config::FaceLabels;
 use crate::data::downloads::format_size;
 use crate::overlay::settings::{

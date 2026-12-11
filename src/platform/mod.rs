@@ -25,6 +25,7 @@ pub mod cpufreq;
 pub mod eink;
 pub mod heap;
 pub mod memory_guard;
+pub mod net;
 pub mod priority;
 pub mod render;
 pub mod resources;

@@ -6,7 +6,7 @@
 //! The D-pad and L2/R2 keep their analog and contextual roles *and* feed the pad
 //! machine, so they are bindable without losing what they already do.
 
-use crate::command::{Analog, AppCommand, InputCommand};
+use crate::app::command::{Analog, AppCommand, InputCommand};
 use crate::config::{ControlsConfig, StickRole};
 use crate::event::bindings::Action;
 use inputbind::sdl::{axis_value, pad_of, trigger_of};

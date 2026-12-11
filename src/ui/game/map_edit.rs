@@ -4,7 +4,7 @@
 //! the list of what the focused row can send, all over the shared panel
 //! chrome, so a long list scrolls the way the Hub's and settings' do.
 
-use crate::command::{AppCommand, GameMapEditAction};
+use crate::app::command::{AppCommand, GameMapEditAction};
 use crate::overlay::game::map_edit::{
     held_label, mods_label, pad_label, target_label, CaptureFor, Device, Kind, KindGroup,
     LayerName, LayerRow, MapEdit, Modifier, MouseKind, Slot, Tail,

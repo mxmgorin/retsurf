@@ -7,7 +7,7 @@
 use super::toast::Toast;
 use super::AppUi;
 use crate::data::downloads::{Finished, Progress};
-use crate::net::NOTIFY_EVERY;
+use crate::platform::net::NOTIFY_EVERY;
 use egui_phosphor::bold;
 use std::time::{Duration, Instant};
 

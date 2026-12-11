@@ -16,7 +16,7 @@ use super::svg::SvgTexture;
 use super::theme::{self, palette, text_size, ROW_FONT};
 use super::wordmark;
 use super::OskCaret;
-use crate::command::{AppCommand, DrawerAction, HomeAction, HubAction, InputCommand};
+use crate::app::command::{AppCommand, DrawerAction, HomeAction, HubAction, InputCommand};
 use crate::config::{HomeLayout, HomeSearch, HomeSize};
 use crate::data::bookmarks::{Bookmark, Filter, Launch};
 use crate::overlay::drawer::Drawer;

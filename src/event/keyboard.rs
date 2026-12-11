@@ -5,8 +5,8 @@
 //! focus, and the Hub and link hints get their fixed keys first. Whatever
 //! isn't consumed is forwarded to the page as a Servo keyboard event.
 
+use crate::app::command::{AppCommand, HubAction, InputCommand};
 use crate::browser::{AppBrowser, BrowserCommand};
-use crate::command::{AppCommand, HubAction, InputCommand};
 use crate::event::bindings::Action;
 use crate::ui::{AppUi, Focus};
 use inputbind::sdl::{key_code, mods_for};

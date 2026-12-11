@@ -3,7 +3,7 @@
 //! rows, and the confirmation over a removal — each over the shared panel
 //! chrome, so a long list scrolls the way the Hub's and settings' do.
 
-use crate::command::{AppCommand, GameInputMapsAction};
+use crate::app::command::{AppCommand, GameInputMapsAction};
 use crate::overlay::game::input_maps::{InputMaps, MapAction, NameFor, NEW_MAP_LABEL};
 use crate::ui::panel::{self, ListItem, Tone};
 use egui_phosphor::bold;

@@ -9,9 +9,9 @@
 //! A missing directory is a first run, which seeds the shipped sites. An empty
 //! directory is the user's own choice and is left empty.
 
-use crate::clock;
 use crate::config::token_enum::token_enum;
 use crate::config::{overlay, HomeSort};
+use crate::data::clock;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use toml::value::{Date, Datetime, Offset, Time};
@@ -580,7 +580,7 @@ impl Bookmarks {
     pub fn next_filter(&mut self) {
         let offered = self.filters();
         let at = offered.iter().position(|f| *f == self.filter).unwrap_or(0);
-        let next = offered[crate::list::wrap(at, 1, offered.len())].clone();
+        let next = offered[crate::data::list::wrap(at, 1, offered.len())].clone();
         self.set_filter(next);
     }
 }

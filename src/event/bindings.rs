@@ -4,8 +4,8 @@
 //! a key-name resolver. The file format is in `docs/CONTROLS.md`. Keys a text
 //! field claims are muted while one holds focus ([`crate::event::keyboard`]).
 
+use crate::app::command::{AppCommand, DrawerAction, HubAction, InputCommand, SettingsAction};
 use crate::browser::BrowserCommand;
-use crate::command::{AppCommand, DrawerAction, HubAction, InputCommand, SettingsAction};
 use crate::config::{self, StickRole};
 use crate::overlay::drawer::Drawer;
 use crate::overlay::osk::OskCommand;

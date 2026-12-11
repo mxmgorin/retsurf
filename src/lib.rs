@@ -1,15 +1,9 @@
 mod app;
 mod browser;
-#[cfg(not(target_os = "android"))]
-mod cli;
-mod clock;
-mod command;
 mod config;
 mod data;
 mod event;
-mod list;
 mod media;
-mod net;
 mod overlay;
 mod platform;
 mod ui;
@@ -81,13 +75,13 @@ struct StartupArgs {
 /// opens.
 #[cfg(not(target_os = "android"))]
 fn startup_args() -> StartupArgs {
-    let args = cli::from_env(BUILD_ID);
+    let args = app::cli::from_env(BUILD_ID);
     let local_site = args
         .path
-        .map(|path| browser::LocalSite::open(&path).unwrap_or_else(|err| cli::fail(&err)));
+        .map(|path| browser::LocalSite::open(&path).unwrap_or_else(|err| app::cli::fail(&err)));
     if let Some(id) = &args.open {
         if let Err(err) = data::bookmarks::check(id) {
-            cli::fail(&err);
+            app::cli::fail(&err);
         }
     }
     StartupArgs {

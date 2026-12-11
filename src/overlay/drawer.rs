@@ -1005,7 +1005,8 @@ impl Drawers {
     /// way round.
     pub fn move_sel(&mut self, dy: i32) {
         let list = self.list();
-        self.selected = list.start + crate::list::wrap(self.selected - list.start, dy, list.len());
+        self.selected =
+            list.start + crate::data::list::wrap(self.selected - list.start, dy, list.len());
         self.armed = None;
     }
 
@@ -1031,7 +1032,7 @@ impl Drawers {
     /// Show the section `delta` places along the section bar, past either end
     /// to the other.
     pub fn switch_section(&mut self, delta: i32) {
-        let at = crate::list::wrap(self.section, delta, self.sections.len());
+        let at = crate::data::list::wrap(self.section, delta, self.sections.len());
         if at != self.section {
             self.show_section(at);
             self.remember_section();

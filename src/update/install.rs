@@ -136,8 +136,10 @@ fn download(
     sender: &UserEventSender,
     abandoned: &Arc<AtomicBool>,
 ) -> Result<String, String> {
-    let response = crate::net::get(url).call().map_err(|e| e.to_string())?;
-    let total = crate::net::content_length(response.headers()).unwrap_or(0);
+    let response = crate::platform::net::get(url)
+        .call()
+        .map_err(|e| e.to_string())?;
+    let total = crate::platform::net::content_length(response.headers()).unwrap_or(0);
     publish(
         state,
         UpdateState::Downloading { received: 0, total },
@@ -157,7 +159,7 @@ fn download(
         state.clone(),
         sender.clone(),
     );
-    let streamed = crate::net::stream(reader, &mut file, |chunk, received, due| {
+    let streamed = crate::platform::net::stream(reader, &mut file, |chunk, received, due| {
         hasher.update(chunk);
         progress.store(received, Ordering::Relaxed);
         if due {

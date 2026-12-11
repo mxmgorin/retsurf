@@ -5,7 +5,7 @@
 //! hint would mark what moved into its place. A hop past the last hint at a
 //! vertical edge scrolls on, so hops reach the whole page.
 
-use crate::command::InputCommand;
+use crate::app::command::InputCommand;
 use std::time::{Duration, Instant};
 
 /// How long after the last scroll input before the hints are re-collected.

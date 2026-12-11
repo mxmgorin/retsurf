@@ -1017,7 +1017,7 @@ impl MapEdit {
 
     /// Move it, clamped to the ends of that list.
     pub fn move_sel(&mut self, dy: i32) {
-        let at = crate::list::step(self.selected(), dy, self.row_count());
+        let at = crate::data::list::step(self.selected(), dy, self.row_count());
         match (&mut self.confirm, &mut self.device, &mut self.kind) {
             (Some(row), _, _) => *row = at,
             (None, Some((_, row)), _) => *row = at,

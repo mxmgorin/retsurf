@@ -6,7 +6,7 @@
 use super::keys;
 use super::theme::{self, palette};
 use super::OskCaret;
-use crate::command::{AppCommand, PromptAction};
+use crate::app::command::{AppCommand, PromptAction};
 use crate::config::FaceLabels;
 use crate::overlay::prompt::{select_rows, Prompt, SelectRow};
 use egui_phosphor::bold;

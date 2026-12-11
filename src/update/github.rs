@@ -39,7 +39,7 @@ struct Asset {
 /// absent resource means for its channel. `Err` only on real network/parse
 /// failures.
 fn fetch<T: serde::de::DeserializeOwned>(url: &str) -> Result<Option<T>, String> {
-    let mut response = match crate::net::get(url)
+    let mut response = match crate::platform::net::get(url)
         .header("Accept", "application/vnd.github+json")
         .call()
     {
@@ -185,7 +185,7 @@ fn current_sha() -> &'static str {
 /// `<hex>  <filename>`. Best-effort: any failure or malformed body yields `None`,
 /// so the install falls back to HTTPS trust alone.
 fn fetch_sha256(url: &str) -> Option<String> {
-    let body = crate::net::get(url)
+    let body = crate::platform::net::get(url)
         .call()
         .ok()?
         .body_mut()

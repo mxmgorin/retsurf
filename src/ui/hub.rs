@@ -13,11 +13,11 @@ use super::panel::{
 use super::tab_thumbs::TabThumbs;
 use super::theme::{self, palette, text_size, ROW_FONT};
 use super::toolbar::{ICON, SLOT};
+use crate::app::command::{AppCommand, HubAction};
 use crate::browser::HOME_URL;
-use crate::clock;
-use crate::command::{AppCommand, HubAction};
 use crate::config::{FaceLabels, TabLayout};
 use crate::data::bookmarks::Launch;
+use crate::data::clock;
 use crate::data::downloads::{format_progress, format_size, State};
 use crate::data::session::TabInfo;
 use crate::overlay::hub::{Hub, Section};

@@ -236,7 +236,7 @@ impl InputMaps {
 
     /// Move it, clamped to the ends of that list.
     pub fn move_sel(&mut self, dy: i32) {
-        let at = crate::list::step(self.selected(), dy, self.level_len());
+        let at = crate::data::list::step(self.selected(), dy, self.level_len());
         match (&mut self.confirm, self.open) {
             (Some(slot), _) => *slot = at,
             (None, Some(_)) => self.at = at,

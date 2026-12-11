@@ -4,13 +4,15 @@
 //! renders them.
 
 pub mod bookmarks;
+pub mod clock;
 pub mod downloads;
 pub mod history;
+pub mod list;
 pub mod page_icons;
 pub mod session;
 
 use crate::config;
-use crate::list::ListCursor;
+use crate::data::list::ListCursor;
 use serde::{de::DeserializeOwned, Serialize};
 
 /// Full path of a data file (`<file>`) in the user data dir.

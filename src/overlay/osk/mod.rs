@@ -6,11 +6,11 @@
 //! key swaps them for [`layout::NAMED_ROWS`], which the page gets as real key
 //! events and a key picker ([`OskTarget::Capture`]) records by name.
 
-use crate::browser::{AppBrowser, BrowserCommand};
-use crate::command::{
+use crate::app::command::{
     AppCommand, DrawerAction, GameInputMapsAction, GameMapEditAction, HubAction, PromptAction,
     SettingsAction,
 };
+use crate::browser::{AppBrowser, BrowserCommand};
 use crate::config::{Face, OskConfig, OskStyle, PadLayout};
 use crate::event::sdl2_servo::{char_keyboard_event, code_for_named, named_keyboard_event};
 use keyboard_types::{Code, NamedKey};

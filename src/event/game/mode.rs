@@ -6,8 +6,8 @@
 //! the game's again once the gesture has not happened.
 
 use super::input_map::{ClickButton, Dir, InputMap, KeyTarget, Side, StickRole, Target};
+use crate::app::command::{Analog, AppCommand, InputCommand};
 use crate::browser::AppBrowser;
-use crate::command::{Analog, AppCommand, InputCommand};
 use crate::config::ControlsConfig;
 use crate::event::bindings::Action;
 use crate::event::gamepad::cursor_curve;

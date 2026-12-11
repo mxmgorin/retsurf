@@ -616,7 +616,7 @@ impl App {
                 let offered = self.ui.home_filters();
                 let current = Filter::parse(&self.config.home.bookmarks.filter);
                 let at = offered.iter().position(|f| *f == current).unwrap_or(0);
-                let next = offered[crate::list::wrap(at, *delta, offered.len())].token();
+                let next = offered[crate::data::list::wrap(at, *delta, offered.len())].token();
                 self.set_home_view(|view| view.filter = next);
             }
             HomeAction::SetFilter(token) => self.set_home_view(|view| view.filter = token.clone()),

@@ -125,7 +125,7 @@ impl Hub {
 
     /// Switch the active section by `delta` (clamped to the ends, no wrap).
     pub fn switch_section(&mut self, delta: i32) {
-        let i = crate::list::step(self.section.index(), delta, Section::ALL.len());
+        let i = crate::data::list::step(self.section.index(), delta, Section::ALL.len());
         self.section = Section::ALL[i];
         self.clear_armed = false;
     }
@@ -183,7 +183,8 @@ impl Hub {
             Section::Downloads => self.downloads.move_sel(dy),
             // Index 0 is the "+ New tab" button; the tabs follow at `1..=tab_count`.
             Section::Tabs => {
-                self.tab_selected = crate::list::step(self.tab_selected, dy, self.tab_count + 1);
+                self.tab_selected =
+                    crate::data::list::step(self.tab_selected, dy, self.tab_count + 1);
             }
         }
     }
@@ -313,7 +314,7 @@ fn tab_grid_step(selected: usize, dx: i32, dy: i32, cols: usize, tabs: usize) ->
     match selected.checked_sub(1) {
         None => usize::from(dy > 0 && tabs > 0),
         Some(card) if dy < 0 && card < cols => 0,
-        Some(card) => 1 + crate::list::grid_step(card, dx, dy, cols, tabs),
+        Some(card) => 1 + crate::data::list::grid_step(card, dx, dy, cols, tabs),
     }
 }
 

@@ -43,8 +43,8 @@ pub use self::splash::add_splash;
 pub use self::toast::{browser_toast, Toast, NOTICE, TOAST};
 
 use crate::{
+    app::command::AppCommand,
     browser::{effective_user_agent, AppBrowser, Favicon},
-    command::AppCommand,
     config::{
         AppConfig, Brand, FaceLabels, HomeConfig, HomeSearch, InterfaceConfig, PadLayout,
         TabLayout, ToolbarPosition,

@@ -7,8 +7,8 @@ use super::key_names;
 use super::keyboard::KeyEvent;
 use crate::event::bindings::{self, Action};
 use crate::{
+    app::command::{AppCommand, GameMapEditAction, InputCommand, IntroAction, SettingsAction},
     browser::AppBrowser,
-    command::{AppCommand, GameMapEditAction, InputCommand, IntroAction, SettingsAction},
     config::ControlsConfig,
     event::gamepad::labelled_pad,
     event::window::handle_window,

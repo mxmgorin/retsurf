@@ -137,7 +137,7 @@ impl Engines {
 
     /// Move the highlight by `dy`, clamped to the level's ends.
     pub(super) fn move_sel(&mut self, dy: i32, browser: &BrowserConfig) {
-        let to = crate::list::step(self.cursor(), dy, self.len(browser));
+        let to = crate::data::list::step(self.cursor(), dy, self.len(browser));
         self.set_cursor(to);
     }
 

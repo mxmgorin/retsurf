@@ -4,8 +4,8 @@
 
 use super::{settings, AppUi, OskField};
 use crate::{
+    app::command::{AppCommand, SettingsAction},
     browser::AppBrowser,
-    command::{AppCommand, SettingsAction},
     config::{AppConfig, OskStyle, PadLayout},
     overlay::hints::{Hint, HintLabels},
     overlay::osk::{OskCommand, OskTarget, PadInput, Reading},

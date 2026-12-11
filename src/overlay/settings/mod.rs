@@ -376,7 +376,7 @@ impl Settings {
         let Some(draft) = self.draft_mut() else {
             return;
         };
-        let i = crate::list::step(draft.section.index(), delta, SettingsSection::ALL.len());
+        let i = crate::data::list::step(draft.section.index(), delta, SettingsSection::ALL.len());
         draft.set_section(SettingsSection::ALL[i]);
     }
 
@@ -394,7 +394,7 @@ impl Settings {
                 Sel::About(i) => i,
                 Sel::Field(_) => 0,
             };
-            let to = crate::list::step(at, dy, about_row_count(update_rows));
+            let to = crate::data::list::step(at, dy, about_row_count(update_rows));
             draft.selected = Sel::About(to);
             return;
         }
@@ -413,7 +413,7 @@ impl Settings {
         let Some(pos) = rows.iter().position(|&g| g == cur) else {
             return;
         };
-        let np = crate::list::step(pos, dy, rows.len());
+        let np = crate::data::list::step(pos, dy, rows.len());
         draft.selected = Sel::Field(rows[np]);
     }
 

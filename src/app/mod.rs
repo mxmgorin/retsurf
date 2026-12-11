@@ -1,13 +1,16 @@
 //! The application core: construction, the main loop, and command execution.
-//! The command vocabulary is defined in [`crate::command`]; the contextual-input
+//! The command vocabulary is defined in [`command`]; the contextual-input
 //! routing (gamepad / keyboard intents against the current UI state) lives in
 //! [`router`].
 
+#[cfg(not(target_os = "android"))]
+pub mod cli;
+pub mod command;
 mod execute;
 mod memory_guard;
 mod router;
 
-use crate::command::{
+use crate::app::command::{
     AppCommand, DrawerAction, GameInputMapsAction, GameMapEditAction, HomeAction, HubAction,
     InputCommand, IntroAction, PromptAction, SettingsAction, UpdateNoticeAction,
 };

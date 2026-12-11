@@ -7,8 +7,8 @@ pub mod input_map;
 pub mod map_library;
 pub mod mode;
 
+use crate::app::command::AppCommand;
 use crate::browser::AppBrowser;
-use crate::command::AppCommand;
 use crate::config::ControlsConfig;
 use crate::event::bindings::Action;
 use crate::event::key_names;

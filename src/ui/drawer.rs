@@ -1,8 +1,8 @@
 //! Rendering of the drawers; their state lives in [`crate::overlay::drawer`].
 //! Nothing dims the page beside a drawer, so it shows what a row just changed.
 
+use crate::app::command::{AppCommand, DrawerAction};
 use crate::browser::HOME_URL;
-use crate::command::{AppCommand, DrawerAction};
 use crate::config::FaceLabels;
 use crate::data::session::TabInfo;
 use crate::event::bindings::Action;

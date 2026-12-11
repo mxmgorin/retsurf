@@ -5,7 +5,7 @@
 //! to the quit that applies it.
 
 use super::theme::{self, palette, text_size};
-use crate::command::{AppCommand, UpdateNoticeAction};
+use crate::app::command::{AppCommand, UpdateNoticeAction};
 use crate::data::downloads::{format_progress, format_size};
 use crate::overlay::update_notice::{choices, Choice, UpdateNotice};
 use crate::update::{Offer, UpdateState};

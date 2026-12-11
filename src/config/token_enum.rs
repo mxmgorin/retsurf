@@ -55,7 +55,7 @@ macro_rules! token_enum {
                     .iter()
                     .position(|v| *v == self)
                     .expect("ALL lists every variant");
-                ALL[$crate::list::wrap(at, delta, ALL.len())]
+                ALL[$crate::data::list::wrap(at, delta, ALL.len())]
             }
 
             /// Parse leniently: a case- and whitespace-insensitive match on the token
