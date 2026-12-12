@@ -15,8 +15,7 @@ pub struct DebugConfig {
     /// measuring, and the answer is wanted over ssh anyway.
     pub memory_log: bool,
     /// Log how long each frame's paint takes, averaged over a second. The one
-    /// number that decides whether software rendering is usable on a given
-    /// device; see [`crate::app::FrameTimer`].
+    /// number that decides whether software rendering is usable on a given device.
     pub frame_timing: bool,
     /// CPU and major faults per thread family, plus run totals at exit — what
     /// `frame_timing` cannot say: work done, or waiting. See
