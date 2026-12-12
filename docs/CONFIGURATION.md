@@ -13,7 +13,7 @@ The data dir also holds history, bookmarks (`bookmarks/`), the saved session, si
 
 - **Settings > System > Clear browsing data** wipes history, cookies, site storage, the cache,
   the saved session and finished downloads, and closes the tabs. Bookmarks, settings and
-  bindings stay. IndexedDB is not cleared yet; delete `servo/clientstorage/` by hand.
+  bindings stay. IndexedDB is not cleared yet; delete `servo/client-storage-v1/` by hand.
 - **Settings > System > Restore all defaults** resets settings and bindings, and leaves
   bookmarks, history and tabs alone.
 

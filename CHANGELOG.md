@@ -37,10 +37,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `[interface] page_icons` is `off`, `theme`, `color` or `mono` (Settings > Interface > Page icons); `true` and `false` reset to `theme`
 - Max tabs moved to Settings > System > Performance (`[performance] max_tabs`); `[browser] max_tabs` is ignored
 - `[interface] theme` is `modern` or `retro`; Dusk, Night, OLED and Sand are Modern's `color_scheme` and DMG is Retro's; a theme set to one of those resets to Modern in Night
+- Engine on Servo `main` as of 2026-12-12
+- IndexedDB data (some game saves) starts empty; the old copy in `servo/clientstorage/` can be deleted
+- HTTP disk cache starts empty; `cache/http-cache.sqlite3` can be deleted
 
 ### Fixed
 
 - Toolbar icons were gray in DMG instead of its green
+- WebGL games that draw an OffscreenCanvas into a texture stopped with an error
+- WebGL 2 pages crashed uploading images as packed 10-bit or small-float textures
 
 ## [0.12.0] - 2026-12-03
 

@@ -10,17 +10,20 @@ use crate::{
     },
 };
 
-/// Servo options: with `persist_site_data` on, `config_dir` points at the
+/// Servo options: with `persist_site_data` on, `storage_directory` points at the
 /// `servo/` subfolder of the user data dir, which Servo's net and storage
 /// threads read at startup and write back on a clean shutdown.
 pub(super) fn build_opts(config: &BrowserConfig) -> servo::Opts {
     let mut opts = servo::Opts {
         // Hard fail exits the process when any page's script thread panics.
         hard_fail: false,
+        // Also where Servo makes its temporary storage when the system temp dir is not
+        // writable, which aborts startup without it.
+        cache_directory: Some(std::path::PathBuf::from(config::cache_dir())),
         ..Default::default()
     };
     if config.persist_site_data {
-        opts.config_dir = Some(std::path::PathBuf::from(crate::config::servo_data_dir()));
+        opts.storage_directory = Some(std::path::PathBuf::from(config::servo_data_dir()));
     }
     opts
 }
@@ -68,9 +71,8 @@ pub(super) fn build_preferences(
         prefs.thread_pool_canvas_workers = n;
     }
 
-    // Guarded so an off knob doesn't create the cache dir.
     if perf.http_disk_cache_mb != 0 {
-        apply_http_disk_cache(&mut prefs, perf.http_disk_cache_mb, &config::cache_dir());
+        apply_http_disk_cache(&mut prefs, perf.http_disk_cache_mb);
     }
 
     // A steady caret, as in the chrome: every blink costs a frame.
@@ -201,18 +203,16 @@ const BYTES_PER_MB: u64 = 1024 * 1024;
 /// store only ever gets what the memory cache evicts, so zero means zero.
 const SPILL_MEMORY_CACHE_ENTRIES: u64 = 16;
 
-/// Size Servo's on-disk HTTP cache and point it at a file in `cache_dir`.
-fn apply_http_disk_cache(prefs: &mut servo::Preferences, budget_mb: u32, cache_dir: &str) {
-    // The pref is the SQLite file itself, not a directory.
-    prefs.network_http_disk_cache = format!("{cache_dir}http-cache.sqlite3");
+/// Turn on and size Servo's on-disk HTTP cache, which lives in `Opts::cache_directory`.
+fn apply_http_disk_cache(prefs: &mut servo::Preferences, budget_mb: u32) {
+    prefs.network_http_disk_cache_enabled = true;
     prefs.network_http_disk_cache_size = u64::from(budget_mb) * BYTES_PER_MB;
-    if prefs.network_http_cache_disabled {
-        prefs.network_http_cache_disabled = false;
+    if !prefs.network_http_cache_enabled {
+        prefs.network_http_cache_enabled = true;
         prefs.network_http_cache_size = SPILL_MEMORY_CACHE_ENTRIES;
     }
     log::info!(
-        "http disk cache: {budget_mb} MB at {}, memory cache weight {}",
-        prefs.network_http_disk_cache,
+        "http disk cache: {budget_mb} MB, memory cache weight {}",
         prefs.network_http_cache_size,
     );
 }
@@ -372,14 +372,11 @@ mod tests {
     fn disk_cache_sizes_and_keeps_the_memory_cache() {
         let mut prefs = servo::Preferences::default();
         let weight = prefs.network_http_cache_size;
-        apply_http_disk_cache(&mut prefs, 64, "/tmp/cache/");
+        apply_http_disk_cache(&mut prefs, 64);
 
-        assert_eq!(
-            prefs.network_http_disk_cache,
-            "/tmp/cache/http-cache.sqlite3"
-        );
+        assert!(prefs.network_http_disk_cache_enabled);
         assert_eq!(prefs.network_http_disk_cache_size, 64 * BYTES_PER_MB);
-        assert!(!prefs.network_http_cache_disabled);
+        assert!(prefs.network_http_cache_enabled);
         assert_eq!(prefs.network_http_cache_size, weight);
     }
 
@@ -387,12 +384,12 @@ mod tests {
     #[test]
     fn disk_cache_revives_a_disabled_memory_cache() {
         let mut prefs = servo::Preferences {
-            network_http_cache_disabled: true,
+            network_http_cache_enabled: false,
             ..Default::default()
         };
-        apply_http_disk_cache(&mut prefs, 8, "/tmp/cache/");
+        apply_http_disk_cache(&mut prefs, 8);
 
-        assert!(!prefs.network_http_cache_disabled);
+        assert!(prefs.network_http_cache_enabled);
         assert_eq!(prefs.network_http_cache_size, SPILL_MEMORY_CACHE_ENTRIES);
     }
 

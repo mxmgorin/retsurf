@@ -161,7 +161,7 @@ fn embedded() -> Preferences {
 
         session_history_max_length: 1,
 
-        network_http_cache_disabled: true,
+        network_http_cache_enabled: false,
 
         // Subpixel AA multiplies the glyph cache.
         gfx_subpixel_text_antialiasing_enabled: false,
@@ -206,7 +206,7 @@ fn tight() -> Preferences {
         // One step back: each kept page holds its whole layout tree.
         session_history_max_length: 1,
 
-        network_http_cache_disabled: true,
+        network_http_cache_enabled: false,
 
         // Subpixel AA multiplies the glyph cache.
         gfx_subpixel_text_antialiasing_enabled: false,
