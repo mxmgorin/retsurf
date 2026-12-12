@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-12
+
 ### Added
 
 - Retro theme: a text-mode interface with a VGA font, pixel icons, page icons in the scheme's shades and box-line frames
@@ -44,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Toolbar icons were gray in DMG instead of its green
+- The address bar lost what was being typed when the page navigated
 - WebGL games that draw an OffscreenCanvas into a texture stopped with an error
 - WebGL 2 pages crashed uploading images as packed 10-bit or small-float textures
 
@@ -1136,6 +1139,7 @@ use (Knulli, muOS, ROCKNIX), with desktop and Android builds.
 - Deferred history writes (dirty flag with flush on close, throttle, and shutdown).
 - Color-only FBO with in-place readback flip and NEAREST composite.
 
+[0.13.0]: https://github.com/mxmgorin/retsurf/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/mxmgorin/retsurf/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/mxmgorin/retsurf/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/mxmgorin/retsurf/compare/v0.9.0...v0.10.0
