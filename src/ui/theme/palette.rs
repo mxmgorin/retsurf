@@ -79,6 +79,12 @@ pub struct Brand {
     pub sun_bottom: Color32,
     /// The painted sea under the horizon wave.
     pub sea: Color32,
+    /// The surfing handheld's shell, its limbs and the outline round the shell,
+    /// its screen and the face on it.
+    pub mascot: Color32,
+    pub mascot_line: Color32,
+    pub mascot_screen: Color32,
+    pub mascot_face: Color32,
     /// How far the sun sits below the artwork's height, as a share of its
     /// diameter; below zero it has risen.
     pub sun_drop: f32,
@@ -143,6 +149,10 @@ impl Palette {
                     sun_top,
                     sun_bottom,
                     sea,
+                    mascot,
+                    mascot_line,
+                    mascot_screen,
+                    mascot_face,
                     sun_drop: _,
                 },
             wheel:
@@ -191,6 +201,10 @@ impl Palette {
             ("brand.sun_top", sun_top),
             ("brand.sun_bottom", sun_bottom),
             ("brand.sea", sea),
+            ("brand.mascot", mascot),
+            ("brand.mascot_line", mascot_line),
+            ("brand.mascot_screen", mascot_screen),
+            ("brand.mascot_face", mascot_face),
             ("wheel.rim", rim),
             ("wheel.core", core),
             ("wheel.group", group),
@@ -292,6 +306,12 @@ const CORE_ALPHA: u8 = 0xa0;
 /// How far the sea takes the accent's hue, and the sun's top lightens the warm end.
 const SEA_TINT: f32 = 0.3;
 const SUN_TOP_LIFT: f32 = 0.08;
+/// A light theme's mascot in cream plastic, its ink being too dark on a light page:
+/// shell, line, screen and face.
+const PLASTIC_SHELL: Color32 = Color32::from_rgb(0xdc, 0xd6, 0xc8);
+const PLASTIC_LINE: Color32 = Color32::from_rgb(0x8c, 0x87, 0x7b);
+const PLASTIC_SCREEN: Color32 = Color32::from_rgb(0x4d, 0x53, 0x63);
+const PLASTIC_FACE: Color32 = Color32::from_rgb(0x5c, 0xe1, 0xcc);
 
 /// Every role, in dependency order.
 const ROLES: &[Role] = &[
@@ -424,6 +444,34 @@ const ROLES: &[Role] = &[
         Rule::Derive(|r, _| color::lighten(r.get("brand.warm"), SUN_TOP_LIFT)),
     ),
     role("brand.sun_bottom", Rule::Same("accent")),
+    role(
+        "brand.mascot",
+        Rule::Derive(|r, light| match light {
+            true => PLASTIC_SHELL,
+            false => r.get("ink"),
+        }),
+    ),
+    role(
+        "brand.mascot_line",
+        Rule::Derive(|r, light| match light {
+            true => PLASTIC_LINE,
+            false => r.get("brand.mascot"),
+        }),
+    ),
+    role(
+        "brand.mascot_screen",
+        Rule::Derive(|r, light| match light {
+            true => PLASTIC_SCREEN,
+            false => r.get("background"),
+        }),
+    ),
+    role(
+        "brand.mascot_face",
+        Rule::Derive(|r, light| match light {
+            true => PLASTIC_FACE,
+            false => r.get("accent"),
+        }),
+    ),
     role(
         "wheel.rim",
         Rule::Derive(|r, _| color::with_alpha(r.get("background"), RIM_ALPHA)),

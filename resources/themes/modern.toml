@@ -234,6 +234,10 @@ far_wave = "#0f380f"
 mid_wave = "#306230"
 sea = "#8bac0f"
 sun_top = "#306230"
+mascot = "#0f380f"
+mascot_line = "#0f380f"
+mascot_screen = "#9bbc0f"
+mascot_face = "#306230"
 
 [schemes.dmg.wheel]
 rim = "#306230e0"

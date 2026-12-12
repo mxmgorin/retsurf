@@ -173,6 +173,8 @@ too faint are reported.
 | `sun_bottom` | The bottom of the sun; `accent` when left out |
 | `far_wave`, `mid_wave` | The far and middle waves of the `art` logo; the near one and all `block` logo waves are `accent`. `far_wave` also shadows the `block` logo and outlines the cursor |
 | `sea` | The sea under the waves |
+| `mascot`, `mascot_line` | The surfing handheld's body, and its arms, legs and outline; `ink` on a dark scheme, cream plastic on a light one |
+| `mascot_screen`, `mascot_face` | The handheld's screen and the face on it; `background` and `accent` on a dark scheme |
 | `sun_drop` | How low the sun sits, as a share of its size; below `0` it rises |
 
 `wheel`:

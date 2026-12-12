@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In Game Mode a key without Ctrl or Alt goes to the game even when bound to Quick Access or Quit
 - New brand colors: a gold-to-rust sun over a teal sea, in the app icon, Night, OLED, Sand and Surf
 - Dusk is lilac
+- Sand: the surfer on Home's banner is a cream handheld instead of a black one; theme files color it with `brand.mascot`, `mascot_line`, `mascot_screen` and `mascot_face` ([Themes](docs/THEMES.md))
 - Night is the default color scheme
 - Pad cursor: a white ring with a dark edge and a shadow; while scrolling the page at the screen's edge it keeps showing, with an arrowhead inside
 - Pad cursor: over a link the ring grows and the arrow turns into a hand, a press shrinks or dims it and shows it again, and it fades out instead of vanishing

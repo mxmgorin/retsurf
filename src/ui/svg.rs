@@ -91,6 +91,12 @@ mod drawn {
     pub const SUN_TOP: Color32 = Color32::from_rgb(0xf9, 0xc6, 0x47);
     pub const SUN_BOTTOM: Color32 = Color32::from_rgb(0xa8, 0x37, 0x2a);
     pub const MID_WAVE: Color32 = Color32::from_rgb(0x0b, 0x8f, 0x80);
+    /// The mascot, in a light theme's plastic: apart from the colors above, so it
+    /// recolors on its own.
+    pub const MASCOT: Color32 = Color32::from_rgb(0xdc, 0xd6, 0xc8);
+    pub const MASCOT_LINE: Color32 = Color32::from_rgb(0x8c, 0x87, 0x7b);
+    pub const MASCOT_SCREEN: Color32 = Color32::from_rgb(0x4d, 0x53, 0x63);
+    pub const MASCOT_FACE: Color32 = Color32::from_rgb(0x5c, 0xe1, 0xcc);
 }
 
 /// `svg` with each of its drawn brand colors swapped for the palette in force's,
@@ -107,6 +113,10 @@ fn recolor(svg: &[u8], sun_diameter: Option<f32>) -> std::borrow::Cow<'_, [u8]> 
         (drawn::SUN_TOP, p.brand.sun_top),
         (drawn::SUN_BOTTOM, p.brand.sun_bottom),
         (drawn::MID_WAVE, p.brand.mid_wave),
+        (drawn::MASCOT, p.brand.mascot),
+        (drawn::MASCOT_LINE, p.brand.mascot_line),
+        (drawn::MASCOT_SCREEN, p.brand.mascot_screen),
+        (drawn::MASCOT_FACE, p.brand.mascot_face),
     ];
     if p.brand.sun_drop == 0.0 && swaps.iter().all(|(from, to)| from == to) {
         return std::borrow::Cow::Borrowed(svg);
