@@ -5,11 +5,12 @@
 //! here — it's dynamic, behind a [`Kind::Door`] row (see [`super::controls`]).
 
 use super::SettingsSection;
+use crate::browser::memory;
 use crate::config::{
     bounds, js_preset, AppConfig, Brand, Channel, CornerMode, CursorMode, DrawerOpacity,
     ExperimentalPreset, HomeLayout, HomeSearch, HomeSize, HomeSort, MemoryProfile, OskStyle,
     PadLayout, PageIconMode, PageTheme, Scaling, SelectionMode, ShaderResolution, StickRole,
-    TabLayout, TextureFilter, TextureLimit, ToolbarPosition,
+    TabCap, TabLayout, TextureFilter, TextureLimit, ToolbarPosition,
 };
 use crate::overlay::drawer::Modes;
 use crate::platform::render::shaders;
@@ -47,6 +48,8 @@ pub enum Kind {
         step: i64,
         /// Label shown instead of a bare `0` (e.g. "Unlimited").
         zero: Option<&'static str>,
+        /// Label shown at `min` when that step stands for a mode, not a number.
+        least: Option<fn(&AppConfig) -> String>,
         get: fn(&AppConfig) -> i64,
         set: fn(&mut AppConfig, i64),
     },
@@ -139,6 +142,7 @@ macro_rules! int {
             max: $b.max,
             step: $step,
             zero: $zero,
+            least: None,
             get: |c| c.$($seg).+ as i64,
             set: |c, v| c.$($seg).+ = v as $ty,
         }
@@ -290,10 +294,17 @@ pub fn value_of(kind: &Kind, config: &AppConfig) -> String {
             }
         }
         Kind::Choice { opts, get, .. } => opts.label(config, &get(config)),
-        Kind::Int { zero, get, .. } => {
+        Kind::Int {
+            min,
+            zero,
+            least,
+            get,
+            ..
+        } => {
             let v = get(config);
-            match zero {
-                Some(label) if v == 0 => label.to_string(),
+            match (least, zero) {
+                (Some(least), _) if v == *min => least(config),
+                (_, Some(label)) if v == 0 => label.to_string(),
                 _ => format!("{v}"),
             }
         }
@@ -618,6 +629,31 @@ fn percent(share: f32) -> String {
     format!("{:.0}%", share * PERCENT)
 }
 
+/// The Max tabs row's step below the least count, standing for [`TabCap::Auto`].
+const TABS_AUTO: i64 = bounds::MAX_TABS.min - 1;
+
+/// Max tabs: Auto, then the counts from unlimited up.
+const MAX_TABS: Kind = Kind::Int {
+    min: TABS_AUTO,
+    max: bounds::MAX_TABS.max,
+    step: 1,
+    zero: Some("Unlimited"),
+    least: Some(|c| match memory::tab_cap(c) {
+        0 => "Auto (Unlimited)".to_string(),
+        cap => format!("Auto ({cap})"),
+    }),
+    get: |c| match c.performance.max_tabs {
+        TabCap::Auto => TABS_AUTO,
+        TabCap::Count(count) => count as i64,
+    },
+    set: |c, v| {
+        c.performance.max_tabs = match v {
+            TABS_AUTO => TabCap::Auto,
+            count => TabCap::Count(count as u32),
+        }
+    },
+};
+
 /// Home's bookmark filter; a tag set in the file shows verbatim and
 /// cycles back into the list when adjusted.
 const HOME_FILTER: Kind = Kind::Choice {
@@ -675,7 +711,6 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Browser,  "Browser",     PAGE_FONT_SIZE,           int!(browser.page_font_size as u32, bounds::PAGE_FONT_SIZE, 1), false).quick_as(Modes::Browser, "Font size"),
     f(S::Browser,  "Browser",     "Page theme",             choice!(browser.page_theme: PageTheme), false).quick(Modes::Browser),
     f(S::Browser,  "Browser",     "Restore tabs",           flag!(browser.restore_tabs), false),
-    f(S::Browser,  "Browser",     "Max tabs",               int!(browser.max_tabs as u32, bounds::MAX_TABS, 1, Some("Unlimited")), false),
     f(S::Browser,  "Browser",     "Keep site data",         flag!(browser.persist_site_data), true),
 
     f(S::Browser,  "Experimental", "Web features",          web_features_kind(), false),
@@ -771,6 +806,7 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Content, "Video",       "Video playback",       flag!(video.enabled), true),
 
     f(S::System,   "Performance", "Memory profile",          choice!(performance.memory_profile: MemoryProfile), true),
+    f(S::System,   "Performance", "Max tabs",               MAX_TABS, false),
     f(S::System,   "Performance", "Layout threads (0=auto)", int!(performance.layout_threads as u32, bounds::LAYOUT_THREADS, 1), true),
     f(S::System,   "Performance", "Worker pool max (0=auto)", int!(performance.worker_pool_max as u32, bounds::WORKER_POOL_MAX, 1), true),
     f(S::System,   "Performance", "CPU boost on load",       flag!(performance.cpu_boost_on_load), false),

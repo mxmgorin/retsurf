@@ -1,6 +1,6 @@
-//! Memory profiles: each [`MemoryProfile`] tier is a set of Servo prefs for a
-//! class of hardware, lower tiers trading speed for memory; `Auto` resolves to a
-//! tier by build target and RAM.
+//! Memory profiles: each [`MemoryProfile`] tier is a set of Servo prefs and an
+//! open-tab cap for a class of hardware, lower tiers trading speed for memory;
+//! `Auto` resolves to a tier by build target and RAM.
 //!
 //! Thread counts are baselines, clamped to the cores and overridden by
 //! `[performance]`. Sizes are in MB, heap growth in percent, the HTTP cache in
@@ -10,7 +10,7 @@
 //! and compacting GC stay at Servo's off: the DOM lacks the barriers the first
 //! needs, and layout breaks under the second.
 
-use crate::config::MemoryProfile;
+use crate::config::{AppConfig, MemoryProfile, TabCap};
 use servo::Preferences;
 
 /// Resolve [`MemoryProfile::Auto`] to a concrete tier from the build target and
@@ -33,6 +33,27 @@ pub fn preferences(profile: MemoryProfile) -> Preferences {
         MemoryProfile::Generous => generous(),
         MemoryProfile::Android => android(),
         MemoryProfile::Desktop => desktop(),
+    }
+}
+
+/// The open-tab ceiling `config` sets, `0` unlimited: a `[performance] max_tabs`
+/// count, or under `auto` what the memory profile affords.
+pub fn tab_cap(config: &AppConfig) -> u32 {
+    match config.performance.max_tabs {
+        TabCap::Count(count) => count,
+        TabCap::Auto => tier_tabs(resolve(config.performance.memory_profile)),
+    }
+}
+
+/// The tabs a tier holds at once, `0` unlimited.
+fn tier_tabs(profile: MemoryProfile) -> u32 {
+    match profile {
+        MemoryProfile::Micro => 1,
+        MemoryProfile::Embedded => 2,
+        MemoryProfile::Tight => 3,
+        MemoryProfile::Auto | MemoryProfile::Balanced => 6,
+        MemoryProfile::Generous => 12,
+        MemoryProfile::Android | MemoryProfile::Desktop => 0,
     }
 }
 

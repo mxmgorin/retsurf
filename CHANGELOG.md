@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Color schemes (Settings > Interface > Color scheme): each theme has its own; Modern has Night, Dusk, OLED, Sand, Woodgrain and DMG
 - Your own themes and color schemes: `themes/<id>.toml` in the data directory, adding to a built-in or starting from one ([Themes](docs/THEMES.md))
 - `--check-theme FILE` prints the problems in a theme file
+- Max tabs: Auto, the default, holds 1 to 12 tabs by the device's memory and has no limit on desktop and Android
 - Settings > Interface > Look: Corners, Selection, Cursor and Drawer opacity over the theme's own (`[interface] corners`, `selection`, `cursor`, `drawer_opacity`)
 - Intro at a start: the pad's layout and its A button, the theme, color scheme, interface scale and page theme, and the main controls; each card shows once, and deleting `intro` in the data directory shows them all again
 
@@ -33,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Access: Theme reads Page theme
 - Quick Access and Settings: JS engine reads JS preset
 - `[interface] page_icons` is `off`, `theme`, `color` or `mono` (Settings > Interface > Page icons); `true` and `false` reset to `theme`
+- Max tabs moved to Settings > System > Performance (`[performance] max_tabs`); `[browser] max_tabs` is ignored
 - `[interface] theme` is `modern` or `retro`, and Dusk, Night, OLED, Sand and DMG are its `color_scheme`; a theme set to one of those resets to Modern in Night
 
 ### Fixed

@@ -34,8 +34,6 @@ pub const PAGE_ZOOM: FloatBounds = FloatBounds {
 };
 /// CSS px.
 pub const PAGE_FONT_SIZE: IntBounds = IntBounds { min: 10, max: 32 };
-/// `0` is unlimited; `1` makes every new tab replace the one before it.
-pub const MAX_TABS: IntBounds = IntBounds { min: 0, max: 32 };
 
 // Display
 pub const WIDTH: IntBounds = IntBounds {
@@ -118,6 +116,8 @@ pub const IMAGES_PER_PAGE: IntBounds = IntBounds { min: 0, max: 500 };
 pub const DECODE_SECONDS: IntBounds = IntBounds { min: 0, max: 3600 };
 
 // Performance
+/// `0` is unlimited; `1` makes every new tab replace the one before it.
+pub const MAX_TABS: IntBounds = IntBounds { min: 0, max: 32 };
 pub const LAYOUT_THREADS: IntBounds = IntBounds { min: 0, max: 8 };
 pub const WORKER_POOL_MAX: IntBounds = IntBounds { min: 0, max: 16 };
 /// Ceiling is deliberately modest: the store lives on the same card as the games.

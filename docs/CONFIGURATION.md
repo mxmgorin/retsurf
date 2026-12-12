@@ -29,9 +29,6 @@ search_engine = "DuckDuckGo Lite"   # the name of an engine below
 user_agent = ""
 persist_site_data = true       # stay logged in across restarts
 restore_tabs = true            # reopen last session's tabs
-# Open tabs at most, 0 = unlimited. Past it the oldest hidden tab closes. Lower it on
-# 1 GB devices.
-max_tabs = 8
 page_zoom = 1.0                # default page zoom
 # Text size in px (10-32). Sites that fix their own text sizes keep them. A page takes it
 # when it loads.
@@ -123,6 +120,10 @@ auto_show = true           # open when a text field is focused by touch or pad
 # device. micro (~128 MB, Miyoo Mini), embedded (~512 MB), tight (~1 GB), balanced
 # (~2 GB), generous (~4 GB), android, desktop.
 memory_profile = "auto"
+# Open tabs at most: "auto" (by the memory profile: 1 on micro, 2 embedded, 3 tight,
+# 6 balanced, 12 generous, unlimited on android and desktop), a number, or 0 = unlimited.
+# Past it the oldest hidden tab closes.
+max_tabs = "auto"
 cpu_boost_on_load = false  # full CPU speed while a page loads (needs root)
 swap_tuning = false        # zram + swap sysctls on boards up to 1.5 GB (Linux, root); restart
 memory_guard = true        # close the heaviest tab when the system runs out of memory (Linux)

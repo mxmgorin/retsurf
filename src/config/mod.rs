@@ -60,7 +60,7 @@ pub use interface::{
 };
 pub use osk::{OskConfig, OskStyle};
 pub use paths::{cache_dir, data_dir, device_scale, servo_data_dir};
-pub use performance::{MemoryProfile, PerformanceConfig};
+pub use performance::{MemoryProfile, PerformanceConfig, TabCap};
 pub use privacy::PrivacyConfig;
 pub use search::QUERY_MARK;
 pub use update::{Channel, UpdateConfig};
@@ -165,10 +165,12 @@ impl AppConfig {
             &mut self.browser.page_font_size,
             b::PAGE_FONT_SIZE,
         );
-        fix_u32("browser.max_tabs", &mut self.browser.max_tabs, b::MAX_TABS);
 
         fix_u32("display.width", &mut self.display.width, b::WIDTH);
         fix_u32("display.height", &mut self.display.height, b::HEIGHT);
+        if let TabCap::Count(count) = &mut self.performance.max_tabs {
+            fix_u32("performance.max_tabs", count, b::MAX_TABS);
+        }
         fix_u32(
             "performance.max_fps",
             &mut self.performance.max_fps,

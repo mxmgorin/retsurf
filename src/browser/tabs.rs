@@ -138,7 +138,7 @@ impl AppBrowser {
         self.trim_tabs();
     }
 
-    /// Trim to `[browser] max_tabs` after a push (`0` is unlimited): close the
+    /// Trim to `[performance] max_tabs` after a push (`0` is unlimited): close the
     /// oldest tabs that aren't in view, so a cap of one replaces instead.
     fn trim_tabs(&self) {
         let cap = self.inner.max_tabs.get();

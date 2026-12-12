@@ -318,7 +318,7 @@ struct AppBrowserInner {
     /// Device pixel ratio in force — the UI scale, so a CSS pixel and a chrome
     /// point are the same size. A `Cell`: the scale follows the window.
     hidpi: Cell<f32>,
-    /// `[browser] max_tabs` (`0` unlimited); a `Cell` so a settings save can
+    /// `[performance] max_tabs` (`0` unlimited); a `Cell` so a settings save can
     /// change it live.
     max_tabs: Cell<usize>,
     /// `[browser] page_theme`. Behind a `Cell` so a settings save can retheme
@@ -457,7 +457,7 @@ impl AppBrowserInner {
             user_content,
             default_zoom,
             hidpi: Cell::new(crate::config::device_scale().unwrap_or(1.0)),
-            max_tabs: Cell::new(browser.max_tabs as usize),
+            max_tabs: Cell::new(memory::tab_cap(config) as usize),
             page_theme: Cell::new(browser.page_theme),
             user_agent: RefCell::new(effective_user_agent(browser)),
             font_size: Cell::new(browser.page_font_size),
@@ -598,7 +598,7 @@ impl AppBrowserInner {
         self.tabs.borrow().iter().position(|t| t.webview.id() == id)
     }
 
-    /// Whether another tab fits under `[browser] max_tabs`. Only page-opened
+    /// Whether another tab fits under `[performance] max_tabs`. Only page-opened
     /// tabs ask: they are declined at the cap, never granted an eviction.
     fn has_tab_room(&self) -> bool {
         let cap = self.max_tabs.get();
@@ -764,7 +764,7 @@ impl AppBrowser {
         self.set_page_font_size(config.browser.page_font_size);
         self.set_js_preset(config);
         // Binds later opens; the tabs already open stay.
-        self.set_max_tabs(config.browser.max_tabs);
+        self.set_max_tabs(memory::tab_cap(config));
         self.set_page_icons(config.interface.page_icons.shown());
         self.set_thumbnails(config.interface.tab_layout == TabLayout::Grid);
     }

@@ -14,6 +14,10 @@ pub struct PerformanceConfig {
     /// picks one from the platform and detected RAM. The two thread knobs below
     /// override the tier's thread counts when set non-zero.
     pub memory_profile: MemoryProfile,
+    /// Open-tab ceiling; `auto` takes the memory profile's (see [`TabCap`]).
+    /// Each tab is a live webview Servo cannot suspend, so opening past the cap
+    /// closes the oldest inactive one.
+    pub max_tabs: TabCap,
     /// Stylo/layout threads. `0` = keep the memory profile's choice; non-zero
     /// overrides it.
     pub layout_threads: u32,
@@ -76,6 +80,7 @@ impl Default for PerformanceConfig {
     fn default() -> Self {
         Self {
             memory_profile: MemoryProfile::default(),
+            max_tabs: TabCap::Auto,
             layout_threads: 0,
             worker_pool_max: 0,
             cpu_boost_on_load: false,
@@ -126,5 +131,65 @@ token_enum! {
         /// overrides and no thread clamp. The escape hatch when you want exactly
         /// what upstream ships.
         Desktop => "desktop", "Desktop (Servo defaults)",
+    }
+}
+
+/// The open-tab ceiling: the one the memory profile affords, or a count (`0`
+/// unlimited). Written as [`Self::AUTO`] or the count; any other value reads as
+/// auto.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum TabCap {
+    #[default]
+    Auto,
+    Count(u32),
+}
+
+impl TabCap {
+    /// [`TabCap::Auto`] as the file spells it.
+    pub const AUTO: &str = "auto";
+}
+
+impl Serialize for TabCap {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Auto => s.serialize_str(Self::AUTO),
+            Self::Count(count) => s.serialize_u32(*count),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for TabCap {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Ok(match toml::Value::deserialize(d)? {
+            toml::Value::Integer(count) => u32::try_from(count).map_or(Self::Auto, Self::Count),
+            _ => Self::Auto,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn max_tabs_reads_the_auto_word_or_a_count() {
+        let read = |text: &str| {
+            toml::from_str::<PerformanceConfig>(text)
+                .expect("one bad key keeps the parse")
+                .max_tabs
+        };
+        assert_eq!(read("max_tabs = \"auto\""), TabCap::Auto);
+        assert_eq!(read("max_tabs = 3"), TabCap::Count(3));
+        assert_eq!(read("max_tabs = 0"), TabCap::Count(0));
+        assert_eq!(read("max_tabs = -1"), TabCap::Auto);
+        assert_eq!(read("max_tabs = true"), TabCap::Auto);
+        for cap in [TabCap::Auto, TabCap::Count(4)] {
+            let config = PerformanceConfig {
+                max_tabs: cap,
+                ..PerformanceConfig::default()
+            };
+            let text = toml::to_string(&config).expect("serializes");
+            assert_eq!(read(&text), cap, "{text}");
+        }
     }
 }
