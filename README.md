@@ -36,7 +36,7 @@ Built on [Servo](https://servo.org/), an independent web engine written in Rust,
     <td width="50%"><img src="resources/images/retsurf-hints.png" alt="Vimium-style link hints over a Wikipedia article, each link labeled with the gamepad buttons that open it"></td>
   </tr>
   <tr>
-    <td width="50%"><img src="resources/images/retsurf-start-page.png" alt="Home: the retsurf banner over filters, a grid of bookmarks marked as sites, apps or games, and the search field and button hints at the bottom"></td>
+    <td width="50%"><img src="resources/images/retsurf-themes.webp" alt="Home cycling through the color schemes: Surf, DOS, Amber, Shell and DMG in the Retro theme with its VGA font and block logo, then Sand, Woodgrain, Night, Dusk and OLED in the Modern theme with the sun setting; each shows the retsurf banner over filters, a grid of bookmarks marked as sites, apps or games, and the search field and button hints at the bottom"></td>
     <td width="50%"><img src="resources/images/retsurf-quick-access.png" alt="Quick Access at the right edge over Hacker News on its View section: the reader view switch, theme, zoom, font size, user agent, the ad blocker switch and launch mode, under a bar of the Page, View, Game and More sections, with button hints below"></td>
   </tr>
 </table>
