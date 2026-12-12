@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Retro theme: a text-mode interface with a VGA font, pixel icons, page icons in the scheme's shades and box-line frames, in the color schemes DOS, Amber and Green (monochrome monitors)
+- Retro theme: a text-mode interface with a VGA font, pixel icons, page icons in the scheme's shades and box-line frames
 - Pad cursor shapes for theme files: a ring or an arrow (`cursor`, [Themes](docs/THEMES.md))
-- Color schemes (Settings > Interface > Color scheme): each theme has its own; Modern has Night, Dusk, OLED, Sand, Woodgrain and DMG
+- Color schemes (Settings > Interface > Color scheme): each theme has its own; Modern has Night, Dusk, OLED, Sand and Woodgrain; Retro has Surf, Amber, DOS, Shell (black, for OLED screens) and DMG
 - Your own themes and color schemes: `themes/<id>.toml` in the data directory, adding to a built-in or starting from one ([Themes](docs/THEMES.md))
 - `--check-theme FILE` prints the problems in a theme file
 - Max tabs: Auto, the default, holds 1 to 12 tabs by the device's memory and has no limit on desktop and Android
@@ -36,7 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Access and Settings: JS engine reads JS preset
 - `[interface] page_icons` is `off`, `theme`, `color` or `mono` (Settings > Interface > Page icons); `true` and `false` reset to `theme`
 - Max tabs moved to Settings > System > Performance (`[performance] max_tabs`); `[browser] max_tabs` is ignored
-- `[interface] theme` is `modern` or `retro`, and Dusk, Night, OLED, Sand and DMG are its `color_scheme`; a theme set to one of those resets to Modern in Night
+- `[interface] theme` is `modern` or `retro`; Dusk, Night, OLED and Sand are Modern's `color_scheme` and DMG is Retro's; a theme set to one of those resets to Modern in Night
 
 ### Fixed
 

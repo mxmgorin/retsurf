@@ -837,9 +837,10 @@ mod tests {
 
     #[test]
     fn schemes_keep_the_files_order() {
-        let modern = ["night", "dusk", "oled", "sand", "woodgrain", "dmg"];
+        let modern = ["night", "dusk", "oled", "sand", "woodgrain"];
         assert_eq!(scheme_ids(&[], "modern"), modern);
-        assert_eq!(scheme_ids(&[], "retro"), ["surf", "amber", "dos", "green"]);
+        let retro = ["surf", "amber", "dos", "shell", "dmg"];
+        assert_eq!(scheme_ids(&[], "retro"), retro);
         assert_eq!(scheme_ids(&[], DEFAULT)[0], DEFAULT_SCHEME);
     }
 
@@ -884,7 +885,7 @@ mod tests {
         let files = [("retro", file)];
         assert_eq!(
             scheme_ids(&files, "retro"),
-            ["surf", "amber", "dos", "green", "gruvbox"]
+            ["surf", "amber", "dos", "shell", "dmg", "gruvbox"]
         );
         let loaded = load_with(&files, "retro", "amber");
         assert_eq!(loaded.problems, Vec::<String>::new());
@@ -919,12 +920,12 @@ mod tests {
         let files = [("soft", file)];
         assert_eq!(
             scheme_ids(&files, "soft"),
-            ["surf", "amber", "dos", "green"]
+            ["surf", "amber", "dos", "shell", "dmg"]
         );
-        let loaded = load_with(&files, "soft", "green");
+        let loaded = load_with(&files, "soft", "shell");
         assert_eq!(loaded.style.corners, 0.5);
         assert_eq!(loaded.style.font, Font::Vga);
-        assert_eq!(loaded.palette, built_in("retro", "green").palette);
+        assert_eq!(loaded.palette, built_in("retro", "shell").palette);
     }
 
     #[test]

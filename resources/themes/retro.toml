@@ -153,19 +153,61 @@ group = "#2222cc"
 face_idle = "#101090"
 tab = "#1818b0"
 
-# The amber monitor in green phosphor.
-[schemes.green]
-name = "Green"
+# The amber monitor in white phosphor, black under everything for OLED screens.
+[schemes.shell]
+name = "Shell"
 base = "amber"
 
-[schemes.green.palette]
-peak = "#b3ffb3"
-glow = "#33ff33"
-faint = "#1f991f"
-line = "#1a661a"
-raised = "#062406"
-ground = "#031203"
+[schemes.shell.palette]
+peak = "#ffffff"
+glow = "#aaaaaa"
+faint = "#808080"
+line = "#555555"
+raised = "#000000"
+ground = "#000000"
 
-[schemes.green.wheel]
-rim = "#031403e0"
-core = "#093909a0"
+[schemes.shell.wheel]
+rim = "#000000e0"
+core = "#2a2a2aa0"
+
+# The original Game Boy's four greens.
+[schemes.dmg]
+name = "DMG"
+background = "$lightest"
+text = "$darkest"
+accent = "$dark"
+surface = "$light"
+field = "$light"
+border = "$dark"
+button = "$lightest"
+button_hover = "$light"
+key = "$light"
+hairline = "$dark"
+disabled = "#5a7a1a"
+muted = "$dark"
+frame = "$darkest"
+icon = "$darkest"
+on_accent = "$lightest"
+warn = "$darkest"
+
+[schemes.dmg.palette]
+darkest = "#0f380f"
+dark = "#306230"
+light = "#8bac0f"
+lightest = "#9bbc0f"
+
+[schemes.dmg.brand]
+far_wave = "$light"
+mid_wave = "$dark"
+sea = "$light"
+sun_top = "$dark"
+mascot = "$darkest"
+mascot_line = "$darkest"
+mascot_screen = "$lightest"
+mascot_face = "$dark"
+
+[schemes.dmg.wheel]
+rim = "#306230e0"
+core = "#0e370ea0"
+aimed = "$lightest"
+core_dim = "$light"

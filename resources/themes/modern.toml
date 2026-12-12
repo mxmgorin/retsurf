@@ -210,37 +210,3 @@ tab = "#3e342d"
 tab_action = "#ada7a3"
 core_dim = "#877e79"
 
-# The original Game Boy's four greens.
-[schemes.dmg]
-name = "DMG"
-background = "#9bbc0f"
-text = "#0f380f"
-accent = "#306230"
-surface = "#8bac0f"
-field = "#8bac0f"
-border = "#306230"
-button = "#8bac0f"
-button_hover = "#7f9f10"
-hairline = "#306230"
-disabled = "#5a7a1a"
-muted = "#306230"
-icon = "#0f380f"
-on_accent = "#9bbc0f"
-warn = "#0f380f"
-scrim = "#00000050"
-
-[schemes.dmg.brand]
-far_wave = "#0f380f"
-mid_wave = "#306230"
-sea = "#8bac0f"
-sun_top = "#306230"
-mascot = "#0f380f"
-mascot_line = "#0f380f"
-mascot_screen = "#9bbc0f"
-mascot_face = "#306230"
-
-[schemes.dmg.wheel]
-rim = "#306230e0"
-core = "#0e370ea0"
-aimed = "#9bbc0f"
-core_dim = "#8bac0f"

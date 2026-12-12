@@ -64,8 +64,8 @@ permissions = false           # Permissions API                  full
 theme = "modern"           # "modern", "retro" (text mode: VGA font, box-line frames)
                            # or the id of a themes/<id>.toml (see THEMES.md)
 color_scheme = "night"     # one of the theme's: modern has "night", "dusk" (lilac), "oled" (black),
-                           # "sand" (light), "woodgrain" (seventies), "dmg" (Game Boy green); retro
-                           # has "surf" (brand teal and orange), "amber", "dos" (cyan on blue) and "green"
+                           # "sand" (light) and "woodgrain" (seventies); retro has "surf" (brand teal
+                           # and orange), "amber", "dos" (cyan on blue), "shell" (black) and "dmg" (light)
 corners = "theme"          # "theme", "square" or "round"
 selection = "theme"        # selected row: "theme", "wash" (tinted and outlined) or "bar" (solid)
 cursor = "theme"           # pad cursor: "theme", "ring" or "arrow"

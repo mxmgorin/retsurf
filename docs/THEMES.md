@@ -9,8 +9,8 @@ Theme wins over the theme's own.
 
 | Theme | Look | Color schemes |
 | --- | --- | --- |
-| `modern` | Rounded panels in a proportional font | `night` (default), `dusk`, `oled`, `sand`, `woodgrain`, `dmg` |
-| `retro` | A text-mode interface: VGA font, pixel icons, box-line frames, a solid selection bar | `surf` (default), `amber`, `dos`, `green` |
+| `modern` | Rounded panels in a proportional font | `night` (default), `dusk`, `oled`, `sand`, `woodgrain` |
+| `retro` | A text-mode interface: VGA font, pixel icons, box-line frames, a solid selection bar | `surf` (default), `amber`, `dos`, `shell`, `dmg` |
 
 | Color scheme | Colors |
 | --- | --- |
@@ -19,11 +19,11 @@ Theme wins over the theme's own.
 | `oled` | Black, for OLED screens |
 | `sand` | Light: dark ink on sand |
 | `woodgrain` | Seventies: cream on dark wood |
-| `dmg` | The original Game Boy's four greens |
 | `surf` | The brand's teal and orange on its dark slate |
 | `amber` | An amber monochrome monitor |
 | `dos` | DOS: cyan on blue, as in Norton Commander |
-| `green` | A green monochrome monitor |
+| `shell` | A white monochrome monitor on black, for OLED screens |
+| `dmg` | Light: the original Game Boy's four greens |
 
 The built-ins' files are in [`resources/themes`](../resources/themes).
 
@@ -50,6 +50,29 @@ accent = "#ffff55"
 ```
 
 `gruvbox` joins Retro's schemes, and `amber` changes only its accent.
+
+A scheme can start from another and swap its palette:
+
+```toml
+# themes/retro.toml
+base = "retro"
+
+[schemes.green]
+name = "Green"
+base = "amber"
+
+[schemes.green.palette]
+peak = "#b3ffb3"
+glow = "#33ff33"
+faint = "#1f991f"
+line = "#1a661a"
+raised = "#062406"
+ground = "#031203"
+
+[schemes.green.wheel]
+rim = "#031403e0"
+core = "#093909a0"
+```
 
 A theme of its own starts from another and keeps its color schemes:
 
@@ -171,7 +194,7 @@ too faint are reported.
 | `warm` | The sun and the warm end of the name |
 | `sun_top` | The top of the sun |
 | `sun_bottom` | The bottom of the sun; `accent` when left out |
-| `far_wave`, `mid_wave` | The far and middle waves of the `art` logo; the near one and all `block` logo waves are `accent`. `far_wave` also shadows the `block` logo and outlines the cursor |
+| `far_wave`, `mid_wave` | The far and middle waves of the `art` logo; the near one and all `block` logo waves are `accent`. `far_wave` also shadows the `block` logo |
 | `sea` | The sea under the waves |
 | `mascot`, `mascot_line` | The surfing handheld's body, and its arms, legs and outline; `ink` on a dark scheme, cream plastic on a light one |
 | `mascot_screen`, `mascot_face` | The handheld's screen and the face on it; `background` and `accent` on a dark scheme |
