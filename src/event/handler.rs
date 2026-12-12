@@ -288,7 +288,7 @@ impl AppEventHandler {
     }
 
     /// Reports whether this pass waited on the event queue. The loop's other
-    /// pacing ([`crate::app::App::pace_frame`]) is for the passes that did not.
+    /// pacing is for the passes that did not.
     pub fn wait(
         &mut self,
         window: &mut AppWindow,

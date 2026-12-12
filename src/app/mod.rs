@@ -7,6 +7,7 @@
 pub mod cli;
 pub mod command;
 mod execute;
+mod frame_pacer;
 mod frame_timer;
 mod memory_guard;
 mod router;
@@ -27,6 +28,7 @@ use crate::platform::clipboard::Clipboard;
 use crate::ui::{AppUi, Toast, NOTICE};
 use crate::{config::AppConfig, platform::window::AppWindow};
 use egui_phosphor::bold;
+use frame_pacer::FramePacer;
 use frame_timer::FrameTimer;
 use sdl2::Sdl;
 use std::time::{Duration, Instant};
@@ -90,10 +92,8 @@ pub struct App {
     thread_cpu: crate::platform::thread_cpu::ThreadCpu,
     /// Holds `performance` while a page loads (`[performance] cpu_boost_on_load`).
     cpu_boost: crate::platform::cpufreq::LoadBoost,
-    /// When the last frame reached the panel: a present must not outrun it.
-    last_present: Instant,
-    /// When the last pass ended: a pass that presented nothing must not free-run.
-    last_pass: Instant,
+    /// Paces passes the backend's frame cap does not.
+    pacer: FramePacer,
     /// Holds `SDL_INIT_AUDIO` open for the WebAudio backend ([`crate::media`]);
     /// dropping it closes the sinks' devices. `None` when audio is off/unavailable.
     _audio: Option<sdl2::AudioSubsystem>,
@@ -124,10 +124,6 @@ const HEAP_TRIM_DELAY: Duration = Duration::from_secs(5);
 
 /// How soon the same page coming back in a download's place counts as a loop.
 const DOWNLOAD_PAGE_LOOP: Duration = Duration::from_secs(60);
-
-/// How long a pass that neither presented nor waited on the queue sleeps, where
-/// the backend has no frame cap of its own — nothing else is left to pace it.
-const SKIPPED_PASS_INTERVAL: Duration = Duration::from_millis(16);
 
 impl App {
     pub fn new(
@@ -221,8 +217,7 @@ impl App {
             frame_timer,
             thread_cpu,
             cpu_boost,
-            last_present: Instant::now(),
-            last_pass: Instant::now(),
+            pacer: FramePacer::new(),
             _audio: audio,
             launch_url,
             kiosk,
@@ -480,7 +475,7 @@ impl App {
             let drew = self.draw(page_painted);
             self.frame_timer.tick();
             self.thread_cpu.tick();
-            self.pace_frame(drew, waited);
+            self.pacer.pace(drew, waited, self.window.frame_interval());
         }
 
         self.thread_cpu.report_run();
@@ -684,7 +679,7 @@ impl App {
 
     /// Put the frame on the panel — unless neither the page nor the chrome
     /// changed, which on a GPU-less device is most of them. Reports whether
-    /// anything was presented, which is what decides the pacing below.
+    /// anything was presented, which is what decides the pacing.
     fn draw(&mut self, page_painted: bool) -> bool {
         if !page_painted && !self.ui.take_frame_dirty(&self.window) {
             return false;
@@ -693,29 +688,5 @@ impl App {
         let timing = self.ui.draw(&mut self.window, page_painted);
         self.frame_timer.chrome_done(at, timing);
         true
-    }
-
-    /// Hold the loop to a frame interval when nothing else paces it: the software
-    /// renderer has no vsync to block on, and a pass that neither presented nor
-    /// waited on the queue reached neither. Free-running measures 300-500 passes/s.
-    fn pace_frame(&mut self, drew: bool, waited: bool) {
-        let (interval, since) = if drew {
-            (self.window.frame_interval(), self.last_present.elapsed())
-        } else {
-            (
-                (!waited).then_some(SKIPPED_PASS_INTERVAL),
-                self.last_pass.elapsed(),
-            )
-        };
-        if let Some(interval) = interval {
-            if since < interval {
-                std::thread::sleep(interval - since);
-            }
-        }
-        let now = Instant::now();
-        if drew {
-            self.last_present = now;
-        }
-        self.last_pass = now;
     }
 }
