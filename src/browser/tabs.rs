@@ -2,7 +2,7 @@
 //! a saved session. All tabs share one rendering context, so exactly one is
 //! shown at a time.
 
-use super::{home, AppBrowser, Tab};
+use super::{pages::home, AppBrowser, Tab};
 use crate::data::session::TabInfo;
 use ::url::Url;
 

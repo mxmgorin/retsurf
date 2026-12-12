@@ -115,7 +115,7 @@ const SITE_PARAMS: &[SiteParams] = &[
     .under("/search"),
 ];
 
-/// Background of the built-in pages (`assets/*.html`), so the stand-in does
+/// Background of the built-in pages (`pages/assets/*.html`), so the stand-in does
 /// not flash white on the way.
 const BACKGROUND: &str = "#0d191e";
 

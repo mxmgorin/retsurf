@@ -7,8 +7,8 @@ use crate::overlay::settings::{about_info, NOTICE};
 /// The internal URL the page lives at.
 pub const ABOUT_URL: &str = "retsurf:about";
 
-const LICENSE: &str = include_str!("../../LICENSE");
-const README: &str = include_str!("../../README.md");
+const LICENSE: &str = include_str!("../../../LICENSE");
+const README: &str = include_str!("../../../README.md");
 
 pub fn is_about(url: &url::Url) -> bool {
     url.as_str() == ABOUT_URL

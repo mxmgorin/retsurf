@@ -4,13 +4,12 @@
 //! `WebViewDelegate` impl, download interception, ad blocking) live in
 //! [`delegate`]; address-bar text interpretation in [`url`]. Around those:
 //! [`engine`] (Servo construction and prefs), [`memory`] (reports and heap
-//! profile), [`pads`] (what the page knows of the gamepads), [`home`] /
+//! profile), [`pads`] (what the page knows of the gamepads), [`pages::home`] /
 //! [`reader`] (the built-in pages), [`game::scaling`] (a game sized to the screen),
 //! [`game::textures`] (a game's textures shrunk to a limit),
 //! [`blob_download`] and [`page_theme`] (user-content scripts), [`filter::adblock`] and
 //! [`filter::content_filter`] (load filtering).
 
-mod about;
 mod blob_download;
 
 mod command;
@@ -20,26 +19,25 @@ mod engine;
 mod favicon;
 pub mod filter;
 mod game;
-mod home;
 mod input;
-mod junk_surfer;
 mod local_site;
 pub mod memory;
 mod page_theme;
+mod pages;
 mod reader;
 mod tabs;
 mod thumbnail;
 mod url;
 
-pub use about::ABOUT_URL;
 pub use command::BrowserCommand;
 pub use engine::effective_user_agent;
 pub use favicon::Favicon;
 pub use game::scaling::GameGeometry;
-pub use home::HOME_URL;
-pub use junk_surfer::inline_game;
 use local_site::LocalServer;
 pub use local_site::LocalSite;
+pub use pages::about::ABOUT_URL;
+pub use pages::home::HOME_URL;
+pub use pages::junk_surfer::inline_game;
 pub use thumbnail::Thumbnail;
 pub use url::try_into_url;
 
@@ -229,7 +227,7 @@ impl Tab {
             shown: Cell::new(0),
             thumbnail: None,
             painted: Cell::new(false),
-            opened_home: url == home::HOME_URL,
+            opened_home: url == pages::home::HOME_URL,
             cleaned: RefCell::default(),
         }
     }
@@ -239,7 +237,7 @@ impl Tab {
     fn on_home(&self) -> bool {
         match self.state.page_url.as_str() {
             "" => self.opened_home,
-            url => url == home::HOME_URL,
+            url => url == pages::home::HOME_URL,
         }
     }
 }
@@ -561,7 +559,10 @@ impl AppBrowserInner {
         }
         let index = self.active.get();
         let (painted, home) = match self.tabs.borrow().get(index) {
-            Some(tab) => (tab.painted.get(), tab.state.page_url == home::HOME_URL),
+            Some(tab) => (
+                tab.painted.get(),
+                tab.state.page_url == pages::home::HOME_URL,
+            ),
             None => return,
         };
         let thumbnail = match (painted, home) {
@@ -723,7 +724,7 @@ impl AppBrowser {
             .is_some_and(|t| t.state.fullscreen)
     }
 
-    /// Whether the active tab is showing Home (see [`home`]).
+    /// Whether the active tab is showing Home (see [`pages::home`]).
     /// The router uses this to steer the D-pad as focus navigation on that page.
     #[inline]
     pub fn on_home_page(&self) -> bool {

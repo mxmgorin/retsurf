@@ -1,7 +1,7 @@
 //! Home, rendered as an egui overlay (not a web page) so it
 //! navigates with the gamepad exactly like the other overlays. It's shown over
 //! the active tab whenever that tab is on `retsurf:home` — a blank page; see
-//! [`crate::browser::home`]. State here is which item holds focus (via the
+//! [`crate::browser::pages::home`]. State here is which item holds focus (via the
 //! shared [`GridNav`], field above or below the grid) and the search field's edit
 //! buffer; the central router moves the selection and activates, and
 //! [`crate::ui::home`] renders it (reading the tile list from the Hub's live

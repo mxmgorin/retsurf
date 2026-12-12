@@ -3,7 +3,7 @@
 //! [`crate::overlay::home`]) so it's navigable with the gamepad like the other
 //! overlays; this module only keeps `retsurf:home` a real, navigable URL so the
 //! tab list, address bar, and back/forward keep working. A navigation here is
-//! intercepted by the `load_web_resource` delegate hook (see [`super::delegate`])
+//! intercepted by the `load_web_resource` delegate hook (see [`crate::browser::delegate`])
 //! and answered with a blank dark page — never fetched — over which the egui
 //! overlay is composited.
 

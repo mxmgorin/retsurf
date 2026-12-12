@@ -380,9 +380,11 @@ impl servo::WebViewDelegate for AppBrowserInner {
 
         // Built-in pages, answered here and never fetched.
         let builtin = match req.is_for_main_frame {
-            true if super::home::is_home(&url) => Some(super::home::render()),
-            true if super::junk_surfer::is_junk_surfer(&url) => Some(super::junk_surfer::render()),
-            true if super::about::is_about(&url) => Some(super::about::render()),
+            true if super::pages::home::is_home(&url) => Some(super::pages::home::render()),
+            true if super::pages::junk_surfer::is_junk_surfer(&url) => {
+                Some(super::pages::junk_surfer::render())
+            }
+            true if super::pages::about::is_about(&url) => Some(super::pages::about::render()),
             _ => None,
         };
 
