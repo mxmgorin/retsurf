@@ -1,3 +1,7 @@
+pub mod shader_resolution;
+pub mod texture_filter;
+pub mod texture_limit;
+
 use crate::config::token_enum::token_enum;
 use crate::config::{ShaderResolution, TextureFilter, TextureLimit};
 use serde::{Deserialize, Serialize};

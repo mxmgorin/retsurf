@@ -1,3 +1,5 @@
+pub mod pad_layout;
+
 use crate::config::token_enum::token_enum;
 use crate::config::PadLayout;
 use serde::{Deserialize, Serialize};
