@@ -6,6 +6,7 @@
 #[cfg(not(target_os = "android"))]
 pub mod cli;
 pub mod command;
+mod diagnostics;
 mod execute;
 mod frame_pacer;
 mod frame_timer;
@@ -28,9 +29,9 @@ use crate::platform::clipboard::Clipboard;
 use crate::platform::heap;
 use crate::ui::{AppUi, Toast, NOTICE};
 use crate::{config::AppConfig, platform::window::AppWindow};
+use diagnostics::Diagnostics;
 use egui_phosphor::bold;
 use frame_pacer::FramePacer;
-use frame_timer::FrameTimer;
 use sdl2::Sdl;
 use std::time::{Duration, Instant};
 
@@ -76,20 +77,13 @@ pub struct App {
     /// flush only fires on frames the loop is already awake for, so it never
     /// wakes an idle loop.
     last_flush: Instant,
-    /// Last time a memory report was requested (debug overlay only). Throttles
-    /// the requests to [`MEMORY_REPORT_INTERVAL`] since each one walks every reporter.
-    last_memory_report: Instant,
     /// Hands the allocator's free memory back once a closed or replaced
     /// document has gone away.
     heap_trim: heap::TrimTimer,
     /// Closes the heaviest tab when memory runs out (`[performance] memory_guard`).
     memory_guard: memory_guard::Guard,
-    /// Last time the report was written to the log (see [`MEMORY_LOG_INTERVAL`]).
-    last_memory_log: Instant,
-    /// Paint timing for `[debug] frame_timing`; inert unless that is on.
-    frame_timer: FrameTimer,
-    /// Per-thread cost for `[debug] thread_cpu`; inert unless that is on.
-    thread_cpu: crate::platform::thread_cpu::ThreadCpu,
+    /// The `[debug]` instruments; inert unless one is on.
+    diag: Diagnostics,
     /// Holds `performance` while a page loads (`[performance] cpu_boost_on_load`).
     cpu_boost: crate::platform::cpufreq::LoadBoost,
     /// Paces passes the backend's frame cap does not.
@@ -109,14 +103,6 @@ pub struct App {
 /// session — to disk, on frames it is awake for anyway. Coalesces the writes
 /// that used to rewrite `history.toml` on every page load.
 const FLUSH_INTERVAL: Duration = Duration::from_secs(5);
-
-/// How often the debug memory overlay (`[debug] memory_overlay`) refreshes its
-/// figures by asking Servo for a new report.
-const MEMORY_REPORT_INTERVAL: Duration = Duration::from_secs(1);
-
-/// How often those figures also reach the log — the only way to read them on a
-/// device whose screen is not where the answer is wanted.
-const MEMORY_LOG_INTERVAL: Duration = Duration::from_secs(10);
 
 /// How soon the same page coming back in a download's place counts as a loop.
 const DOWNLOAD_PAGE_LOOP: Duration = Duration::from_secs(60);
@@ -174,8 +160,7 @@ impl App {
         log::info!("init: app constructed");
 
         // Read before `config` moves into the struct below.
-        let frame_timer = FrameTimer::new(config.debug.frame_timing);
-        let thread_cpu = crate::platform::thread_cpu::ThreadCpu::new(config.debug.thread_cpu);
+        let diag = Diagnostics::new(&config.debug);
         let cpu_boost =
             crate::platform::cpufreq::LoadBoost::new(config.performance.cpu_boost_on_load);
         let memory_guard = memory_guard::Guard::start(
@@ -205,12 +190,9 @@ impl App {
             site_seen: None,
             session: Session::load(),
             last_flush: Instant::now(),
-            last_memory_report: Instant::now(),
-            last_memory_log: Instant::now(),
             heap_trim: heap::TrimTimer::default(),
             memory_guard,
-            frame_timer,
-            thread_cpu,
+            diag,
             cpu_boost,
             pacer: FramePacer::new(),
             _audio: audio,
@@ -321,26 +303,8 @@ impl App {
 
             self.poll_memory_guard();
 
-            // Ask Servo for a report on a throttle, and adopt the latest one to
-            // have arrived — it comes back async, a frame or two later.
-            if self.ui.memory_reports_wanted() {
-                if self.last_memory_report.elapsed() >= MEMORY_REPORT_INTERVAL {
-                    self.browser.request_memory_report();
-                    self.last_memory_report = Instant::now();
-                }
-                if let Some(report) = self.browser.take_memory_report() {
-                    self.ui.set_memory_summary(report);
-                    // Slower than the overlay's refresh: the card should not
-                    // be written to every second.
-                    if self.last_memory_log.elapsed() >= MEMORY_LOG_INTERVAL {
-                        self.ui.log_memory_summary(
-                            self.window.egui_ctx(),
-                            self.window.compose_bytes(),
-                        );
-                        self.last_memory_log = Instant::now();
-                    }
-                }
-            }
+            self.diag
+                .poll_memory(&mut self.ui, &self.browser, &self.window);
 
             // Hold the CPU's fast governor across a load; the linger covers the
             // paint that follows, and needs a frame to fall on to be dropped.
@@ -426,15 +390,15 @@ impl App {
 
             // Render the page: into our FBO on GL, into swgl's CPU buffer
             // otherwise. The window composites it under the chrome either way.
-            let at = self.frame_timer.mark();
+            let at = self.diag.frames.mark();
             let page_painted = self.browser.paint();
-            self.frame_timer.page_done(at);
+            self.diag.frames.page_done(at);
 
             let update_changed = self.ui.update.take_changed();
-            let at = self.frame_timer.mark();
+            let at = self.diag.frames.mark();
             self.ui
                 .update(&mut self.window, &mut self.browser, &mut commands);
-            self.frame_timer.ui_done(at);
+            self.diag.frames.ui_done(at);
 
             if self.config.osk.auto_show {
                 self.auto_show_osk(&mut commands);
@@ -465,12 +429,11 @@ impl App {
             }
 
             let drew = self.draw(page_painted);
-            self.frame_timer.tick();
-            self.thread_cpu.tick();
+            self.diag.tick();
             self.pacer.pace(drew, waited, self.window.frame_interval());
         }
 
-        self.thread_cpu.report_run();
+        self.diag.threads.report_run();
 
         // Persist what was buffered since the last throttle tick — `Drop` won't
         // run (we `process::exit` below), so this must be explicit.
@@ -670,9 +633,9 @@ impl App {
         if !page_painted && !self.ui.take_frame_dirty(&self.window) {
             return false;
         }
-        let at = self.frame_timer.mark();
+        let at = self.diag.frames.mark();
         let timing = self.ui.draw(&mut self.window, page_painted);
-        self.frame_timer.chrome_done(at, timing);
+        self.diag.frames.chrome_done(at, timing);
         true
     }
 }
