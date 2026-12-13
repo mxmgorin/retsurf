@@ -151,7 +151,7 @@ impl App {
     pub(super) fn close_tab_at(&mut self, index: usize) {
         self.browser.close_tab(index, &self.config.home.page);
         self.ui.hub.set_tab_count(self.browser.tab_count());
-        self.schedule_heap_trim();
+        self.heap_trim.schedule();
     }
 
     /// Open a new tab at the home page and close the Hub.

@@ -25,6 +25,7 @@ use crate::event::user::UserEventSender;
 use crate::overlay::osk::auto_show::{self, AutoShow};
 use crate::overlay::osk::OskCommand;
 use crate::platform::clipboard::Clipboard;
+use crate::platform::heap;
 use crate::ui::{AppUi, Toast, NOTICE};
 use crate::{config::AppConfig, platform::window::AppWindow};
 use egui_phosphor::bold;
@@ -78,8 +79,9 @@ pub struct App {
     /// Last time a memory report was requested (debug overlay only). Throttles
     /// the requests to [`MEMORY_REPORT_INTERVAL`] since each one walks every reporter.
     last_memory_report: Instant,
-    /// When to hand the allocator's free memory back (see [`HEAP_TRIM_DELAY`]).
-    heap_trim_at: Option<Instant>,
+    /// Hands the allocator's free memory back once a closed or replaced
+    /// document has gone away.
+    heap_trim: heap::TrimTimer,
     /// Closes the heaviest tab when memory runs out (`[performance] memory_guard`).
     memory_guard: memory_guard::Guard,
     /// Last time the report was written to the log (see [`MEMORY_LOG_INTERVAL`]).
@@ -115,10 +117,6 @@ const MEMORY_REPORT_INTERVAL: Duration = Duration::from_secs(1);
 /// How often those figures also reach the log — the only way to read them on a
 /// device whose screen is not where the answer is wanted.
 const MEMORY_LOG_INTERVAL: Duration = Duration::from_secs(10);
-
-/// How long after a navigation the allocator is asked for its free memory back:
-/// long enough that the document being replaced has finished going away.
-const HEAP_TRIM_DELAY: Duration = Duration::from_secs(5);
 
 /// How soon the same page coming back in a download's place counts as a loop.
 const DOWNLOAD_PAGE_LOOP: Duration = Duration::from_secs(60);
@@ -209,7 +207,7 @@ impl App {
             last_flush: Instant::now(),
             last_memory_report: Instant::now(),
             last_memory_log: Instant::now(),
-            heap_trim_at: None,
+            heap_trim: heap::TrimTimer::default(),
             memory_guard,
             frame_timer,
             thread_cpu,
@@ -295,7 +293,7 @@ impl App {
             for url in self.browser.take_visited() {
                 self.ui.hub.record_history(&url);
                 self.ui.hub.bookmarks.opened(&url);
-                self.schedule_heap_trim();
+                self.heap_trim.schedule();
             }
             for (url, title) in self.browser.take_titles() {
                 self.ui.hub.history_mut().set_title(&url, &title);
@@ -309,10 +307,7 @@ impl App {
 
             // A closed document leaves its memory with the allocator rather than
             // the kernel; here that is 200 MB the device swaps around for nothing.
-            if self.heap_trim_at.is_some_and(|at| at <= Instant::now()) {
-                crate::platform::heap::trim();
-                self.heap_trim_at = None;
-            }
+            self.heap_trim.poll();
 
             // Recording only marks history dirty; the throttled flush collapses a
             // browsing burst to one write, and never schedules an idle wake.
@@ -635,12 +630,6 @@ impl App {
                 .filter_map(|u| page_icons::host_key(u)),
         );
         page_icons::prune(&keep);
-    }
-
-    /// Ask the allocator for its free memory back once the document being torn
-    /// down has finished going away (see [`HEAP_TRIM_DELAY`]).
-    fn schedule_heap_trim(&mut self) {
-        self.heap_trim_at = Some(Instant::now() + HEAP_TRIM_DELAY);
     }
 
     /// Write retsurf's own buffered state (history, tab session, config) to disk.

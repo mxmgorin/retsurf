@@ -1,6 +1,32 @@
 //! Keeping the allocator's idle memory out of the process.
 
 use crate::config::MemoryProfile;
+use std::time::{Duration, Instant};
+
+/// How long after a navigation the allocator is asked for its free memory back:
+/// long enough that the document being replaced has finished going away.
+const TRIM_DELAY: Duration = Duration::from_secs(5);
+
+/// A trim due once the document being torn down has gone away.
+#[derive(Default)]
+pub struct TrimTimer {
+    at: Option<Instant>,
+}
+
+impl TrimTimer {
+    /// Ask for the free memory back in [`TRIM_DELAY`].
+    pub fn schedule(&mut self) {
+        self.at = Some(Instant::now() + TRIM_DELAY);
+    }
+
+    /// Trim once the scheduled time has come.
+    pub fn poll(&mut self) {
+        if self.at.is_some_and(|at| at <= Instant::now()) {
+            trim();
+            self.at = None;
+        }
+    }
+}
 
 /// Trade allocator throughput for a smaller process on every tier but desktop
 /// (measured: glibc holds ~150 MB on an image-heavy run regardless of tier).
