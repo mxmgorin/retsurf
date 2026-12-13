@@ -14,24 +14,25 @@ mod frame_timer;
 mod keyboard;
 mod memory_guard;
 mod router;
+mod stores;
 
 use crate::app::command::{
     AppCommand, DrawerAction, GameInputMapsAction, GameMapEditAction, HomeAction, HubAction,
     InputCommand, IntroAction, PromptAction, SettingsAction, UpdateNoticeAction,
 };
 
-use crate::browser::{AppBrowser, Favicon, LocalSite};
-use crate::data::{page_icons, session::Session};
+use crate::browser::{AppBrowser, LocalSite};
+use crate::data::session::Session;
 use crate::event::handler::AppEventHandler;
 use crate::event::user::UserEventSender;
 use crate::platform::clipboard::Clipboard;
 use crate::platform::heap;
-use crate::ui::{AppUi, Toast, NOTICE};
+use crate::ui::AppUi;
 use crate::{config::AppConfig, platform::window::AppWindow};
 use diagnostics::Diagnostics;
 use frame_pacer::FramePacer;
 use sdl2::Sdl;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 pub struct App {
     event_handler: AppEventHandler,
@@ -91,11 +92,6 @@ pub struct App {
     /// it, and the saved session is left alone.
     kiosk: bool,
 }
-
-/// How often the main loop flushes the deferred stores — history and the tab
-/// session — to disk, on frames it is awake for anyway. Coalesces the writes
-/// that used to rewrite `history.toml` on every page load.
-const FLUSH_INTERVAL: Duration = Duration::from_secs(5);
 
 impl App {
     pub fn new(
@@ -278,15 +274,7 @@ impl App {
             // the kernel; here that is 200 MB the device swaps around for nothing.
             self.heap_trim.poll();
 
-            // Recording only marks history dirty; the throttled flush collapses a
-            // browsing burst to one write, and never schedules an idle wake.
-            if self.last_flush.elapsed() >= FLUSH_INTERVAL {
-                self.ui.hub.flush_history();
-                self.save_session();
-                self.flush_config();
-                self.last_flush = Instant::now();
-                self.session.settle_restore(self.last_flush);
-            }
+            self.flush_due();
 
             self.poll_memory_guard();
 
@@ -415,108 +403,6 @@ impl App {
 
     fn shutdown(&mut self) {
         self.running = false;
-    }
-
-    /// Reopen at the size the window was left at. [`AppWindow::remembered_size`]
-    /// offers only a size the user chose, so a handheld never rewrites its config.
-    fn save_window_size(&mut self) {
-        let Some((width, height)) = self.window.remembered_size() else {
-            return;
-        };
-        let before = (self.config.display.width, self.config.display.height);
-        (self.config.display.width, self.config.display.height) = (width, height);
-        // Clamped like a hand-edited size, so an oversized window settles rather
-        // than rewriting the file on every exit.
-        self.config.sanitize();
-        if (self.config.display.width, self.config.display.height) != before {
-            self.save_config();
-        }
-    }
-
-    /// Fill the empty tab list at startup: `first` when given, else the saved
-    /// session, or the home page when there is none. `restore_tabs` off drops
-    /// the stored session instead, and a session the last launch died
-    /// restoring is skipped with a toast.
-    fn open_first_tabs(&mut self, first: Option<&str>) {
-        if let Some(url) = first {
-            self.browser.open_tab(url);
-            return;
-        }
-        let failed = self.session.take_failed_restore();
-        if !self.config.browser.restore_tabs {
-            self.session.discard();
-        } else if failed && !self.session.urls().is_empty() {
-            log::warn!("session: the last launch died restoring its tabs; not reopening them");
-            self.ui.toast_for(
-                Toast::warn("Tabs not reopened: the browser closed while loading them"),
-                NOTICE,
-            );
-        } else {
-            self.session.begin_restore();
-            if self
-                .browser
-                .restore_tabs(self.session.urls(), self.session.active())
-            {
-                return;
-            }
-            self.session.end_restore();
-        }
-        self.browser.open_tab(&self.config.home.page);
-    }
-
-    /// Cache `url`'s site icon for the saved lists. With history off only the
-    /// bookmarked sites are kept, or the cache would be a history.
-    fn store_page_icon(&self, url: &str, icon: &Favicon) {
-        let Some(host) = page_icons::host_key(url) else {
-            return;
-        };
-        if self.config.history.enabled || self.ui.hub.icon_hosts(false).contains(&host) {
-            page_icons::save(&host, icon);
-        }
-    }
-
-    /// Drop the icons of hosts nothing references any more: the Hub's stores trim
-    /// themselves, the cache does not.
-    fn prune_page_icons(&self) {
-        let mut keep = self.ui.hub.icon_hosts(true);
-        keep.extend(
-            self.session
-                .urls()
-                .iter()
-                .filter_map(|u| page_icons::host_key(u)),
-        );
-        page_icons::prune(&keep);
-    }
-
-    /// Write retsurf's own buffered state (history, tab session, config) to disk.
-    fn flush_user_data(&mut self) {
-        self.ui.hub.flush_history();
-        self.save_session();
-        self.flush_config();
-    }
-
-    /// Write everything kept across restarts to disk, site data included.
-    fn persist(&mut self) {
-        self.flush_user_data();
-        // The OS may kill the app from here on; that is not a failed restore.
-        self.session.end_restore();
-        self.browser.persist_site_data();
-        self.browser.store_http_cache();
-    }
-
-    /// Write the config when a press changed it since the last write.
-    fn flush_config(&mut self) {
-        if self.config_dirty {
-            self.save_config();
-        }
-    }
-
-    /// Snapshot the open tabs for the next launch. A no-op with `restore_tabs`
-    /// off, and a tab list unchanged since the last snapshot writes nothing.
-    fn save_session(&mut self) {
-        if self.config.browser.restore_tabs && self.launch_url.is_none() && !self.kiosk {
-            self.session.record(&self.browser.tabs());
-        }
     }
 
     /// Put the frame on the panel — unless neither the page nor the chrome
