@@ -1,7 +1,7 @@
 //! The application core: construction, the main loop, and command execution.
 //! The command vocabulary is defined in [`command`]; the contextual-input
 //! routing (gamepad / keyboard intents against the current UI state) lives in
-//! [`router`].
+//! [`router`]; the loop's other phases live in sibling modules, one per concern.
 
 #[cfg(not(target_os = "android"))]
 pub mod cli;
@@ -194,6 +194,16 @@ impl App {
     /// Run the main loop; `game_mode` enters Game Mode before the first page
     /// loads, `open` opens that bookmark in place of the usual first tabs.
     pub fn run(mut self, game_mode: bool, open: Option<String>) {
+        let mut commands = Vec::with_capacity(4);
+        self.start(game_mode, open, &mut commands);
+        while self.running {
+            self.pass(&mut commands);
+        }
+        self.finish()
+    }
+
+    /// Open the first tabs and whatever the launch asked for over them.
+    fn start(&mut self, game_mode: bool, open: Option<String>, commands: &mut Vec<AppCommand>) {
         self.sync_screen_geometry();
         // Both before the first tab: a page reads `devicePixelRatio` and
         // `screen` while it parses, and only some read them again on resize.
@@ -213,7 +223,6 @@ impl App {
         let first = bookmark
             .map(|at| self.ui.hub.bookmarks.all()[at].url.clone())
             .or_else(|| self.launch_url.clone());
-        let mut commands = Vec::with_capacity(4);
         // Before the first load, which reads the user agent and the engine prefs.
         let site = match bookmark {
             Some(at) => Some(self.ui.hub.bookmarks.all()[at].id.clone()),
@@ -222,17 +231,17 @@ impl App {
                 .and_then(|url| self.ui.hub.bookmarks.for_url(url))
                 .map(|b| b.id.clone()),
         };
-        self.switch_site(site, false, &mut commands);
+        self.switch_site(site, false, commands);
         self.open_first_tabs(first.as_deref());
         let theme_problems = std::mem::take(&mut self.theme_problems);
         self.ui
             .report_theme(&self.config.interface.theme, &theme_problems);
         if let Some(at) = bookmark {
-            self.start_bookmark(at, &mut commands);
+            self.start_bookmark(at, commands);
         }
         // Before the page loads: a game sizes its canvas once.
         if game_mode && !self.browser.in_game_mode() {
-            self.enter_game_mode(&mut commands);
+            self.enter_game_mode(commands);
         }
         // A launch that names its page or its mode wants that first.
         if first.is_none() && !game_mode {
@@ -244,141 +253,161 @@ impl App {
             self.ui.update.auto_check(&self.event_sender);
         }
         self.running = true;
+    }
 
-        while self.running {
-            self.browser.pump_event_loop();
+    /// One pass of the loop: take in what the engine and the workers sent,
+    /// wait on input, build the UI, run the commands, and present.
+    fn pass(&mut self, commands: &mut Vec<AppCommand>) {
+        self.browser.pump_event_loop();
 
-            // Android can resize the surface on rotation without an SDL
-            // size-changed event, leaving egui laid out for the old orientation.
-            #[cfg(target_os = "android")]
-            self.ui.sync_window_size(&mut self.window);
+        // Android can resize the surface on rotation without an SDL
+        // size-changed event, leaving egui laid out for the old orientation.
+        #[cfg(target_os = "android")]
+        self.ui.sync_window_size(&mut self.window);
 
-            // Record any pages the focused webview navigated to this frame. Sourced
-            // from real navigations (not address-bar text), so typing doesn't log.
-            for url in self.browser.take_visited() {
-                self.ui.hub.record_history(&url);
-                self.ui.hub.bookmarks.opened(&url);
-                self.heap_trim.schedule();
-            }
-            for (url, title) in self.browser.take_titles() {
-                self.ui.hub.history_mut().set_title(&url, &title);
-            }
-            for (url, icon) in self.browser.take_new_icons() {
-                self.store_page_icon(&url, &icon);
-            }
-            for toast in self.browser.take_toasts() {
-                self.ui.toast(crate::ui::browser_toast(toast));
-            }
+        self.drain_page_events();
 
-            // A closed document leaves its memory with the allocator rather than
-            // the kernel; here that is 200 MB the device swaps around for nothing.
-            self.heap_trim.poll();
+        // A closed document leaves its memory with the allocator rather than
+        // the kernel; here that is 200 MB the device swaps around for nothing.
+        self.heap_trim.poll();
 
-            self.flush_due();
+        self.flush_due();
+        self.poll_memory_guard();
+        self.diag
+            .poll_memory(&mut self.ui, &self.browser, &self.window);
 
-            self.poll_memory_guard();
-
-            self.diag
-                .poll_memory(&mut self.ui, &self.browser, &self.window);
-
-            // Hold the CPU's fast governor across a load; the linger covers the
-            // paint that follows, and needs a frame to fall on to be dropped.
-            if self.cpu_boost.follow(self.browser.any_loading()) {
-                self.ui.request_repaint();
-            }
-
-            // Set before `wait` handles input, so the UI's focus precedence and
-            // the router both see `Focus::Home` this frame.
-            let home_changed = self.ui.set_home_active(self.browser.on_home_page());
-            if home_changed {
-                self.ui.set_home_pad(self.event_handler.has_pad());
-            }
-            self.sync_site(&mut commands);
-            if self.site_reader() && self.browser.reader_due() {
-                self.browser.enter_reader_if_article();
-            }
-
-            let waited = self.event_handler.wait(
-                &mut self.window,
-                &mut self.ui,
-                &mut self.browser,
-                &mut commands,
-            );
-
-            // A key the map editor's picker took, before the UI is built:
-            // the row has to show it on this frame, not the next.
-            self.drain_map_pick(&mut commands);
-
-            self.drain_downloads();
-
-            // Rumble a page asked for, played here because the main loop owns
-            // the SDL controllers.
-            for request in self.browser.take_haptic_requests() {
-                self.event_handler.haptic(&self.browser, request);
-            }
-
-            // Modal page controls (select pickers, JS dialogs): queue fresh
-            // ones for the prompt overlay and drop ones Servo retracted.
-            let controls = self.browser.take_embedder_controls();
-            let dismissed = self.browser.take_dismissed_controls();
-            let prompt_changed = !controls.is_empty() || !dismissed.is_empty();
-            for control in controls {
-                self.ui.prompt.push(control);
-            }
-            for id in dismissed {
-                self.ui.prompt.dismiss(id);
-            }
-
-            // Hint mode: hand freshly collected clickable rects to the UI, and
-            // start a re-collect once a post-scroll refresh comes due.
-            let mut hints_changed = false;
-            if let Some(rects) = self.browser.take_hint_rects() {
-                self.ui.hints_apply(rects);
-                hints_changed = true;
-            }
-            if self.ui.hints.take_refresh_due() {
-                self.browser.collect_hints();
-                hints_changed = true;
-            }
-
-            // Render the page: into our FBO on GL, into swgl's CPU buffer
-            // otherwise. The window composites it under the chrome either way.
-            let at = self.diag.frames.mark();
-            let page_painted = self.browser.paint();
-            self.diag.frames.page_done(at);
-
-            let update_changed = self.ui.update.take_changed();
-            let at = self.diag.frames.mark();
-            self.ui
-                .update(&mut self.window, &mut self.browser, &mut commands);
-            self.diag.frames.ui_done(at);
-
-            self.sync_keyboards(&mut commands);
-
-            // egui sizes a fresh overlay invisibly on its first pass, so a change
-            // needs a follow-up frame; requested after `update` rebuilt the wait.
-            if prompt_changed || home_changed {
-                self.ui.request_repaint();
-            }
-
-            // Hint rects and update progress arrive on a pass no input woke, so
-            // nothing else marks the frame dirty until the next press.
-            if hints_changed || update_changed {
-                self.ui.request_repaint();
-            }
-
-            // Drain in waves: routing a command (e.g. an OSK Enter) may queue more.
-            while !commands.is_empty() {
-                for command in std::mem::take(&mut commands) {
-                    self.execute_command(&command, &mut commands);
-                }
-            }
-
-            let drew = self.draw(page_painted);
-            self.diag.tick();
-            self.pacer.pace(drew, waited, self.window.frame_interval());
+        // Hold the CPU's fast governor across a load; the linger covers the
+        // paint that follows, and needs a frame to fall on to be dropped.
+        if self.cpu_boost.follow(self.browser.any_loading()) {
+            self.ui.request_repaint();
         }
 
+        // Set before `wait` handles input, so the UI's focus precedence and
+        // the router both see `Focus::Home` this frame.
+        let home_changed = self.ui.set_home_active(self.browser.on_home_page());
+        if home_changed {
+            self.ui.set_home_pad(self.event_handler.has_pad());
+        }
+        self.sync_site(commands);
+        if self.site_reader() && self.browser.reader_due() {
+            self.browser.enter_reader_if_article();
+        }
+
+        let waited =
+            self.event_handler
+                .wait(&mut self.window, &mut self.ui, &mut self.browser, commands);
+
+        // A key the map editor's picker took, before the UI is built:
+        // the row has to show it on this frame, not the next.
+        self.drain_map_pick(commands);
+
+        self.drain_downloads();
+
+        // Rumble a page asked for, played here because the main loop owns
+        // the SDL controllers.
+        for request in self.browser.take_haptic_requests() {
+            self.event_handler.haptic(&self.browser, request);
+        }
+
+        let prompt_changed = self.drain_page_controls();
+        let hints_changed = self.drain_hints();
+
+        // Render the page: into our FBO on GL, into swgl's CPU buffer
+        // otherwise. The window composites it under the chrome either way.
+        let at = self.diag.frames.mark();
+        let page_painted = self.browser.paint();
+        self.diag.frames.page_done(at);
+
+        let update_changed = self.ui.update.take_changed();
+        let at = self.diag.frames.mark();
+        self.ui
+            .update(&mut self.window, &mut self.browser, commands);
+        self.diag.frames.ui_done(at);
+
+        self.sync_keyboards(commands);
+
+        // egui sizes a fresh overlay invisibly on its first pass, so a change
+        // needs a follow-up frame; requested after `update` rebuilt the wait.
+        if prompt_changed || home_changed {
+            self.ui.request_repaint();
+        }
+
+        // Hint rects and update progress arrive on a pass no input woke, so
+        // nothing else marks the frame dirty until the next press.
+        if hints_changed || update_changed {
+            self.ui.request_repaint();
+        }
+
+        self.execute_commands(commands);
+
+        let drew = self.draw(page_painted);
+        self.diag.tick();
+        self.pacer.pace(drew, waited, self.window.frame_interval());
+    }
+
+    /// Take in what the pages reported since the last pass: visits, titles,
+    /// icons and toasts.
+    fn drain_page_events(&mut self) {
+        // Record any pages the focused webview navigated to this frame. Sourced
+        // from real navigations (not address-bar text), so typing doesn't log.
+        for url in self.browser.take_visited() {
+            self.ui.hub.record_history(&url);
+            self.ui.hub.bookmarks.opened(&url);
+            self.heap_trim.schedule();
+        }
+        for (url, title) in self.browser.take_titles() {
+            self.ui.hub.history_mut().set_title(&url, &title);
+        }
+        for (url, icon) in self.browser.take_new_icons() {
+            self.store_page_icon(&url, &icon);
+        }
+        for toast in self.browser.take_toasts() {
+            self.ui.toast(crate::ui::browser_toast(toast));
+        }
+    }
+
+    /// Modal page controls (select pickers, JS dialogs): queue fresh ones for
+    /// the prompt overlay and drop ones Servo retracted. Whether any changed.
+    fn drain_page_controls(&mut self) -> bool {
+        let controls = self.browser.take_embedder_controls();
+        let dismissed = self.browser.take_dismissed_controls();
+        let changed = !controls.is_empty() || !dismissed.is_empty();
+        for control in controls {
+            self.ui.prompt.push(control);
+        }
+        for id in dismissed {
+            self.ui.prompt.dismiss(id);
+        }
+        changed
+    }
+
+    /// Hint mode: hand freshly collected clickable rects to the UI, and start
+    /// a re-collect once a post-scroll refresh comes due. Whether either happened.
+    fn drain_hints(&mut self) -> bool {
+        let mut changed = false;
+        if let Some(rects) = self.browser.take_hint_rects() {
+            self.ui.hints_apply(rects);
+            changed = true;
+        }
+        if self.ui.hints.take_refresh_due() {
+            self.browser.collect_hints();
+            changed = true;
+        }
+        changed
+    }
+
+    /// Run the queued commands to exhaustion.
+    fn execute_commands(&mut self, commands: &mut Vec<AppCommand>) {
+        // Drain in waves: routing a command (e.g. an OSK Enter) may queue more.
+        while !commands.is_empty() {
+            for command in std::mem::take(commands) {
+                self.execute_command(&command, commands);
+            }
+        }
+    }
+
+    /// Write what the exit must not lose, tear down, and leave the process.
+    fn finish(mut self) -> ! {
         self.diag.threads.report_run();
 
         // Persist what was buffered since the last throttle tick — `Drop` won't
@@ -398,7 +427,7 @@ impl App {
 
         // Servo's SoftwareRenderingContext leaves its surfman context undestroyed,
         // which trips surfman's own guard and panics. Exit before the destructors.
-        std::process::exit(0);
+        std::process::exit(0)
     }
 
     fn shutdown(&mut self) {
