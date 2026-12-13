@@ -1,11 +1,12 @@
-//! The memory guard (`[performance] memory_guard`): when the
-//! [`MemoryGuard`](crate::platform::memory_guard::MemoryGuard) trips, close the
-//! tab holding the most memory. Servo cannot suspend or shrink a page, so
-//! closing its webview is the only lever.
+//! The memory guard (`[performance] memory_guard`): when the [`MemoryGuard`]
+//! trips, close the tab holding the most memory. Servo cannot suspend or
+//! shrink a page, so closing its webview is the only lever.
 
 use super::App;
 use crate::browser::HOME_URL;
 use crate::data::session::TabInfo;
+use crate::event::user::UserEventSender;
+use crate::platform::memory_guard::MemoryGuard;
 use crate::ui::{Toast, NOTICE};
 use servo::profile_traits::mem::MemoryReportResult;
 use std::collections::HashMap;
@@ -15,11 +16,34 @@ use std::time::{Duration, Instant};
 /// A debug build took 4.3 s on a heavy page.
 const REPORT_WAIT: Duration = Duration::from_secs(5);
 
+/// The guard's thread and the report a trip waits on.
+pub(super) struct Guard {
+    /// `None` where system memory cannot be read.
+    worker: Option<MemoryGuard>,
+    /// When a trip requested the report naming the tab to close.
+    asked: Option<Instant>,
+}
+
+impl Guard {
+    /// Start watching under the given limits (see [`MemoryGuard::start`]).
+    pub(super) fn start(waker: UserEventSender, floor_mb: u32, pressure_pct: u32) -> Self {
+        Self {
+            worker: MemoryGuard::start(waker, floor_mb, pressure_pct),
+            asked: None,
+        }
+    }
+}
+
 impl App {
     /// Act on a guard trip and on the report it asked for. Must run before the
     /// debug overlay takes that report.
     pub(super) fn poll_memory_guard(&mut self) {
-        if let Some(trip) = self.memory_guard.as_ref().and_then(|w| w.take_trip()) {
+        if let Some(trip) = self
+            .memory_guard
+            .worker
+            .as_ref()
+            .and_then(|w| w.take_trip())
+        {
             if !self.config.performance.memory_guard {
                 log::warn!("memory guard: {trip}; off, nothing closed");
             } else if self.kiosk {
@@ -31,14 +55,14 @@ impl App {
                 // A stale report may name the wrong tab.
                 let _ = self.browser.take_memory_report();
                 self.browser.request_memory_report();
-                self.memory_guard_asked = Some(Instant::now());
+                self.memory_guard.asked = Some(Instant::now());
             } else {
                 log::warn!("memory guard: {trip}");
                 self.close_for_memory(self.browser.active_tab());
             }
         }
 
-        let Some(asked) = self.memory_guard_asked else {
+        let Some(asked) = self.memory_guard.asked else {
             return;
         };
         let tabs = self.browser.tabs();
@@ -53,7 +77,7 @@ impl App {
             }
             None => return,
         };
-        self.memory_guard_asked = None;
+        self.memory_guard.asked = None;
         self.close_for_memory(index.unwrap_or_else(|| self.browser.active_tab()));
     }
 
