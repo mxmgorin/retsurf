@@ -11,7 +11,7 @@ use crate::app::command::Analog;
 use crate::browser::BrowserCommand;
 use crate::event::game::input_map::ClickButton;
 use crate::event::gamepad::cursor_curve;
-use crate::event::nav_repeat::Pace;
+use crate::event::nav_repeat::{NavRepeat, Pace};
 use crate::overlay::hints;
 use crate::overlay::osk::{OskCommand, PadInput};
 use crate::ui::Focus;
@@ -23,6 +23,42 @@ fn sdl_button(button: ClickButton) -> sdl2::mouse::MouseButton {
         ClickButton::Left => sdl2::mouse::MouseButton::Left,
         ClickButton::Right => sdl2::mouse::MouseButton::Right,
         ClickButton::Middle => sdl2::mouse::MouseButton::Middle,
+    }
+}
+
+/// Longest gap between passes that still integrates as motion.
+const MAX_GAP: Duration = Duration::from_millis(100);
+
+/// Most motion one pass integrates, so one slow pass cannot jump the cursor.
+const MAX_STEP: Duration = Duration::from_millis(50);
+
+/// What analog motion carries from one pass to the next.
+pub(super) struct Sticks {
+    /// When motion was last integrated.
+    last_tick: Instant,
+    /// Held-stick steps over an overlay.
+    nav_repeat: NavRepeat,
+}
+
+impl Sticks {
+    pub(super) fn new() -> Self {
+        Self {
+            last_tick: Instant::now(),
+            nav_repeat: NavRepeat::new(),
+        }
+    }
+
+    /// Seconds this pass's motion integrates over.
+    fn dt(&mut self, now: Instant) -> f32 {
+        let gap = now - self.last_tick;
+        self.last_tick = now;
+        // The loop blocks on input while idle, so the first frame after a press
+        // would integrate the whole gap; an over-long frame is a fresh start.
+        if gap > MAX_GAP {
+            0.0
+        } else {
+            gap.min(MAX_STEP).as_secs_f32()
+        }
     }
 }
 
@@ -384,11 +420,7 @@ impl App {
         } = analog;
         self.ui.set_edge_scroll((0, 0));
         let now = Instant::now();
-        let dt = (now - self.last_tick).as_secs_f32();
-        self.last_tick = now;
-        // The loop blocks on input while idle, so the first frame after a press
-        // would integrate the whole gap; an over-long frame is a fresh start.
-        let dt = if dt > 0.1 { 0.0 } else { dt.min(0.05) };
+        let dt = self.sticks.dt(now);
         // Scalar copies: the config holds non-Copy data (the bindings map), so
         // it can't be borrowed across the `&mut self` calls below.
         let cfg = &self.config.controls;
@@ -429,7 +461,7 @@ impl App {
             } else {
                 aim
             };
-            if let Some((dx, dy)) = self.nav_repeat.step(nav_vec, &pace, now) {
+            if let Some((dx, dy)) = self.sticks.nav_repeat.step(nav_vec, &pace, now) {
                 out.push(AppCommand::Input(InputCommand::Nav(dx, dy)));
             }
             // In hint mode the right stick still scrolls the page; the scroll

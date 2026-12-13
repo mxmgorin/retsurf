@@ -21,7 +21,6 @@ use crate::app::command::{
 use crate::browser::{AppBrowser, Favicon, LocalSite};
 use crate::data::{page_icons, session::Session};
 use crate::event::handler::AppEventHandler;
-use crate::event::nav_repeat::NavRepeat;
 use crate::event::user::UserEventSender;
 use crate::overlay::osk::auto_show::{self, AutoShow};
 use crate::overlay::osk::OskCommand;
@@ -45,10 +44,8 @@ pub struct App {
     ui: AppUi,
     /// For handing to download workers so they can wake the idle-blocked loop.
     event_sender: UserEventSender,
-    /// Router timing for analog motion (cursor-speed integration).
-    last_tick: Instant,
-    /// Held-stick steps over an overlay.
-    nav_repeat: NavRepeat,
+    /// Analog motion carried between passes.
+    sticks: router::Sticks,
     /// When the keyboard rises by itself (`[osk] auto_show`).
     osk_auto_show: AutoShow,
     /// The page a site last sent in a download's place, and when it opened.
@@ -176,8 +173,7 @@ impl App {
             ui,
             event_sender,
             running: false,
-            last_tick: Instant::now(),
-            nav_repeat: NavRepeat::new(),
+            sticks: router::Sticks::new(),
             osk_auto_show: AutoShow::new(),
             last_download_page: None,
             #[cfg(target_os = "android")]
