@@ -10,6 +10,7 @@ mod diagnostics;
 mod execute;
 mod frame_pacer;
 mod frame_timer;
+mod keyboard;
 mod memory_guard;
 mod router;
 
@@ -22,8 +23,6 @@ use crate::browser::{AppBrowser, Favicon, LocalSite};
 use crate::data::{page_icons, session::Session};
 use crate::event::handler::AppEventHandler;
 use crate::event::user::UserEventSender;
-use crate::overlay::osk::auto_show::{self, AutoShow};
-use crate::overlay::osk::OskCommand;
 use crate::platform::clipboard::Clipboard;
 use crate::platform::heap;
 use crate::ui::{AppUi, Toast, NOTICE};
@@ -46,13 +45,10 @@ pub struct App {
     event_sender: UserEventSender,
     /// Analog motion carried between passes.
     sticks: router::Sticks,
-    /// When the keyboard rises by itself (`[osk] auto_show`).
-    osk_auto_show: AutoShow,
+    /// The keyboards a text field raises.
+    keyboard: keyboard::Keyboard,
     /// The page a site last sent in a download's place, and when it opened.
     last_download_page: Option<(String, Instant)>,
-    /// Whether the last frame asked for the system keyboard.
-    #[cfg(target_os = "android")]
-    system_keyboard_up: bool,
     /// A bookmark with settings asked to be removed, by id, and when: a second
     /// ask while its toast shows removes it.
     bookmark_remove_armed: Option<(String, Instant)>,
@@ -174,10 +170,8 @@ impl App {
             event_sender,
             running: false,
             sticks: router::Sticks::new(),
-            osk_auto_show: AutoShow::new(),
+            keyboard: keyboard::Keyboard::new(),
             last_download_page: None,
-            #[cfg(target_os = "android")]
-            system_keyboard_up: false,
             bookmark_remove_armed: None,
             config_dirty: false,
             theme_problems,
@@ -396,14 +390,7 @@ impl App {
                 .update(&mut self.window, &mut self.browser, &mut commands);
             self.diag.frames.ui_done(at);
 
-            if self.config.osk.auto_show {
-                self.auto_show_osk(&mut commands);
-            }
-
-            // Android raises the system soft keyboard to match focus; desktop
-            // leaves SDL's always-on text input alone and uses the OSK.
-            #[cfg(target_os = "android")]
-            self.sync_system_keyboard();
+            self.sync_keyboards(&mut commands);
 
             // egui sizes a fresh overlay invisibly on its first pass, so a change
             // needs a follow-up frame; requested after `update` rebuilt the wait.
@@ -449,49 +436,6 @@ impl App {
         // Servo's SoftwareRenderingContext leaves its surfman context undestroyed,
         // which trips surfman's own guard and panics. Exit before the destructors.
         std::process::exit(0);
-    }
-
-    /// Open the on-screen keyboard for a text field just focused or tapped again,
-    /// unless a physical keyboard or mouse reached it.
-    fn auto_show_osk(&mut self, out: &mut Vec<AppCommand>) {
-        let focus = self.ui.focus();
-        let frame = auto_show::Frame {
-            tapped: self.event_handler.take_tap(),
-            chrome: self.ui.wants_keyboard(),
-            page: self.browser.text_input_wants_keyboard(),
-            osk_open: focus == crate::ui::Focus::Osk,
-            home: focus == crate::ui::Focus::Home,
-            // A physical keyboard types already; Android raises its own instead.
-            needed: !self.event_handler.hardware_input()
-                && !(cfg!(target_os = "android") && self.config.controls.system_keyboard),
-            now: Instant::now(),
-        };
-        let outcome = self.osk_auto_show.read(&frame);
-        if outcome.settling {
-            self.ui.request_repaint();
-        }
-        if outcome.show {
-            self.ui.osk(OskCommand::Show, &self.browser, out);
-        }
-    }
-
-    /// Raise the system keyboard while a text field holds focus; one the system
-    /// closed (Back) takes that focus with it.
-    #[cfg(target_os = "android")]
-    fn sync_system_keyboard(&mut self) {
-        use crate::platform::window;
-        // Re-raising it would swallow every Back.
-        if self.system_keyboard_up && !window::text_input_active() {
-            self.ui.drop_keyboard_focus();
-            self.browser.dismiss_text_input();
-        }
-        // Not under the OSK: SDL's text view then takes the stick's motion events.
-        let osk_up = self.ui.focus() == crate::ui::Focus::Osk;
-        let want = self.config.controls.system_keyboard
-            && !osk_up
-            && (self.ui.wants_keyboard() || self.browser.text_input_focused());
-        window::set_text_input(want);
-        self.system_keyboard_up = want;
     }
 
     /// Open in the tab the page a site sent where a file was expected, such as a
