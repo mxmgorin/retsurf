@@ -1,12 +1,11 @@
-//! Game Mode's slice of command dispatch: the mode itself, Quick Access, the map
-//! screens and the map editor — the controller over [`crate::event::game`],
+//! Game Mode's slice of command dispatch: Quick Access, the map screens and the
+//! map editor — the controller over [`crate::event::game`],
 //! [`crate::overlay::drawer`] and [`crate::overlay::game`]. Split from the
 //! dispatcher for size alone.
 
 use super::super::{App, AppCommand, DrawerAction, GameInputMapsAction, GameMapEditAction};
-use crate::browser::{BrowserCommand, TabMode};
-use crate::config::{Scaling, TextureFilter, TextureLimit};
-use crate::event::bindings::{self, Action};
+use crate::browser::BrowserCommand;
+use crate::event::bindings::Action;
 use crate::event::game::input_map::{
     Dir, KeyMods, RawTarget, Side, KEY_PREFIX, LAYER_PREFIX, PAD_PREFIX,
 };
@@ -23,7 +22,7 @@ use inputbind::Pad;
 
 impl App {
     /// Game Mode, loaded on demand with the map the config asks for.
-    fn game_mode(&mut self) -> &mut GameMode {
+    pub(in crate::app) fn game_mode(&mut self) -> &mut GameMode {
         self.event_handler
             .game_mut(&self.config.game_mode.input_map)
     }
@@ -137,53 +136,6 @@ impl App {
     pub(super) fn open_input_maps(&mut self) {
         self.refresh_input_maps();
         self.ui.input_maps.open();
-    }
-
-    /// Enter Game Mode, closing whatever overlay is up: the point is that the
-    /// page owns the input, and an overlay would still hold it.
-    pub(in crate::app) fn enter_game_mode(&mut self, out: &mut Vec<AppCommand>) {
-        // The mode has nothing to route through without its maps, and this is
-        // the one path in.
-        self.game_mode();
-        // Read at entry, not at startup: a pad can be plugged in later, and the
-        // gestures named have to be the ones the tables actually hold.
-        let keys: Vec<(String, Drawer)> = bindings::game_mode_key_gestures(Action::QuickAccess)
-            .into_iter()
-            .take(1)
-            .map(|gesture| (gesture, Drawer::QuickAccess))
-            .collect();
-        let hint = crate::ui::game_mode_hint(
-            &self.event_handler.game_drawer_gestures(),
-            &keys,
-            self.event_handler.hardware_input(),
-        );
-        self.browser.set_mode(TabMode::Game);
-        self.ui.enter_game_mode(hint);
-        self.browser
-            .set_game_scaling(self.config.game_mode.view.scaling);
-        let view = &self.config.game_mode.view;
-        self.browser
-            .set_game_textures(view.texture_limit, view.texture_filter);
-        self.ui.osk(OskCommand::Hide, &self.browser, out);
-        self.ui.hub.close();
-        self.ui.hints.hide();
-        if self.ui.settings.visible() {
-            self.settings_close(out);
-        }
-        log::info!("game mode: true");
-    }
-
-    /// Leave it (Quick Access's Exit row), closing the panel.
-    pub(super) fn leave_game_mode(&mut self) {
-        self.ui.leave_game_mode();
-        self.browser.set_mode(TabMode::Page);
-        self.ui.drawers.close();
-        self.browser.set_game_scaling(Scaling::None);
-        self.browser
-            .set_game_textures(TextureLimit::Full, TextureFilter::default());
-        // A pad the map asked for exists only while the map runs.
-        self.browser.drop_mapped_pad();
-        log::info!("game mode: false");
     }
 
     /// Apply an action on a drawer (see [`crate::overlay::drawer`]).
@@ -355,7 +307,7 @@ impl App {
                 self.ui.drawers.close();
                 self.enter_game_mode(out);
             }
-            Entry::Exit => self.leave_game_mode(),
+            Entry::Exit => self.leave_game_mode(out),
             Entry::Leave => self.exit_launch(out),
             Entry::ResetSite => {
                 if self.ui.drawers.confirm(Entry::ResetSite) {

@@ -11,6 +11,7 @@ mod downloads;
 mod execute;
 mod frame_pacer;
 mod frame_timer;
+mod game_mode;
 mod keyboard;
 mod memory_guard;
 mod router;
@@ -65,6 +66,9 @@ pub struct App {
     site_base: Option<toml::Table>,
     /// What the per-frame site sync last looked at.
     site_seen: Option<execute::SiteSeen>,
+    /// Whether Game Mode's browser-wide effects are in force: the active tab's
+    /// mode as of the last sync.
+    game_applied: bool,
     /// The tabs to reopen at startup (`[browser] restore_tabs`).
     session: Session,
     /// Last time the deferred stores (history, tab session) were written. The
@@ -171,6 +175,7 @@ impl App {
             applied_site: None,
             site_base: None,
             site_seen: None,
+            game_applied: false,
             session: Session::load(),
             last_flush: Instant::now(),
             heap_trim: heap::TrimTimer::default(),
@@ -289,6 +294,7 @@ impl App {
             self.ui.set_home_pad(self.event_handler.has_pad());
         }
         self.sync_site(commands);
+        self.sync_game_mode(commands);
         if self.site_reader() && self.browser.reader_due() {
             self.browser.enter_reader_if_article();
         }

@@ -79,7 +79,7 @@ impl App {
         self.ui.hub.bookmarks.opened(&url);
         match launch {
             // A site takes the tab back, chrome and all.
-            Launch::Site => self.end_launch(),
+            Launch::Site => self.end_launch(out),
             Launch::App | Launch::Game => self.browser.set_launched(Some(id)),
         }
         self.switch_site_for(&url, out);
@@ -244,18 +244,18 @@ impl App {
     /// back, and the tab on Home, which frees the page.
     pub(super) fn exit_launch(&mut self, out: &mut Vec<AppCommand>) {
         self.ui.drawers.close();
-        self.end_launch();
+        self.end_launch(out);
         self.open_url(crate::browser::HOME_URL.to_string(), out);
     }
 
     /// Stop running the bookmark the tab runs, if any, where it is: out of
     /// Game Mode, its overrides kept until the tab's next site applies.
-    pub(super) fn end_launch(&mut self) {
+    pub(super) fn end_launch(&mut self, out: &mut Vec<AppCommand>) {
         if self.browser.launched().is_none() {
             return;
         }
         if self.browser.in_game_mode() {
-            self.leave_game_mode();
+            self.leave_game_mode(out);
         }
         self.browser.set_launched(None);
     }
@@ -265,7 +265,7 @@ impl App {
     fn run_tab_as(&mut self, at: usize, launch: Launch, out: &mut Vec<AppCommand>) {
         let game = launch == Launch::Game;
         if self.browser.in_game_mode() && !game {
-            self.leave_game_mode();
+            self.leave_game_mode(out);
         }
         let id = self.ui.hub.bookmarks.all()[at].id.clone();
         self.browser

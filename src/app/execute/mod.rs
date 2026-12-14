@@ -50,7 +50,7 @@ impl App {
             }
             // The Home action leaves a running bookmark too: the home page is no place to run one.
             AppCommand::Browser(BrowserCommand::Home) => {
-                self.end_launch();
+                self.end_launch(out);
                 self.load(&BrowserCommand::Home, out);
             }
             AppCommand::Browser(BrowserCommand::Load) => self.load(&BrowserCommand::Load, out),
@@ -513,7 +513,7 @@ impl App {
         // Mode, so push it the same way the map screens do.
         self.adopt_input_map(out);
         let view = &self.config.game_mode.view;
-        let (scaling, texture_limit) = match self.browser.in_game_mode() {
+        let (scaling, texture_limit) = match self.game_applied {
             true => (view.scaling, view.texture_limit),
             false => (
                 crate::config::Scaling::None,
