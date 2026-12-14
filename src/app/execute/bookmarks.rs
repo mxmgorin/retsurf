@@ -171,6 +171,11 @@ impl App {
         let Some(id) = self.applied_site.clone() else {
             return;
         };
+        // Unwritten changes are split while the site still applies; past here
+        // the save would take its values for the global ones.
+        if self.config_dirty {
+            self.save_config();
+        }
         self.ui.hub.bookmarks.set_settings(&id, toml::Table::new());
         if let Some(at) = self.ui.hub.bookmarks.position(&id) {
             self.ui.hub.bookmarks.set_reader(at, false);
