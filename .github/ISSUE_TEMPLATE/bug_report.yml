@@ -1,6 +1,6 @@
 name: Bug report
 description: Something crashes, renders wrong, or stopped working.
-labels: [bug]
+type: Bug
 body:
   - type: textarea
     id: what
