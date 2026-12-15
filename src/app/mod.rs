@@ -15,6 +15,7 @@ mod game_mode;
 mod keyboard;
 mod memory_guard;
 mod router;
+mod site_overrides;
 mod stores;
 
 use crate::app::command::{
@@ -59,11 +60,8 @@ pub struct App {
     config_dirty: bool,
     /// Problems with the theme's files at startup, not yet shown.
     theme_problems: Vec<String>,
-    /// The bookmark whose setting overrides the config holds, by id.
-    applied_site: Option<String>,
-    /// The global values of the site settings while a bookmark's overrides
-    /// stand in for them.
-    site_base: Option<toml::Table>,
+    /// The bookmark whose overrides the config holds.
+    site: site_overrides::SiteOverrides,
     /// What the per-frame site sync last looked at.
     site_seen: Option<execute::SiteSeen>,
     /// Whether Game Mode's browser-wide effects are in force: the active tab's
@@ -172,8 +170,7 @@ impl App {
             bookmark_remove_armed: None,
             config_dirty: false,
             theme_problems,
-            applied_site: None,
-            site_base: None,
+            site: site_overrides::SiteOverrides::default(),
             site_seen: None,
             game_applied: false,
             session: Session::load(),

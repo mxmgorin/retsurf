@@ -59,8 +59,8 @@ impl App {
         let global = self.global_config();
         let overrides = self.site_overrides();
         let site = self
-            .applied_site
-            .as_deref()
+            .site
+            .applied()
             .zip(name.as_deref())
             .zip(global.as_ref())
             .map(|((id, name), global)| SiteHead {

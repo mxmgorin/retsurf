@@ -19,9 +19,6 @@ use crate::overlay::settings::{self, Kind};
 use crate::ui::{bookmark_label, Toast};
 use egui_phosphor::bold;
 
-/// What names a bookmark's overrides in a log line.
-const SITE_PATH: &str = "site";
-
 /// The inputs the active tab's site is picked from; while none changes, neither
 /// can the site.
 #[derive(PartialEq)]
@@ -91,8 +88,8 @@ impl App {
 
     /// Whether the site shown opens its articles in reader view.
     pub(in crate::app) fn site_reader(&self) -> bool {
-        self.applied_site
-            .as_deref()
+        self.site
+            .applied()
             .and_then(|id| self.ui.hub.bookmarks.get(id))
             .is_some_and(|b| b.reader)
     }
@@ -138,27 +135,24 @@ impl App {
         reload: bool,
         out: &mut Vec<AppCommand>,
     ) {
-        if site == self.applied_site {
+        if site.as_deref() == self.site.applied() {
             return;
         }
+        self.put_site(site, reload, out);
+    }
+
+    /// [`Self::switch_site`], even to the site already in force.
+    fn put_site(&mut self, site: Option<String>, reload: bool, out: &mut Vec<AppCommand>) {
         // Unwritten changes belong to the site being left.
         if self.config_dirty {
             self.save_config();
         }
         let zoom = self.config.browser.page_zoom;
-        if let Some(base) = self.site_base.take() {
-            self.config = overlay::apply(&self.config, &base, SITE_PATH);
-        }
-        let over = site
+        let own = site
             .as_deref()
             .and_then(|id| self.ui.hub.bookmarks.get(id))
-            .map(|b| b.settings.clone());
-        if let Some(over) = over {
-            self.site_base = Some(overlay::site_part(&self.config));
-            self.config = overlay::apply(&self.config, &over, SITE_PATH);
-            self.config.sanitize();
-        }
-        self.applied_site = site;
+            .map(|b| &b.settings);
+        self.config = self.site.switch(&self.config, site, own);
         self.browser.adopt_site(&self.config, reload);
         if self.config.browser.page_zoom != zoom {
             self.browser.set_active_zoom(self.config.browser.page_zoom);
@@ -168,11 +162,11 @@ impl App {
 
     /// Drop the overrides of the site shown, back to the global values.
     pub(in crate::app) fn reset_site(&mut self, out: &mut Vec<AppCommand>) {
-        let Some(id) = self.applied_site.clone() else {
+        let Some(id) = self.site.applied().map(str::to_string) else {
             return;
         };
-        // Unwritten changes are split while the site still applies; past here
-        // the save would take its values for the global ones.
+        // Unwritten changes are saved first: the switch below would write them
+        // back into the bookmark just reset.
         if self.config_dirty {
             self.save_config();
         }
@@ -180,8 +174,7 @@ impl App {
         if let Some(at) = self.ui.hub.bookmarks.position(&id) {
             self.ui.hub.bookmarks.set_reader(at, false);
         }
-        self.applied_site = None;
-        self.switch_site(Some(id), true, out);
+        self.put_site(Some(id), true, out);
         // A reload for the settings already leaves reader view.
         if !self.browser.state().is_loading() {
             self.browser.set_reader(false);
@@ -195,30 +188,24 @@ impl App {
     /// The config without the shown site's overrides; `None` while no site's
     /// bookmark applies.
     pub(super) fn global_config(&self) -> Option<AppConfig> {
-        let base = self.site_base.as_ref()?;
-        Some(overlay::apply(&self.config, base, SITE_PATH))
+        self.site.global(&self.config)
     }
 
     /// Step a settings row's global value by `dx`, keeping what the shown site
     /// holds as its own over it, and apply the result live.
     pub(super) fn step_global(&mut self, kind: &Kind, dx: i32, out: &mut Vec<AppCommand>) {
-        let mut config = self.global_config().unwrap_or_else(|| self.config.clone());
-        settings::step(kind, &mut config, dx);
-        if let Some(base) = &self.site_base {
-            let own = overlay::changes(&overlay::site_part(&self.config), base);
-            self.site_base = Some(overlay::site_part(&config));
-            config = overlay::apply(&config, &own, SITE_PATH);
-        }
+        let mut global = self.global_config().unwrap_or_else(|| self.config.clone());
+        settings::step(kind, &mut global, dx);
+        let config = self.site.set_global(&self.config, global);
         self.apply_config(config, out);
     }
 
     /// How many settings the shown site holds as its own, its reader view
     /// included.
     pub(super) fn site_overrides(&self) -> usize {
-        let Some(base) = &self.site_base else {
+        let Some(own) = self.site.own(&self.config) else {
             return 0;
         };
-        let own = overlay::changes(&overlay::site_part(&self.config), base);
         overlay::leaves(&own) + usize::from(self.site_reader())
     }
 
@@ -236,13 +223,16 @@ impl App {
     /// bookmark and `config.toml` keeps the global ones.
     pub(in crate::app) fn save_config(&mut self) {
         self.config_dirty = false;
-        let (Some(base), Some(id)) = (&self.site_base, &self.applied_site) else {
+        let (Some(id), Some(own), Some(global)) = (
+            self.site.applied(),
+            self.site.own(&self.config),
+            self.site.global(&self.config),
+        ) else {
             self.config.save();
             return;
         };
-        let changes = overlay::changes(&overlay::site_part(&self.config), base);
-        self.ui.hub.bookmarks.set_settings(id, changes);
-        overlay::apply(&self.config, base, SITE_PATH).save();
+        self.ui.hub.bookmarks.set_settings(id, own);
+        global.save();
     }
 
     /// Stop running the bookmark: out of Game Mode, the global `[game_mode]`
@@ -308,7 +298,7 @@ impl App {
     /// The shown name of the bookmark whose settings apply, empty for one since
     /// removed; `None` while none applies.
     pub(super) fn site_name(&self) -> Option<String> {
-        let id = self.applied_site.as_deref()?;
+        let id = self.site.applied()?;
         Some(
             self.ui
                 .hub

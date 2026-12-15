@@ -14,7 +14,7 @@ use super::{
     UpdateNoticeAction,
 };
 use crate::browser::BrowserCommand;
-use crate::config::{overlay, AppConfig, HomeBookmarksConfig};
+use crate::config::{AppConfig, HomeBookmarksConfig};
 use crate::data::bookmarks::{Filter, Launch};
 use crate::overlay::hub::Section;
 use crate::overlay::osk::OskCommand;
@@ -465,9 +465,7 @@ impl App {
         self.ui.settings.restore_defaults();
         // The global site values go back too, or the save would write the
         // defaults into the shown site's bookmark as overrides of the old ones.
-        if self.site_base.is_some() {
-            self.site_base = Some(overlay::site_part(&AppConfig::default()));
-        }
+        self.site.restore_defaults();
         self.ui.toast(Toast::new(bold::CHECK, "Defaults restored"));
         log::info!("restored default settings and bindings");
     }
