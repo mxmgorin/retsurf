@@ -73,9 +73,6 @@ const ANIMATION_WAIT: Duration = Duration::from_millis(16);
 /// E-ink keeps the plain drag: a fling there is a run of panel refreshes.
 const PAGE_TOUCH: bool = !cfg!(feature = "eink");
 
-/// `SDL_TOUCH_MOUSEID`: the `which` of mouse events SDL synthesizes from touch.
-const SDL_TOUCH_MOUSE_ID: u32 = u32::MAX;
-
 /// Longest an idle pass waits. Bounded because sdl2's unbounded `wait_event`
 /// panics when SDL reports a failed wait, which an interrupted poll is enough for.
 const IDLE_WAIT: Duration = Duration::from_millis(500);
@@ -165,8 +162,7 @@ impl AppEventHandler {
     fn note_input_source(&mut self, event: &Event) {
         self.hardware_input = match event {
             Event::KeyDown { .. } => !self.is_pad_as_keys(event),
-            // SDL's mouse synthesized from touch is not a mouse.
-            Event::MouseButtonDown { which, .. } => *which != SDL_TOUCH_MOUSE_ID,
+            Event::MouseButtonDown { .. } => true,
             Event::FingerDown { .. } | Event::ControllerButtonDown { .. } => false,
             _ => return,
         };

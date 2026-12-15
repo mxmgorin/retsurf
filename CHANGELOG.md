@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Scrolling with a touchscreen on desktop selected page text
+
 ## [0.13.0] - 2026-12-12
 
 ### Added

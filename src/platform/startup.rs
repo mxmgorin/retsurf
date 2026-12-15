@@ -39,10 +39,9 @@ pub fn prepare(config: &mut AppConfig) {
     #[cfg(target_os = "android")]
     {
         config.display.use_gles = true;
-        // We handle the finger events ourselves, and SDL's synthesized clicks
-        // would fire at the end of every scroll.
-        std::env::set_var("SDL_TOUCH_MOUSE_EVENTS", "0");
     }
+    // Touch is handled from finger events alone, never SDL's mouse copy of it.
+    std::env::set_var("SDL_TOUCH_MOUSE_EVENTS", "0");
 
     if config.display.use_gles && !config.display.software_render {
         // SDL sets the thread's EGL API to ES, and surfman's context must match
