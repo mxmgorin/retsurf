@@ -29,7 +29,8 @@ struct Store {
 
 /// Load the saved entries; a missing or invalid file yields none.
 pub(super) fn load() -> Vec<Download> {
-    crate::data::load_toml::<Store>("downloads.toml")
+    crate::data::DataDir::user()
+        .load::<Store>("downloads.toml")
         .entries
         .into_iter()
         .map(into_download)
@@ -54,7 +55,7 @@ pub(super) fn save(items: &[Download]) {
             })
             .collect(),
     };
-    crate::data::save_toml("downloads.toml", &store, "downloads");
+    crate::data::DataDir::user().save("downloads.toml", &store, "downloads");
 }
 
 fn into_download(entry: DiskEntry) -> Download {

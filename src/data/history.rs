@@ -47,7 +47,7 @@ pub struct History {
 impl History {
     /// Load the saved list, trimmed to the cap; a missing or invalid file yields none.
     pub fn load(cfg: &HistoryConfig) -> Self {
-        let mut entries = super::load_toml::<Store>("history.toml").entries;
+        let mut entries = super::DataDir::user().load::<Store>("history.toml").entries;
         entries.retain(|entry| entry.url != HOME_URL);
         // Honor a shrunk cap from the config right away.
         entries.truncate(cfg.max_entries);
@@ -79,7 +79,7 @@ impl History {
         let store = Store {
             entries: self.entries.clone(),
         };
-        if super::save_toml("history.toml", &store, "history") {
+        if super::DataDir::user().save("history.toml", &store, "history") {
             self.dirty = false;
         }
     }

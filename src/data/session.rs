@@ -45,7 +45,18 @@ struct Store {
     active: usize,
 }
 
+/// How the saved tabs came back at launch.
+#[derive(Debug, PartialEq)]
+pub enum Reopen {
+    Restored,
+    /// The last launch died restoring them; left closed this once.
+    Skipped,
+    /// None reopened: `restore_tabs` off, or none saved that would open.
+    Nothing,
+}
+
 pub struct Session {
+    dir: super::DataDir,
     /// What is on disk, so an unchanged tab list writes nothing.
     saved: Store,
     /// When the restore under way settles; `None` while no mark is ours.
@@ -55,25 +66,56 @@ pub struct Session {
 impl Session {
     /// Load the stored session; a missing or invalid file yields no tabs.
     pub fn load() -> Self {
+        Self::load_in(super::DataDir::user())
+    }
+
+    /// [`Self::load`] from `dir`.
+    fn load_in(dir: super::DataDir) -> Self {
         Self {
-            saved: super::load_toml::<Store>(FILE),
+            saved: dir.load::<Store>(FILE),
+            dir,
             settles_at: None,
         }
     }
 
+    /// Reopen the saved tabs through `restore` unless `enabled` is off, which drops
+    /// them, or the last launch died restoring them; returns which it was. `restore`
+    /// opens the tabs given, showing the one at the index, and reports whether any did.
+    pub fn reopen(
+        &mut self,
+        enabled: bool,
+        restore: impl FnOnce(&[String], usize) -> bool,
+    ) -> Reopen {
+        let failed = self.take_failed_restore();
+        if !enabled {
+            self.discard();
+            return Reopen::Nothing;
+        }
+        if failed && !self.saved.urls.is_empty() {
+            log::warn!("session: the last launch died restoring its tabs; not reopening them");
+            return Reopen::Skipped;
+        }
+        self.begin_restore();
+        if restore(&self.saved.urls, self.saved.active) {
+            return Reopen::Restored;
+        }
+        self.end_restore();
+        Reopen::Nothing
+    }
+
     /// Whether the last launch died before its restored tabs settled. Takes the
     /// mark off, so a failed restore skips one launch.
-    pub fn take_failed_restore(&mut self) -> bool {
-        let failed = std::path::Path::new(&super::data_path(RESTORING)).exists();
+    fn take_failed_restore(&mut self) -> bool {
+        let failed = std::path::Path::new(&self.dir.path(RESTORING)).exists();
         if failed {
-            super::remove(RESTORING, "restore mark");
+            self.dir.remove(RESTORING, "restore mark");
         }
         failed
     }
 
     /// Leave the mark for a restore about to start.
-    pub fn begin_restore(&mut self) {
-        match std::fs::write(super::data_path(RESTORING), "") {
+    fn begin_restore(&mut self) {
+        match std::fs::write(self.dir.path(RESTORING), "") {
             Ok(()) => self.settles_at = Some(Instant::now() + RESTORE_SETTLE),
             Err(e) => log::warn!("could not write restore mark: {e}"),
         }
@@ -89,18 +131,13 @@ impl Session {
     /// Take the mark off now, settled or not.
     pub fn end_restore(&mut self) {
         if self.settles_at.take().is_some() {
-            super::remove(RESTORING, "restore mark");
+            self.dir.remove(RESTORING, "restore mark");
         }
     }
 
     /// The tabs to reopen, in their original order.
     pub fn urls(&self) -> &[String] {
         &self.saved.urls
-    }
-
-    /// Which of [`Self::urls`] was shown.
-    pub fn active(&self) -> usize {
-        self.saved.active
     }
 
     /// Persist a snapshot of the open tabs; an unchanged list writes nothing,
@@ -110,7 +147,7 @@ impl Session {
         if next == self.saved {
             return;
         }
-        if super::save_toml(FILE, &next, "session") {
+        if self.dir.save(FILE, &next, "session") {
             self.saved = next;
         }
     }
@@ -122,7 +159,7 @@ impl Session {
             return;
         }
         self.saved = Store::default();
-        super::remove(FILE, "session");
+        self.dir.remove(FILE, "session");
     }
 }
 
@@ -194,5 +231,100 @@ mod tests {
 
         assert_eq!(store.urls, ["https://a"]);
         assert_eq!(store.active, 0);
+    }
+
+    /// An empty data dir of the test's own, ending in a separator.
+    fn data_dir(name: &str) -> String {
+        let dir =
+            std::env::temp_dir().join(format!("retsurf-session-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("the temp dir is writable");
+        format!("{}{}", dir.display(), std::path::MAIN_SEPARATOR)
+    }
+
+    fn load(dir: &str) -> Session {
+        Session::load_in(crate::data::DataDir(dir.to_string()))
+    }
+
+    /// A data dir whose saved session holds two tabs, the second shown.
+    fn saved(name: &str) -> String {
+        let dir = data_dir(name);
+        load(&dir).record(&[tab("https://a", false), tab("https://b", true)]);
+        dir
+    }
+
+    fn opens(_: &[String], _: usize) -> bool {
+        true
+    }
+
+    fn opens_none(_: &[String], _: usize) -> bool {
+        false
+    }
+
+    fn not_asked(_: &[String], _: usize) -> bool {
+        panic!("restore asked for")
+    }
+
+    #[test]
+    fn the_saved_tabs_reopen() {
+        let dir = saved("reopen");
+        let reopen = load(&dir).reopen(true, |urls, active| {
+            assert_eq!(urls, ["https://a", "https://b"]);
+            assert_eq!(active, 1);
+            true
+        });
+        assert_eq!(reopen, Reopen::Restored);
+    }
+
+    #[test]
+    fn a_launch_that_died_restoring_skips_the_tabs_once() {
+        let dir = saved("died");
+        // Dropped with the mark still on: the launch died.
+        load(&dir).reopen(true, opens);
+        let skipped = load(&dir).reopen(true, not_asked);
+        assert_eq!(skipped, Reopen::Skipped);
+        assert_eq!(load(&dir).reopen(true, opens), Reopen::Restored);
+    }
+
+    #[test]
+    fn a_settled_restore_is_no_failure() {
+        let dir = saved("settled");
+        let mut session = load(&dir);
+        session.reopen(true, opens);
+        session.settle_restore(Instant::now() + RESTORE_SETTLE);
+        assert_eq!(load(&dir).reopen(true, opens), Reopen::Restored);
+    }
+
+    #[test]
+    fn a_restore_ended_on_exit_is_no_failure() {
+        let dir = saved("exit");
+        let mut session = load(&dir);
+        session.reopen(true, opens);
+        session.end_restore();
+        assert_eq!(load(&dir).reopen(true, opens), Reopen::Restored);
+    }
+
+    #[test]
+    fn a_restore_that_opens_nothing_is_no_failure() {
+        let dir = saved("nothing");
+        let reopen = load(&dir).reopen(true, opens_none);
+        assert_eq!(reopen, Reopen::Nothing);
+        assert_eq!(load(&dir).reopen(true, opens), Reopen::Restored);
+    }
+
+    #[test]
+    fn off_drops_the_saved_tabs() {
+        let dir = saved("off");
+        let reopen = load(&dir).reopen(false, not_asked);
+        assert_eq!(reopen, Reopen::Nothing);
+        assert!(load(&dir).urls().is_empty());
+    }
+
+    #[test]
+    fn a_failure_with_no_tabs_saved_is_not_reported() {
+        let dir = data_dir("empty");
+        load(&dir).reopen(true, opens);
+        let reopen = load(&dir).reopen(true, opens_none);
+        assert_eq!(reopen, Reopen::Nothing);
     }
 }

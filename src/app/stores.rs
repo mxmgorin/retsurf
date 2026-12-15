@@ -4,6 +4,7 @@
 use super::App;
 use crate::browser::Favicon;
 use crate::data::page_icons;
+use crate::data::session::Reopen;
 use crate::ui::{Toast, NOTICE};
 use std::time::{Duration, Instant};
 
@@ -49,24 +50,19 @@ impl App {
             self.browser.open_tab(url);
             return;
         }
-        let failed = self.session.take_failed_restore();
-        if !self.config.browser.restore_tabs {
-            self.session.discard();
-        } else if failed && !self.session.urls().is_empty() {
-            log::warn!("session: the last launch died restoring its tabs; not reopening them");
-            self.ui.toast_for(
+        let browser = &mut self.browser;
+        let reopen = self
+            .session
+            .reopen(self.config.browser.restore_tabs, |urls, active| {
+                browser.restore_tabs(urls, active)
+            });
+        match reopen {
+            Reopen::Restored => return,
+            Reopen::Skipped => self.ui.toast_for(
                 Toast::warn("Tabs not reopened: the browser closed while loading them"),
                 NOTICE,
-            );
-        } else {
-            self.session.begin_restore();
-            if self
-                .browser
-                .restore_tabs(self.session.urls(), self.session.active())
-            {
-                return;
-            }
-            self.session.end_restore();
+            ),
+            Reopen::Nothing => {}
         }
         self.browser.open_tab(&self.config.home.page);
     }
