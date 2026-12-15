@@ -271,24 +271,6 @@ fn add_address_field(
     }
 }
 
-/// A frameless button painting a rounded square with the tab count inside, like
-/// a phone browser's. Painted rather than labelled, so the square reads as an
-/// icon and not a selection.
-fn add_tabs_button(ui: &mut egui::Ui, count: usize) -> egui::Response {
-    // Scaled to match a glyph of [`ICON`].
-    let scale = ICON / theme::ICON_SIZE;
-    let (rect, resp) = ui.allocate_exact_size(
-        Vec2 {
-            x: 22.0 * scale,
-            y: SLOT,
-        },
-        egui::Sense::click(),
-    );
-    let color = ui.style().interact(&resp).fg_stroke.color;
-    Mark::Tabs(count).paint(ui.painter(), rect, ICON, color);
-    resp
-}
-
 /// A frameless button painting the downloads as a ring around the download
 /// glyph, filled by the share done or stepping an arc while a size is unknown,
 /// then a check or a cross once they ended. An indicator counts more than one.
@@ -297,7 +279,7 @@ fn add_downloads_button(ui: &mut egui::Ui, chip: Chip) -> egui::Response {
     let palette = theme::palette();
     let painter = ui.painter();
     let c = rect.center();
-    Mark::Downloads(chip).paint(painter, rect, ICON, palette.text);
+    Mark::Downloads(chip).paint(painter, rect, ICON);
     if let Chip::Running { count, .. } = chip
         && count > 1
     {
@@ -344,7 +326,6 @@ fn is_key_pressed(ui: &mut egui::Ui, response: egui::Response, key: egui::Key) -
 /// What one toolbar frame shows, snapshotted by the caller — one bundle, so
 /// the panel and overlay spellings can't drift argument by argument.
 pub(super) struct ToolbarInputs<'a> {
-    pub tab_count: usize,
     /// The downloads button, which jumps to the section; absent while hidden.
     pub downloads: Chip,
     /// Page zoom percent; `None` at the config default, where no chip shows.
@@ -358,7 +339,7 @@ pub(super) struct ToolbarInputs<'a> {
     pub search_engines: &'a SearchEngines,
 }
 
-/// The toolbar row — nav buttons, address-bar field, and the Quick Tabs/tab/download
+/// The toolbar row — nav buttons, address-bar field, and the Quick Tabs/download
 /// chips — laid out left-to-right. Shared by the space-reserving panel
 /// ([`add_toolbar`]) and the auto-hide overlay ([`add_toolbar_overlay`]).
 fn toolbar_contents(
@@ -410,11 +391,6 @@ fn toolbar_contents(
                     {
                         commands.push(AppCommand::Hub(HubAction::Open));
                         commands.push(AppCommand::Hub(HubAction::SetSection(Section::Downloads)));
-                    }
-                    // Shown even at one tab, so the slot never moves.
-                    if add_tabs_button(ui, inputs.tab_count).clicked() {
-                        commands.push(AppCommand::Hub(HubAction::Open));
-                        commands.push(AppCommand::Hub(HubAction::SetSection(Section::Tabs)));
                     }
                     add_address_field(ui, state, commands, inputs);
                 },

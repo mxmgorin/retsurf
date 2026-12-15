@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Panics go to the log; `retsurf-panic.log` and `RETSURF_PANIC_FILE` are gone
 - Settings > System > Diagnostics: Memory overlay and Memory to log are one Memory use row (`[debug] memory_use`); `memory_overlay` and `memory_log` are ignored
 
+### Removed
+
+- The toolbar's tab count button; the Hub's tab list opens from Quick Access > More > Tabs
+
 ### Fixed
 
 - Scrolling with a touchscreen on desktop selected page text

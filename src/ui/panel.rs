@@ -195,26 +195,19 @@ fn mark_id() -> egui::Id {
 }
 
 /// Show a row's `button` at `width` as `add_sized` would, painting `mark` into
-/// its icon's column in `tone`'s colour: only `atom_ui` reports that rect.
+/// its icon's column: only `atom_ui` reports that rect.
 fn add_row_button(
     ui: &mut egui::Ui,
     width: f32,
     button: egui::Button<'_>,
     mark: Option<Mark>,
-    tone: Tone,
-    selected: bool,
 ) -> egui::AtomLayoutResponse {
     let layout = egui::Layout::centered_and_justified(ui.layout().main_dir());
     let resp = ui
         .allocate_ui_with_layout(egui::vec2(width, ROW_H), layout, |ui| button.atom_ui(ui))
         .inner;
     if let (Some(mark), Some(rect)) = (mark, resp.rect(mark_id())) {
-        mark.paint(
-            ui.painter(),
-            rect,
-            ROW_FONT,
-            ink(selected, tone_color(tone)),
-        );
+        mark.paint(ui.painter(), rect, ROW_FONT);
     }
     resp
 }
@@ -266,7 +259,7 @@ pub(super) fn marked_row(
     let button = egui::Button::selectable(selected, atoms)
         .corner_radius(corner(ROW_RADIUS))
         .truncate();
-    add_row_button(ui, width, button, mark, tone, selected).response
+    add_row_button(ui, width, button, mark).response
 }
 
 /// The share of a [`stepper_row`]'s width its stepper takes: each side a
@@ -294,7 +287,7 @@ pub(super) fn stepper_row(
     let button = egui::Button::selectable(selected, atoms)
         .corner_radius(corner(ROW_RADIUS))
         .truncate();
-    let resp = add_row_button(ui, width, button, mark, tone, selected);
+    let resp = add_row_button(ui, width, button, mark);
     let Some(rect) = resp.rect(id) else {
         return (resp.response, None);
     };
@@ -690,12 +683,7 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
             .gap(0.0)
             .atom_ui(ui);
         if let (Some(mark), Some(rect)) = (mark, tab.rect(mark_id())) {
-            mark.paint(
-                ui.painter(),
-                rect,
-                ROW_FONT,
-                ink(section == active, palette().text),
-            );
+            mark.paint(ui.painter(), rect, ROW_FONT);
         }
         if tab.response.clicked() {
             clicked = Some(section);

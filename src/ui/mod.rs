@@ -180,7 +180,6 @@ struct ToolbarLayout {
 /// [`AppUi::frame_snapshot`]), as owned copies — so the browser borrow doesn't
 /// leak into `egui.run` (which borrows `self`).
 struct FrameInputs {
-    tab_count: usize,
     /// Page-zoom chip percentage (`None` at the default zoom).
     zoom_pct: Option<u16>,
     /// Tab snapshots for the Hub's Tabs section (empty unless the Hub is open).
@@ -675,7 +674,6 @@ impl AppUi {
     /// borrow doesn't leak into `egui.run`. The tab reads happen *before* the
     /// long `get_state_mut` borrow below: both touch the browser's tab list.
     fn frame_snapshot(&mut self, browser: &mut AppBrowser) -> FrameInputs {
-        let tab_count = browser.tab_count();
         let zoom_pct = browser.zoom_chip();
         let tab_infos = if self.hub.visible || self.drawers.visible {
             self.hub.set_tab_count(browser.tab_count());
@@ -684,7 +682,6 @@ impl AppUi {
             Vec::new()
         };
         FrameInputs {
-            tab_count,
             zoom_pct,
             tab_infos,
             osk_field: self.osk_target_field(),
@@ -926,7 +923,6 @@ impl AppUi {
             // `caret_for` parks a `TextEdit`'s cursor at the OSK caret, for the
             // one field the OSK types into.
             let FrameInputs {
-                tab_count,
                 zoom_pct,
                 tab_infos,
                 osk_field,
@@ -968,7 +964,6 @@ impl AppUi {
                 root.set_clip_rect(ctx.content_rect());
 
                 let inputs = toolbar::ToolbarInputs {
-                    tab_count,
                     downloads: self.download_chip.shown(),
                     zoom_pct,
                     osk_caret: caret_for(OskField::AddressBar),
