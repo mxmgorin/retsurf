@@ -2,7 +2,7 @@
 //! waves, the wordmark on the sea. One frame, so it paints straight into a root
 //! `Ui` rather than an area, whose first show is an invisible sizing pass.
 
-use super::{self as brand, block_logo, wordmark, Horizon};
+use super::{self as brand, Horizon, block_logo, wordmark};
 use crate::ui::theme::{self, palette};
 use egui_sdl2::egui;
 

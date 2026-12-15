@@ -6,15 +6,15 @@
 use super::super::{App, AppCommand, DrawerAction, GameInputMapsAction, GameMapEditAction};
 use crate::browser::BrowserCommand;
 use crate::event::bindings::Action;
-use crate::event::game::input_map::{
-    Dir, KeyMods, RawTarget, Side, KEY_PREFIX, LAYER_PREFIX, PAD_PREFIX,
-};
 use crate::event::game::GameMode;
+use crate::event::game::input_map::{
+    Dir, KEY_PREFIX, KeyMods, LAYER_PREFIX, PAD_PREFIX, RawTarget, Side,
+};
 use crate::overlay::drawer::{Drawer, Entry, Opening, OptionsRow, Over, SiteHead, TabRow};
-use crate::overlay::game::input_maps::{MapAction, MapRow, NameFor, Press, NEW_MAP_NAME};
+use crate::overlay::game::input_maps::{MapAction, MapRow, NEW_MAP_NAME, NameFor, Press};
 use crate::overlay::game::map_edit::{
-    self, CaptureFor, Device, EditPress, Kind, LayerName, LayerRow, Modifier, Row, Slot, Tail,
-    Take, DIRECTIONS, NEW_LAYER_NAME, UNBOUND,
+    self, CaptureFor, DIRECTIONS, Device, EditPress, Kind, LayerName, LayerRow, Modifier,
+    NEW_LAYER_NAME, Row, Slot, Tail, Take, UNBOUND,
 };
 use crate::overlay::osk::OskCommand;
 use crate::overlay::settings::{self, Settings, SettingsSection};

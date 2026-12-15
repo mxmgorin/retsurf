@@ -49,8 +49,8 @@ use crate::platform::clipboard::Clipboard;
 use crate::{
     browser::filter::{adblock::Adblock, content_filter::ContentFilter},
     config::{
-        js_preset::{self, JsPreset},
         AppConfig, BrowserConfig, ExperimentalConfig, PageTheme, TabLayout,
+        js_preset::{self, JsPreset},
     },
     event::user::{FrameQueue, UserEvent, UserEventSender},
 };

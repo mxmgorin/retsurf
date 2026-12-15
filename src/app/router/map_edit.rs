@@ -1,8 +1,8 @@
 //! Input on Game Mode's map editor.
 
 use super::ScreenInput;
-use crate::app::command::{AppCommand, GameMapEditAction};
 use crate::app::App;
+use crate::app::command::{AppCommand, GameMapEditAction};
 
 impl App {
     /// Act on a screen input while the map editor has focus.

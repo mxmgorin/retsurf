@@ -5,17 +5,17 @@
 //! buttons do. Navigation is routed by [`crate::app`]; tiles open via
 //! [`HomeAction::Open`].
 
+use super::OskCaret;
 use super::brand::block_logo;
 use super::brand::wordmark;
 use super::brand::{self, Horizon};
 use super::favicon::{Icon, PageIcons};
 use super::keys;
 use super::labels::{bookmark_label, site_label};
-use super::panel::{fade, scroll_offset, scrolls_on, settle, EPSILON, FADE};
-use super::search_picker::{search_button, SearchEngines};
+use super::panel::{EPSILON, FADE, fade, scroll_offset, scrolls_on, settle};
+use super::search_picker::{SearchEngines, search_button};
 use super::svg::SvgTexture;
-use super::theme::{self, palette, text_size, ROW_FONT};
-use super::OskCaret;
+use super::theme::{self, ROW_FONT, palette, text_size};
 use crate::app::command::{AppCommand, DrawerAction, HomeAction, HubAction, InputCommand};
 use crate::config::{HomeLayout, HomeSearch, HomeSize};
 use crate::data::bookmarks::{Bookmark, Filter, Launch};

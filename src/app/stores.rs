@@ -5,7 +5,7 @@ use super::App;
 use crate::browser::Favicon;
 use crate::data::page_icons;
 use crate::data::session::Reopen;
-use crate::ui::{Toast, NOTICE};
+use crate::ui::{NOTICE, Toast};
 use std::time::{Duration, Instant};
 
 /// How often the main loop flushes the deferred stores — history and the tab

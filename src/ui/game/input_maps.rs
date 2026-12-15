@@ -4,7 +4,7 @@
 //! chrome, so a long list scrolls the way the Hub's and settings' do.
 
 use crate::app::command::{AppCommand, GameInputMapsAction};
-use crate::overlay::game::input_maps::{InputMaps, MapAction, NameFor, NEW_MAP_LABEL};
+use crate::overlay::game::input_maps::{InputMaps, MapAction, NEW_MAP_LABEL, NameFor};
 use crate::ui::panel::{self, ListItem, Tone};
 use egui_phosphor::bold;
 use egui_sdl2::egui;

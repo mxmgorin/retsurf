@@ -1,8 +1,8 @@
 //! Input on the bare page, hint mode's included.
 
 use super::ScreenInput;
-use crate::app::command::{AppCommand, InputCommand};
 use crate::app::App;
+use crate::app::command::{AppCommand, InputCommand};
 use crate::browser::BrowserCommand;
 use crate::overlay::hints;
 use std::time::{Duration, Instant};

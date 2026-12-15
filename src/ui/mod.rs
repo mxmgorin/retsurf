@@ -35,11 +35,11 @@ pub use self::brand::splash::add_splash;
 pub use self::game::mode::game_mode_hint;
 pub use self::labels::bookmark_label;
 pub use self::overlays::Focus;
-pub use self::toast::{browser_toast, Toast, NOTICE, TOAST};
+pub use self::toast::{NOTICE, TOAST, Toast, browser_toast};
 
 use crate::{
     app::command::AppCommand,
-    browser::{effective_user_agent, AppBrowser, Favicon},
+    browser::{AppBrowser, Favicon, effective_user_agent},
     config::{
         AppConfig, Brand, FaceLabels, HomeConfig, HomeSearch, InterfaceConfig, PadLayout,
         TabLayout, ToolbarPosition,
@@ -1339,7 +1339,7 @@ fn search_field(search: HomeSearch) -> Option<FieldAt> {
 
 #[cfg(test)]
 mod tests {
-    use super::{browser_rel, egui, ChromeHidden};
+    use super::{ChromeHidden, browser_rel, egui};
 
     /// The cursor is kept in points and SDL reports pixels; converting the
     /// cursor twice put a press at the corner into the middle of the page.
@@ -1368,24 +1368,30 @@ mod tests {
             home: false,
         };
         assert!(all.any());
-        assert!(ChromeHidden {
-            page_fullscreen: false,
-            game_mode: false,
-            ..all
-        }
-        .any());
-        assert!(ChromeHidden {
-            page_fullscreen: false,
-            launched: false,
-            ..all
-        }
-        .any());
-        assert!(ChromeHidden {
-            game_mode: false,
-            launched: false,
-            ..all
-        }
-        .any());
+        assert!(
+            ChromeHidden {
+                page_fullscreen: false,
+                game_mode: false,
+                ..all
+            }
+            .any()
+        );
+        assert!(
+            ChromeHidden {
+                page_fullscreen: false,
+                launched: false,
+                ..all
+            }
+            .any()
+        );
+        assert!(
+            ChromeHidden {
+                game_mode: false,
+                launched: false,
+                ..all
+            }
+            .any()
+        );
         assert!(!ChromeHidden::default().any());
     }
 }

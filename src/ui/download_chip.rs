@@ -4,8 +4,8 @@
 //! more often than they wake the loop; the arc standing in for an unknown size
 //! steps only while bytes arrive, so a stalled transfer stands still.
 
-use super::toast::Toast;
 use super::AppUi;
+use super::toast::Toast;
 use crate::data::downloads::{Finished, Progress};
 use crate::platform::net::NOTIFY_EVERY;
 use egui_phosphor::bold;

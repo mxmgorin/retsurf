@@ -1,12 +1,12 @@
 use std::io;
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use servo_base::generic_channel;
 use servo_media::player::{PlayerEvent, SeekLock, SeekLockMsg};
 use symphonia::core::io::MediaSource;
 
-use super::shared::{lock, wait, Shared};
+use super::shared::{Shared, lock, wait};
 
 /// The blocking byte source symphonia reads the resource through. Absence is
 /// resolved at `read`: block if the live fetch will deliver it, otherwise run the

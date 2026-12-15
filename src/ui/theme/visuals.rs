@@ -1,6 +1,6 @@
 //! The palette in force as egui's own visuals.
 
-use super::{corner, palette, style, Selection};
+use super::{Selection, corner, palette, style};
 use egui_sdl2::egui;
 
 /// Put the palette in force onto egui's dark or light theme: its fills, a translucent

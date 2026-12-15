@@ -4,7 +4,7 @@
 //! A dark icon also gets a copy baked onto a light plate, for surfaces that
 //! cannot paint one behind it.
 
-use super::theme::{self, palette, PageIconStyle, Palette, VGA_CELL};
+use super::theme::{self, PageIconStyle, Palette, VGA_CELL, palette};
 use crate::browser::Favicon;
 use crate::data::page_icons;
 use egui_sdl2::egui;

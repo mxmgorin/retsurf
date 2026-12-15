@@ -1,6 +1,6 @@
 //! Toolbar/router commands on [`AppBrowser`], and the page-zoom ladder.
 
-use super::{try_into_url, AppBrowser};
+use super::{AppBrowser, try_into_url};
 use crate::config::AppConfig;
 
 #[derive(Clone)]

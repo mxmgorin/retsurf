@@ -2,8 +2,8 @@
 //! (`[osk] auto_show`), and on Android the system's.
 
 use super::{App, AppCommand};
-use crate::overlay::osk::auto_show::{self, AutoShow};
 use crate::overlay::osk::OskCommand;
+use crate::overlay::osk::auto_show::{self, AutoShow};
 use crate::ui::Focus;
 use std::time::Instant;
 

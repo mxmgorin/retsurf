@@ -4,11 +4,11 @@
 
 use super::store::is_built_in;
 use super::{
-    ClickButton, Dir, InputMap, KeyTarget, Layer, Side, StickRole, Target, ANALOG, KEY_PREFIX,
-    LAYER_PREFIX, PAD_PREFIX,
+    ANALOG, ClickButton, Dir, InputMap, KEY_PREFIX, KeyTarget, LAYER_PREFIX, Layer, PAD_PREFIX,
+    Side, StickRole, Target,
 };
-use inputbind::sdl::KeyNames;
 use inputbind::Pad;
+use inputbind::sdl::KeyNames;
 use keyboard_types::{Code, Key, Modifiers, NamedKey};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

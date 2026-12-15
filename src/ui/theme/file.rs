@@ -963,10 +963,12 @@ mod tests {
             acent = "#ffffff"
         "##;
         let loaded = load_with(&[("typo", file)], "typo", "typo");
-        assert!(loaded
-            .problems
-            .iter()
-            .any(|p| p.contains("did you mean `accent`")));
+        assert!(
+            loaded
+                .problems
+                .iter()
+                .any(|p| p.contains("did you mean `accent`"))
+        );
     }
 
     #[test]
@@ -1003,10 +1005,12 @@ mod tests {
     #[test]
     fn a_missing_scheme_takes_the_first() {
         let loaded = built_in("retro", "dusk");
-        assert!(loaded
-            .problems
-            .iter()
-            .any(|p| p.contains("no scheme `dusk`")));
+        assert!(
+            loaded
+                .problems
+                .iter()
+                .any(|p| p.contains("no scheme `dusk`"))
+        );
         assert_eq!(loaded.palette, built_in("retro", "surf").palette);
     }
 

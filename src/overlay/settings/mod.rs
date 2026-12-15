@@ -11,17 +11,17 @@ mod controls;
 mod fields;
 mod search_engines;
 
-pub use about::{about_info, data_folder, AboutLink, NOTICE};
+pub use about::{AboutLink, NOTICE, about_info, data_folder};
 pub use controls::RESET_ROWS;
 pub use fields::{
-    copy_value, differs, step, value_of, Door, Field, Kind, Task, JS_PRESET, PAGE_FONT_SIZE,
+    Door, Field, JS_PRESET, Kind, PAGE_FONT_SIZE, Task, copy_value, differs, step, value_of,
 };
 pub use search_engines::{EngineAction, EngineRow, EngineTitle};
 
 use crate::config::AppConfig;
 use crate::event::bindings::{self, Action, GROUPS, SURFACES};
-use inputbind::editor::Controls;
 use inputbind::Store;
+use inputbind::editor::Controls;
 
 /// A settings section — one tab in the bar, mirroring [`crate::overlay::hub`]'s
 /// sections. A few [`config`](crate::config) groups are folded together so the

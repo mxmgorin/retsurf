@@ -6,8 +6,8 @@
 
 use crate::app::command::{AppCommand, GameMapEditAction};
 use crate::overlay::game::map_edit::{
-    held_label, mods_label, pad_label, target_label, CaptureFor, Device, Kind, KindGroup,
-    LayerName, LayerRow, MapEdit, Modifier, MouseKind, Slot, Tail,
+    CaptureFor, Device, Kind, KindGroup, LayerName, LayerRow, MapEdit, Modifier, MouseKind, Slot,
+    Tail, held_label, mods_label, pad_label, target_label,
 };
 use crate::ui::panel::{self, ListItem, Tone};
 use egui_phosphor::bold;

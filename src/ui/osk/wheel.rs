@@ -4,8 +4,8 @@
 
 use super::osk_area;
 use crate::config::{Face, PadLayout};
-use crate::overlay::osk::wheel::{FACES, WHEEL_SECTORS};
 use crate::overlay::osk::Osk;
+use crate::overlay::osk::wheel::{FACES, WHEEL_SECTORS};
 use crate::ui::theme::{palette, text_size};
 use egui_phosphor::bold;
 use egui_sdl2::egui;

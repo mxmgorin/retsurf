@@ -1,8 +1,8 @@
 //! Input on the Home overlay.
 
 use super::ScreenInput;
-use crate::app::command::{AppCommand, HomeAction};
 use crate::app::App;
+use crate::app::command::{AppCommand, HomeAction};
 use crate::overlay::osk::OskCommand;
 
 impl App {

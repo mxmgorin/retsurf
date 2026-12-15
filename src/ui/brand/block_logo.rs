@@ -6,7 +6,7 @@
 //! colour, warm and its bottom colour, cut by one stripe as thin as a wave
 //! pixel, its lowest rows as thin and its foot on the far wave.
 
-use crate::ui::theme::{palette, Palette, VGA_CELL};
+use crate::ui::theme::{Palette, VGA_CELL, palette};
 use egui_sdl2::egui;
 
 /// A colour of the logo, as the palette in force names it.

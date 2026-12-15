@@ -1,8 +1,8 @@
 //! Per-pass analog motion: the cursor and page scroll on the bare page, held
 //! steps over an overlay, and the keyboard's own stick.
 
-use crate::app::command::{Analog, AppCommand, InputCommand};
 use crate::app::App;
+use crate::app::command::{Analog, AppCommand, InputCommand};
 use crate::event::gamepad::cursor_curve;
 use crate::event::nav_repeat::{NavRepeat, Pace};
 use crate::overlay::osk::PadInput;

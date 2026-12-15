@@ -1,6 +1,6 @@
+use super::BYTES_PER_PIXEL;
 #[cfg(all(feature = "webgl", target_os = "linux"))]
 use super::readback::Readback;
-use super::BYTES_PER_PIXEL;
 use dpi::PhysicalSize;
 use gleam::gl::{self, Gl};
 use servo::{DeviceIntRect, RenderingContext, RgbaImage};

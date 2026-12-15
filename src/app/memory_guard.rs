@@ -10,7 +10,7 @@ use crate::browser::HOME_URL;
 use crate::data::session::TabInfo;
 use crate::event::user::UserEventSender;
 use crate::platform::memory_guard::{MemoryGuard, Trip};
-use crate::ui::{Toast, NOTICE};
+use crate::ui::{NOTICE, Toast};
 use servo::profile_traits::mem::MemoryReportResult;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};

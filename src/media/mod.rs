@@ -16,7 +16,7 @@ mod sink;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{mpsc, Arc, Mutex, OnceLock, Weak};
+use std::sync::{Arc, Mutex, OnceLock, Weak, mpsc};
 
 use sdl2::{AudioSubsystem, Sdl};
 use servo_base::generic_channel::GenericCallback;
@@ -26,10 +26,10 @@ use servo_media::audio::sink::AudioSinkError;
 use servo_media::audio::{AudioBackend, AudioStreamReader};
 use servo_media::player::context::PlayerGLContext;
 use servo_media::player::video::VideoFrameRenderer;
-use servo_media::player::{audio, Player, PlayerEvent, StreamType};
+use servo_media::player::{Player, PlayerEvent, StreamType, audio};
 use servo_media::streams::capture::MediaTrackConstraintSet;
 use servo_media::streams::device_monitor::{MediaDeviceInfo, MediaDeviceMonitor};
-use servo_media::streams::registry::{register_stream, unregister_stream, MediaStreamId};
+use servo_media::streams::registry::{MediaStreamId, register_stream, unregister_stream};
 use servo_media::streams::{MediaOutput, MediaSocket, MediaStream, MediaStreamType};
 use servo_media::traits::{ClientContextId, MediaInstance};
 use servo_media::webrtc::{WebRtcBackend, WebRtcController, WebRtcSignaller};

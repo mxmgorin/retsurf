@@ -1,8 +1,8 @@
 //! Input on the notice of a newer build.
 
 use super::ScreenInput;
-use crate::app::command::{AppCommand, UpdateNoticeAction};
 use crate::app::App;
+use crate::app::command::{AppCommand, UpdateNoticeAction};
 
 impl App {
     /// Act on a screen input while the update notice has focus.

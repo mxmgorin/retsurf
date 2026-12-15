@@ -7,9 +7,9 @@
 //! requests and cosmetic rules would sit unused.
 
 use crate::config::{self, AdblockConfig};
+use adblock::Engine;
 use adblock::lists::{FilterSet, ParseOptions, RuleTypes};
 use adblock::request::Request;
-use adblock::Engine;
 use content_security_policy::Destination;
 use servo::WebResourceRequest;
 use std::cell::{Cell, RefCell};

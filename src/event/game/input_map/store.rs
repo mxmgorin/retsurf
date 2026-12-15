@@ -2,8 +2,8 @@
 //! built-ins the binary carries. A file under a built-in's id replaces it, and
 //! deleting that file is what "reset to default" means.
 
-use super::raw::RawInputMap;
 use super::InputMap;
+use super::raw::RawInputMap;
 use crate::config;
 use inputbind::sdl::KeyNames;
 use std::collections::BTreeMap;

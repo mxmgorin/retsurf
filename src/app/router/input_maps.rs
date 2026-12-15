@@ -1,8 +1,8 @@
 //! Input on Game Mode's map list and one map's rows.
 
 use super::ScreenInput;
-use crate::app::command::{AppCommand, GameInputMapsAction};
 use crate::app::App;
+use crate::app::command::{AppCommand, GameInputMapsAction};
 
 impl App {
     /// Act on a screen input while the map list has focus.

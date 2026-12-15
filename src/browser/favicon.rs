@@ -115,11 +115,7 @@ impl Favicon {
                         return last;
                     }
                     let step = ((l - lo) as usize * steps / (hi - lo + 1) as usize).min(last);
-                    if self.dark {
-                        last - step
-                    } else {
-                        step
-                    }
+                    if self.dark { last - step } else { step }
                 })
             })
             .collect();

@@ -1,5 +1,5 @@
-use super::webgl::FrontBuffers;
 use super::BYTES_PER_PIXEL;
+use super::webgl::FrontBuffers;
 use dpi::PhysicalSize;
 use euclid::default::Size2D;
 use gleam::gl::{self, Gl};

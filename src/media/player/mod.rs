@@ -17,11 +17,11 @@ use std::sync::{Arc, Mutex};
 
 use servo_base::generic_channel::GenericCallback;
 use servo_malloc_size_of::{MallocSizeOf, MallocSizeOfOps};
+use servo_media::SupportsMediaType;
 use servo_media::player::video::VideoFrameRenderer;
 use servo_media::player::{PlaybackState, Player, PlayerError, PlayerEvent, StreamType};
 use servo_media::streams::registry::MediaStreamId;
 use servo_media::traits::{MediaInstance, MediaInstanceError};
-use servo_media::SupportsMediaType;
 
 mod pipeline;
 mod shared;
@@ -32,7 +32,7 @@ mod video;
 
 use self::pipeline::spawn_decoder;
 pub(crate) use self::shared::Shared;
-use self::shared::{lock, CallbackSink, EventSink, BYTE_HIGH_WATER};
+use self::shared::{BYTE_HIGH_WATER, CallbackSink, EventSink, lock};
 
 pub struct SdlAudioPlayer {
     id: usize,

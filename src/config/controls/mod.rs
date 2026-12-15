@@ -1,7 +1,7 @@
 pub mod pad_layout;
 
-use crate::config::token_enum::token_enum;
 use crate::config::PadLayout;
+use crate::config::token_enum::token_enum;
 use serde::{Deserialize, Serialize};
 
 /// Tunables for the gamepad-driven cursor, scroll, and on-screen-keyboard input

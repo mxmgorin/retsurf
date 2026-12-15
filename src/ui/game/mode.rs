@@ -4,7 +4,7 @@
 use crate::overlay::drawer::Drawer;
 use crate::overlay::game::map_edit::pad_label;
 use crate::ui::toast::{Part, Toast};
-use crate::ui::{drop_egui_focus, AppUi};
+use crate::ui::{AppUi, drop_egui_focus};
 use egui_phosphor::bold;
 use inputbind::PadGesture;
 use std::time::Duration;
@@ -66,7 +66,7 @@ pub fn game_mode_hint(
         return Toast::new(bold::GAME_CONTROLLER, "Game mode");
     }
     // One verb for all when they share it: `Hold [Start] for ..., [Select] for ...`.
-    let shared = ways.iter().all(|((verb, _), _)| *verb == ways[0].0 .0);
+    let shared = ways.iter().all(|((verb, _), _)| *verb == ways[0].0.0);
     let last = ways.len() - 1;
     let mut parts = vec![];
     for (i, ((verb, caps), drawer)) in ways.into_iter().enumerate() {

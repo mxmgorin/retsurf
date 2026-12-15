@@ -5,8 +5,8 @@
 //! (see [`crate::platform::net::agent`]); a watchdog resolves a cancel the worker, blocked
 //! in that read, cannot answer in time.
 
-use super::naming::{create_unique, pick_filename, sent_a_page};
 use super::DownloadRequest;
+use super::naming::{create_unique, pick_filename, sent_a_page};
 use crate::event::user::{UserEvent, UserEventSender};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};

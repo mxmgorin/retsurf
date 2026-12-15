@@ -6,11 +6,11 @@ use std::thread;
 use servo_media::player::metadata::Metadata;
 use servo_media::player::video::VideoFrameRenderer;
 use servo_media::player::{PlaybackState, PlayerEvent, StreamType};
+use symphonia::core::codecs::CodecParameters;
 use symphonia::core::codecs::audio::AudioDecoder as SymphoniaDecoder;
 use symphonia::core::codecs::audio::AudioDecoderOptions as SymphoniaOptions;
-use symphonia::core::codecs::video::well_known::extra_data::VIDEO_EXTRA_DATA_ID_AVC_DECODER_CONFIG;
 use symphonia::core::codecs::video::well_known::CODEC_ID_H264;
-use symphonia::core::codecs::CodecParameters;
+use symphonia::core::codecs::video::well_known::extra_data::VIDEO_EXTRA_DATA_ID_AVC_DECODER_CONFIG;
 use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, Track, TrackType};
@@ -18,12 +18,12 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::{MetadataOptions, StandardTag};
 use symphonia::core::units::{Time, TimeBase, Timestamp};
 
-use super::shared::{lock, wait, Pcm, Shared, POSITION_EVENT_SECONDS};
+use super::shared::{POSITION_EVENT_SECONDS, Pcm, Shared, lock, wait};
 use super::source::ByteReader;
 use super::video::VideoPipeline;
 use crate::media::device::CHANNELS;
 use crate::media::mixer::{self, Attachment};
-use crate::media::{triage_decode, DecodeFailure};
+use crate::media::{DecodeFailure, triage_decode};
 
 /// Decoded PCM buffered ahead of the device; rides out refetch latency.
 const PCM_TARGET_SECONDS: f64 = 1.0;

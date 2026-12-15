@@ -1,7 +1,7 @@
 //! The chrome's faces on an egui context: the style's text face, the icon
 //! fonts in both weights, and the text sizes its cell grid allows.
 
-use super::{style, text_size, Font, Icons};
+use super::{Font, Icons, style, text_size};
 use egui_phosphor::Variant;
 use egui_sdl2::egui;
 

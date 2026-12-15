@@ -10,7 +10,7 @@
 //! decompressed here.
 
 use crate::event::user::{UserEvent, UserEventSender};
-use http::header::{HeaderValue, ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE};
+use http::header::{ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, HeaderValue};
 use http::{HeaderMap, Method, StatusCode};
 use percent_encoding::percent_decode_str;
 use std::cell::{Cell, RefCell};
@@ -18,8 +18,8 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
-use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, Sender};
 use url::Url;
 
 /// `*.localhost` is a secure context by spec.
@@ -476,15 +476,18 @@ mod tests {
             s.site.start_url.as_str(),
             "http://my-game.localhost/index.html"
         );
-        assert!(s
-            .site
-            .owns(&Url::parse("http://my-game.localhost/a.js").unwrap()));
-        assert!(!s
-            .site
-            .owns(&Url::parse("http://my-game.localhost:8080/").unwrap()));
-        assert!(!s
-            .site
-            .owns(&Url::parse("https://my-game.localhost/").unwrap()));
+        assert!(
+            s.site
+                .owns(&Url::parse("http://my-game.localhost/a.js").unwrap())
+        );
+        assert!(
+            !s.site
+                .owns(&Url::parse("http://my-game.localhost:8080/").unwrap())
+        );
+        assert!(
+            !s.site
+                .owns(&Url::parse("https://my-game.localhost/").unwrap())
+        );
     }
 
     #[test]

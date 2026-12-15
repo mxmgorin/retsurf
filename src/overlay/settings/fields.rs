@@ -7,10 +7,10 @@
 use super::SettingsSection;
 use crate::browser::memory;
 use crate::config::{
-    bounds, js_preset, AppConfig, Brand, Channel, CornerMode, CursorMode, DrawerOpacity,
-    ExperimentalPreset, HomeLayout, HomeSearch, HomeSize, HomeSort, MemoryProfile, OskStyle,
-    PadLayout, PageIconMode, PageTheme, Scaling, SelectionMode, ShaderResolution, StickRole,
-    TabCap, TabLayout, TextureFilter, TextureLimit, ToolbarPosition,
+    AppConfig, Brand, Channel, CornerMode, CursorMode, DrawerOpacity, ExperimentalPreset,
+    HomeLayout, HomeSearch, HomeSize, HomeSort, MemoryProfile, OskStyle, PadLayout, PageIconMode,
+    PageTheme, Scaling, SelectionMode, ShaderResolution, StickRole, TabCap, TabLayout,
+    TextureFilter, TextureLimit, ToolbarPosition, bounds, js_preset,
 };
 use crate::overlay::drawer::Modes;
 use crate::platform::render::shaders;
@@ -272,11 +272,7 @@ impl Field {
 
 /// A switch's state as a row shows it.
 pub fn on_off(on: bool) -> &'static str {
-    if on {
-        "On"
-    } else {
-        "Off"
-    }
+    if on { "On" } else { "Off" }
 }
 
 /// `kind`'s value in `config` as a row shows it; empty for a row with none.

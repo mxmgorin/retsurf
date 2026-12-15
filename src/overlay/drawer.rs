@@ -1588,9 +1588,11 @@ mod tests {
             },
             &AppConfig::default(),
         );
-        assert!(!entries_of(&panel)
-            .iter()
-            .any(|r| matches!(r, Entry::Options(_))));
+        assert!(
+            !entries_of(&panel)
+                .iter()
+                .any(|r| matches!(r, Entry::Options(_)))
+        );
         assert_eq!(panel.bookmark_id(), None);
     }
 

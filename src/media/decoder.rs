@@ -15,8 +15,8 @@ use rubato::{Async, FixedAsync, PolynomialDegree, Resampler};
 use servo_media::audio::decoder::{
     AudioDecoder, AudioDecoderCallbacks, AudioDecoderError, AudioDecoderOptions,
 };
-use symphonia::core::codecs::audio::AudioDecoderOptions as SymphoniaOptions;
 use symphonia::core::codecs::CodecParameters;
+use symphonia::core::codecs::audio::AudioDecoderOptions as SymphoniaOptions;
 use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, TrackType};

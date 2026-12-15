@@ -10,7 +10,7 @@
 //! directory is the user's own choice and is left empty.
 
 use crate::config::token_enum::token_enum;
-use crate::config::{overlay, HomeSort};
+use crate::config::{HomeSort, overlay};
 use crate::data::clock;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -851,9 +851,11 @@ mod tests {
         assert_eq!(bookmark.tags, ["roguelike"]);
         assert_eq!(bookmark.launch, Launch::Game);
         assert_eq!(bookmark.last_opened, 1_760_805_997);
-        assert!(bookmark.settings["game_mode"]
-            .as_table()
-            .is_some_and(|t| t.contains_key("view")));
+        assert!(
+            bookmark.settings["game_mode"]
+                .as_table()
+                .is_some_and(|t| t.contains_key("view"))
+        );
         assert!(bookmark.has_settings());
     }
 

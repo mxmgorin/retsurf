@@ -1,8 +1,8 @@
 //! The gamepad cursor: [`AppUi`] owns its position and linger timer; the router
 //! moves it, the render pass paints it via [`paint_cursor`].
 
-use super::theme::{self, Cursor, Icons, Shadows, Style};
 use super::AppUi;
+use super::theme::{self, Cursor, Icons, Shadows, Style};
 use crate::platform::window::AppWindow;
 use egui_sdl2::egui;
 use egui_sdl2::egui::Color32;

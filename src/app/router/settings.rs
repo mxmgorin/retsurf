@@ -1,8 +1,8 @@
 //! Input on the settings overlay.
 
 use super::ScreenInput;
-use crate::app::command::AppCommand;
 use crate::app::App;
+use crate::app::command::AppCommand;
 
 impl App {
     /// Act on a screen input while the settings have focus.

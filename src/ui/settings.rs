@@ -3,21 +3,21 @@
 //! section's rows.
 
 use super::keys;
-use super::panel::{self, center_selected, section_scroll, Tone, ROW_GAP, ROW_RADIUS, SIDES};
+use super::panel::{self, ROW_GAP, ROW_RADIUS, SIDES, Tone, center_selected, section_scroll};
 use super::svg::SvgTexture;
 use super::theme::{self, palette, text_size};
 use crate::app::command::{AppCommand, SettingsAction};
 use crate::config::FaceLabels;
 use crate::data::downloads::format_size;
 use crate::overlay::settings::{
-    AboutLink, Door, EngineAction, EngineRow, EngineTitle, Kind, Settings, SettingsSection,
-    RESET_ROWS,
+    AboutLink, Door, EngineAction, EngineRow, EngineTitle, Kind, RESET_ROWS, Settings,
+    SettingsSection,
 };
 use crate::update::{Offer, UpdateState};
 use egui_phosphor::bold;
 use egui_sdl2::egui;
-use inputbind::editor::{Bound, Row};
 use inputbind::Action as _;
+use inputbind::editor::{Bound, Row};
 
 /// The reset rows, in the order the Controls list counts them.
 const RESETS: [&str; RESET_ROWS] = ["Restore gamepad defaults", "Restore keyboard defaults"];

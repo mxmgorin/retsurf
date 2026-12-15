@@ -7,7 +7,7 @@
 //! same screen scoped to it.
 
 use crate::event::game::input_map::{
-    Dir, KeyMods, Side, KEY_PREFIX, LAYER_PREFIX, PAD_PREFIX, STICK_PREFIX,
+    Dir, KEY_PREFIX, KeyMods, LAYER_PREFIX, PAD_PREFIX, STICK_PREFIX, Side,
 };
 use inputbind::{KeyGesture, Mods, Pad, PadGesture};
 
@@ -1642,9 +1642,10 @@ mod tests {
                 Slot::Button(Pad::R2)
             ))
         );
-        assert!(edit
-            .kinds(&Slot::Button(Pad::R2))
-            .ends_with(&[Kind::Remove]));
+        assert!(
+            edit.kinds(&Slot::Button(Pad::R2))
+                .ends_with(&[Kind::Remove])
+        );
         edit.close_kinds();
         edit.open_kinds_for(Slot::Button(Pad::B));
         assert!(!edit.kinds(&Slot::Button(Pad::B)).contains(&Kind::Remove));

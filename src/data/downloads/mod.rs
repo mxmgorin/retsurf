@@ -33,8 +33,8 @@ pub struct BlobDownload {
     pub bytes: Result<Vec<u8>, String>,
 }
 use crate::event::user::UserEventSender;
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 /// Lifecycle of one download.
 pub enum State {

@@ -9,7 +9,7 @@
 
 use euclid::default::Size2D;
 use std::cell::{Cell, RefCell};
-use std::ffi::{c_char, c_void, CStr};
+use std::ffi::{CStr, c_char, c_void};
 use std::mem;
 #[cfg(target_os = "android")]
 use surfman::hardware_buffer::context::NativeContext;
@@ -368,7 +368,7 @@ fn required_egl_symbol(
 /// `name` from the libEGL SDL already loaded; never loads one itself.
 #[cfg(target_os = "linux")]
 fn libegl_symbol(name: &str) -> Option<*const c_void> {
-    use std::ffi::{c_int, CString};
+    use std::ffi::{CString, c_int};
     use std::sync::OnceLock;
 
     /// `dlfcn.h` flags.

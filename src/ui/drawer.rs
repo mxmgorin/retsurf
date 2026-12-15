@@ -13,10 +13,10 @@ use crate::ui::favicon::PageIcons;
 use crate::ui::hub;
 use crate::ui::keys::{self, BUTTON_HINT_FONT};
 use crate::ui::panel::{
-    self, center_selected, Lead, RowIcon, Tone, Trail, DIVIDER_H, EPSILON, ROW_GAP, ROW_H,
-    ROW_RADIUS,
+    self, DIVIDER_H, EPSILON, Lead, ROW_GAP, ROW_H, ROW_RADIUS, RowIcon, Tone, Trail,
+    center_selected,
 };
-use crate::ui::theme::{self, palette, text_size, ROW_FONT};
+use crate::ui::theme::{self, ROW_FONT, palette, text_size};
 use egui_phosphor::{bold, fill};
 use egui_sdl2::egui;
 

@@ -1,11 +1,11 @@
 //! Shared chrome for the Hub and settings overlays: panel metrics, the pinned
 //! frame with its close button, the section bar, the bounded section scroll.
 
-use super::keys::{centered_button_hints, ButtonHint, BUTTON_HINT_FONT};
+use super::keys::{BUTTON_HINT_FONT, ButtonHint, centered_button_hints};
 use super::mark::{self, Mark};
 use super::theme::{
-    corner, frame_box, icon_fill, ink, mark_divider, palette, style, text_size, Switch, ICON_SIZE,
-    ROW_FONT,
+    ICON_SIZE, ROW_FONT, Switch, corner, frame_box, icon_fill, ink, mark_divider, palette, style,
+    text_size,
 };
 use egui_sdl2::egui;
 use egui_sdl2::egui::AtomExt as _;

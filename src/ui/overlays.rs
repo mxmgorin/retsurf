@@ -2,7 +2,7 @@
 //! on, OSK input routing, and the per-overlay passthroughs (Hub, settings,
 //! Home, hints) the router and app drive.
 
-use super::{settings, AppUi, OskField};
+use super::{AppUi, OskField, settings};
 use crate::{
     app::command::{AppCommand, SettingsAction},
     browser::AppBrowser,

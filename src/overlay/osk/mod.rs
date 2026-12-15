@@ -14,7 +14,7 @@ use crate::browser::{AppBrowser, BrowserCommand};
 use crate::config::{Face, OskConfig, OskStyle, PadLayout};
 use crate::event::sdl2_servo::{char_keyboard_event, code_for_named, named_keyboard_event};
 use keyboard_types::{Code, NamedKey};
-use layout::{Layout, LayoutDef, LAYOUTS, NAMED_KEYS};
+use layout::{LAYOUTS, Layout, LayoutDef, NAMED_KEYS};
 use std::cell::OnceCell;
 use std::str::FromStr;
 use wheel::Wheel;
@@ -26,8 +26,8 @@ pub mod wheel;
 
 pub use edit::Edit;
 
-pub use layout::Key;
 use Key::*;
+pub use layout::Key;
 
 /// Where typed input goes: the egui address bar, a borrowed edit buffer, or the
 /// page's focused element (via Servo keyboard events). Picked per command by
@@ -774,11 +774,12 @@ mod tests {
         assert!(!chars.iter().any(|key| matches!(key, Named { .. })));
 
         osk.toggle_named();
-        assert!(osk
-            .keys()
-            .iter()
-            .flatten()
-            .any(|key| matches!(key, Named { .. })));
+        assert!(
+            osk.keys()
+                .iter()
+                .flatten()
+                .any(|key| matches!(key, Named { .. }))
+        );
         assert!(osk.keys().iter().flatten().any(|key| *key == Fn));
 
         osk.toggle_named();

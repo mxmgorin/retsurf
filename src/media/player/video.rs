@@ -10,20 +10,20 @@ use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::Duration;
 
+use openh264::OpenH264API;
 use openh264::decoder::{DecodedYUV, Decoder, DecoderConfig, Flush};
 use openh264::formats::YUVSource;
-use openh264::OpenH264API;
 use servo_malloc_size_of::{MallocConditionalSizeOf, MallocSizeOf, MallocSizeOfOps};
-use servo_media::player::video::{Buffer, VideoFrame, VideoFrameData, VideoFrameRenderer};
 use servo_media::player::PlayerEvent;
-use yuv::{yuv420_to_bgra, YuvPlanarImage, YuvRange, YuvStandardMatrix};
+use servo_media::player::video::{Buffer, VideoFrame, VideoFrameData, VideoFrameRenderer};
+use yuv::{YuvPlanarImage, YuvRange, YuvStandardMatrix, yuv420_to_bgra};
 
-use super::shared::POSITION_EVENT_SECONDS;
 use super::Shared;
+use super::shared::POSITION_EVENT_SECONDS;
 
 /// Compressed packets buffered ahead of the decoder; the demux thread's send
 /// blocking on a full channel is the video-only pacing. Sized to hold a whole

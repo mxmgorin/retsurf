@@ -1,5 +1,5 @@
 use crate::config::DisplayConfig;
-use egui_sdl2::{egui, EventResponse};
+use egui_sdl2::{EventResponse, egui};
 use sdl2::video::WindowBuilder;
 use sdl2::{Sdl, VideoSubsystem};
 use servo::RenderingContext;

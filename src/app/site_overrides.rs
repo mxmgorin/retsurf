@@ -3,7 +3,7 @@
 //! [`overlay::SITE_KEYS`], which are kept aside so the config in force can be
 //! split back into the two.
 
-use crate::config::{overlay, AppConfig};
+use crate::config::{AppConfig, overlay};
 use toml::Table;
 
 /// What names a bookmark's overrides in a log line.

@@ -8,7 +8,7 @@
 use jni::objects::{JObject, JString};
 use jni::signature::MethodSignature;
 use jni::strings::JNIStr;
-use jni::{jni_sig, jni_str, Env, EnvUnowned, JValue, JValueOwned, Outcome};
+use jni::{Env, EnvUnowned, JValue, JValueOwned, Outcome, jni_sig, jni_str};
 use log::{Log, Metadata, Record};
 use std::ffi::c_void;
 

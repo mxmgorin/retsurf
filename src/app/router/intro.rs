@@ -1,8 +1,8 @@
 //! Input on the intro's cards.
 
 use super::ScreenInput;
-use crate::app::command::{AppCommand, IntroAction};
 use crate::app::App;
+use crate::app::command::{AppCommand, IntroAction};
 
 impl App {
     /// Act on a screen input while the intro has focus.

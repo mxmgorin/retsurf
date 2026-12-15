@@ -5,8 +5,8 @@
 
 use super::{Draft, Settings};
 use crate::event::bindings::{self, Action, REQUIRED};
-use inputbind::editor::{validate, Refusal, Row, Source};
 use inputbind::Action as _;
+use inputbind::editor::{Refusal, Row, Source, validate};
 
 /// Restore the gamepad / keyboard defaults.
 pub const RESET_ROWS: usize = 2;

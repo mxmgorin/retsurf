@@ -11,12 +11,12 @@
 //! on a tab switch without a reload.
 
 use super::super::{App, AppCommand};
-use crate::config::{js_preset, overlay, AppConfig, HomeSort};
+use crate::config::{AppConfig, HomeSort, js_preset, overlay};
 use crate::data::bookmarks::{self, Launch};
 use crate::overlay::drawer::{Drawer, Entry, HomeTile, OptionsRow, OptionsText};
 use crate::overlay::osk::OskCommand;
 use crate::overlay::settings::{self, Kind};
-use crate::ui::{bookmark_label, Toast};
+use crate::ui::{Toast, bookmark_label};
 use egui_phosphor::bold;
 
 /// The inputs the active tab's site is picked from; while none changes, neither

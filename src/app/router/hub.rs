@@ -1,8 +1,8 @@
 //! Input on the Hub.
 
 use super::ScreenInput;
-use crate::app::command::AppCommand;
 use crate::app::App;
+use crate::app::command::AppCommand;
 
 impl App {
     /// Act on a screen input while the Hub has focus.

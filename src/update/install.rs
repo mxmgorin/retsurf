@@ -6,7 +6,7 @@
 //! fully-written sibling over the target, so a running binary keeps its old
 //! inode and a crash mid-swap leaves the install wholly old or wholly new.
 
-use super::{publish, Kind, UpdateState};
+use super::{Kind, UpdateState, publish};
 use crate::event::user::UserEventSender;
 use sha2::{Digest, Sha256};
 use std::fs;

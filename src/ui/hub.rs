@@ -8,17 +8,17 @@ use super::keys;
 use super::labels;
 use super::mark::Mark;
 use super::panel::{
-    self, center_selected, section_scroll, Tone, ROW_GAP, ROW_H, ROW_RADIUS, SIDES,
+    self, ROW_GAP, ROW_H, ROW_RADIUS, SIDES, Tone, center_selected, section_scroll,
 };
 use super::tab_thumbs::TabThumbs;
-use super::theme::{self, palette, text_size, ROW_FONT};
+use super::theme::{self, ROW_FONT, palette, text_size};
 use super::toolbar::{ICON, SLOT};
 use crate::app::command::{AppCommand, HubAction};
 use crate::browser::HOME_URL;
 use crate::config::{FaceLabels, TabLayout};
 use crate::data::bookmarks::Launch;
 use crate::data::clock;
-use crate::data::downloads::{format_progress, format_size, State};
+use crate::data::downloads::{State, format_progress, format_size};
 use crate::data::session::TabInfo;
 use crate::overlay::hub::{Hub, Section};
 use egui_phosphor::{bold, fill};

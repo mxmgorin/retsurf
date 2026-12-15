@@ -15,8 +15,8 @@ use servo_media::audio::render_thread::{AudioRenderThreadMsg, SinkEosCallback};
 use servo_media::audio::sink::{AudioSink, AudioSinkError};
 use servo_media::streams::MediaSocket;
 
-use super::device::{lock, BUFFER_FRAMES, CHANNELS};
-use super::mixer::{self, mix_from, Attachment, MixSource};
+use super::device::{BUFFER_FRAMES, CHANNELS, lock};
+use super::mixer::{self, Attachment, MixSource, mix_from};
 
 /// Queue depth ahead of the device: the render thread idles above this mark and is
 /// woken below it. Four device buffers (~93 ms) rides out a slow render pass.

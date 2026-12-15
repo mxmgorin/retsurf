@@ -1,8 +1,8 @@
 //! Input on a modal page prompt.
 
 use super::ScreenInput;
-use crate::app::command::{AppCommand, PromptAction};
 use crate::app::App;
+use crate::app::command::{AppCommand, PromptAction};
 
 impl App {
     /// Act on a screen input while a page prompt has focus.

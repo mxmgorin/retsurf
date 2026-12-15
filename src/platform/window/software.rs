@@ -1,12 +1,12 @@
-use super::{apply_feathering, build_window, set_window_icon, CompositeTiming, WindowBackend};
+use super::{CompositeTiming, WindowBackend, apply_feathering, build_window, set_window_icon};
 use crate::config::DisplayConfig;
-use crate::platform::render::{SwglRenderingContext, BYTES_PER_PIXEL};
-use egui_sdl2::{egui, EguiCanvas, EventResponse};
+use crate::platform::render::{BYTES_PER_PIXEL, SwglRenderingContext};
+use egui_sdl2::{EguiCanvas, EventResponse, egui};
+use sdl2::VideoSubsystem;
 use sdl2::pixels::{Color, PixelFormatEnum};
 use sdl2::rect::Rect;
 use sdl2::render::{BlendMode, Canvas, Texture, WindowCanvas};
 use sdl2::surface::{Surface, SurfaceContext};
-use sdl2::VideoSubsystem;
 use servo::RenderingContext;
 use std::rc::Rc;
 use std::time::{Duration, Instant};

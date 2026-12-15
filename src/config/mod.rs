@@ -349,7 +349,7 @@ fn fix_usize(name: &str, v: &mut usize, b: bounds::IntBounds) {
 
 #[cfg(test)]
 mod tests {
-    use super::{shaders, AppConfig, Channel, MemoryProfile, Scaling, StickRole, ToolbarPosition};
+    use super::{AppConfig, Channel, MemoryProfile, Scaling, StickRole, ToolbarPosition, shaders};
 
     // Per-variant round-trips live in each `token_enum!` invocation's own
     // generated test; this only covers what the macro cannot know.

@@ -447,10 +447,12 @@ mod tests {
         settings.move_sel(-1, 0);
         settings.engines_activate();
         assert_eq!(screen(&settings).0, EngineTitle::List);
-        assert!(browser(&settings)
-            .search_engines
-            .iter()
-            .all(|e| e.name != "DuckDuckGo"));
+        assert!(
+            browser(&settings)
+                .search_engines
+                .iter()
+                .all(|e| e.name != "DuckDuckGo")
+        );
     }
 
     #[test]
@@ -461,9 +463,10 @@ mod tests {
         settings.move_sel(1, 0);
         settings.engines_activate();
         let (_, rows) = screen(&settings);
-        assert!(rows
-            .iter()
-            .all(|row| !matches!(row, EngineRow::Take(EngineAction::Delete, _))));
+        assert!(
+            rows.iter()
+                .all(|row| !matches!(row, EngineRow::Take(EngineAction::Delete, _)))
+        );
     }
 
     #[test]

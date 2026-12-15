@@ -1,6 +1,6 @@
-use super::game::input_map::{Side, STICK_PREFIX};
+use super::game::input_map::{STICK_PREFIX, Side};
 use super::game::mode::GameInput;
-use super::game::{GameMode, DEFAULT_EXIT};
+use super::game::{DEFAULT_EXIT, GameMode};
 use super::gamepad::Gamepad;
 use super::gamepad_api;
 use super::key_names;
@@ -17,7 +17,7 @@ use crate::{
     platform::window::AppWindow,
     ui::{AppUi, Focus},
 };
-use inputbind::sdl::{axis_value, is_modifier, key_code, key_name, mods_for, trigger_of, Keymap};
+use inputbind::sdl::{Keymap, axis_value, is_modifier, key_code, key_name, mods_for, trigger_of};
 use inputbind::{Bindings, Capture, Captured, Pad, PadGesture, Store, Tick};
 use sdl2::controller::Axis;
 use sdl2::event::Event;

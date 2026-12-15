@@ -1,11 +1,11 @@
 //! The toolbar (top or bottom, per the display config): navigation buttons, the
 //! address bar, bookmark toggle, and the chips that jump into Hub sections.
 
+use super::OskCaret;
 use super::download_chip::Chip;
 use super::mark::{Mark, RING_R};
-use super::search_picker::{search_button, SearchEngines};
+use super::search_picker::{SearchEngines, search_button};
 use super::theme;
-use super::OskCaret;
 use crate::app::command::{AppCommand, DrawerAction, HubAction};
 use crate::browser::{BrowserCommand, BrowserState};
 use crate::config::ToolbarPosition;

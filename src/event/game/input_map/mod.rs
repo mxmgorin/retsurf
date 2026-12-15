@@ -10,8 +10,8 @@ mod store;
 pub use raw::{KeyMods, RawTarget};
 pub use store::{built_in, load_all, new_id, pick};
 
-use inputbind::sdl::KeyNames;
 use inputbind::Pad;
+use inputbind::sdl::KeyNames;
 use keyboard_types::{Code, Key, Modifiers};
 use raw::RawInputMap;
 use std::collections::BTreeMap;
@@ -527,7 +527,7 @@ impl InputMap {
 
 #[cfg(test)]
 mod tests {
-    use super::store::{parse_built_in, BUILT_IN};
+    use super::store::{BUILT_IN, parse_built_in};
     use super::*;
     use crate::event::test_key_names;
     use keyboard_types::NamedKey;

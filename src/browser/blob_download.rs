@@ -4,8 +4,8 @@
 //! and the entries come back over `evaluate_javascript`: in-page bytes
 //! (`blob:`/`data:`) arrive whole, `a[download]` http(s) links as URLs to fetch.
 
-use super::{delegate, AppBrowser};
-use crate::data::downloads::{sanitize_filename, BlobDownload, DownloadRequest};
+use super::{AppBrowser, delegate};
+use crate::data::downloads::{BlobDownload, DownloadRequest, sanitize_filename};
 use base64::Engine;
 use serde::Deserialize;
 use std::sync::LazyLock;

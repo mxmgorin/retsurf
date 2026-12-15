@@ -3,8 +3,8 @@
 //! one replaces whatever is up. Every toast is a pill at the bottom centre: an
 //! icon, then words and key caps, fading out at the end of its time.
 
-use super::theme::{corner, palette, text_size, ROW_FONT};
 use super::AppUi;
+use super::theme::{ROW_FONT, corner, palette, text_size};
 use crate::browser::BrowserToast;
 use crate::config::ToolbarPosition;
 use egui_phosphor::bold;

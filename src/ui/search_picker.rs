@@ -2,7 +2,7 @@
 //! Home's field as a button that opens the engine list beside it.
 
 use super::panel::ROW_H;
-use super::theme::{palette, text_size, ROW_FONT};
+use super::theme::{ROW_FONT, palette, text_size};
 use crate::app::command::AppCommand;
 use crate::config::BrowserConfig;
 use egui_sdl2::egui;

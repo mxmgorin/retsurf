@@ -6,7 +6,7 @@
 use crate::{
     browser::memory,
     config::{
-        self, js_preset::JsPreset, BrowserConfig, ExperimentalConfig, PageTheme, PerformanceConfig,
+        self, BrowserConfig, ExperimentalConfig, PageTheme, PerformanceConfig, js_preset::JsPreset,
     },
 };
 

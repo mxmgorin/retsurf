@@ -6,8 +6,8 @@
 use super::drawer::drawer_icon;
 use super::game::mode::key_caps;
 use super::keys::{self, BUTTON_HINT_FONT};
-use super::panel::{self, Lead, RowIcon, Tone, Trail, ROW_H};
-use super::theme::{self, palette, text_size, ROW_FONT};
+use super::panel::{self, Lead, ROW_H, RowIcon, Tone, Trail};
+use super::theme::{self, ROW_FONT, palette, text_size};
 use super::update_notice::{BUTTON, CARD_W, HEADER_ICON_SIZE, SCREEN_MARGIN, TITLE_FONT};
 use crate::app::command::{AppCommand, IntroAction};
 use crate::config::{Face, FaceLabels, PadLayout};

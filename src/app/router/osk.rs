@@ -1,8 +1,8 @@
 //! Input on the on-screen keyboard.
 
 use super::ScreenInput;
-use crate::app::command::AppCommand;
 use crate::app::App;
+use crate::app::command::AppCommand;
 use crate::overlay::osk::{OskCommand, PadInput};
 use crate::ui::Focus;
 

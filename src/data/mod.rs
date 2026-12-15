@@ -13,7 +13,7 @@ pub mod session;
 
 use crate::config;
 use crate::data::list::ListCursor;
-use serde::{de::DeserializeOwned, Serialize};
+use serde::{Serialize, de::DeserializeOwned};
 
 /// Full path of a data file (`<file>`) in the user data dir.
 pub(super) fn data_path(file: &str) -> String {

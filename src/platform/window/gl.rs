@@ -1,11 +1,11 @@
-use super::{apply_feathering, build_window, set_window_icon, CompositeTiming, WindowBackend};
+use super::{CompositeTiming, WindowBackend, apply_feathering, build_window, set_window_icon};
 use crate::config::DisplayConfig;
 use crate::platform::render::SdlRenderingContext;
-use egui_sdl2::{egui, EguiGlow, EventResponse};
+use egui_sdl2::{EguiGlow, EventResponse, egui};
 use gleam::gl::Gl;
+use sdl2::VideoSubsystem;
 use sdl2::sys;
 use sdl2::video::GLContext;
-use sdl2::VideoSubsystem;
 use servo::RenderingContext;
 use std::rc::Rc;
 use std::sync::Arc;

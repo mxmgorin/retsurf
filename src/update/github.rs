@@ -1,7 +1,7 @@
 //! The GitHub "latest release" query: one blocking `ureq` GET, parsed with
 //! `serde_json`, compared against `CARGO_PKG_VERSION` with `semver`.
 
-use super::{Offer, UpdateState, REPO};
+use super::{Offer, REPO, UpdateState};
 use serde::Deserialize;
 
 /// The tag `.github/workflows/nightly.yml` force-moves to the commit it builds.

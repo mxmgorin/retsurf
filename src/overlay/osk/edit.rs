@@ -2,7 +2,7 @@
 //! chrome's own fields keep the selection here, as an anchor beside the caret;
 //! a page field keeps its own, so the page gets the keys a desktop would send.
 
-use super::{byte_at, caret_field, Osk, OskTarget};
+use super::{Osk, OskTarget, byte_at, caret_field};
 use crate::browser::AppBrowser;
 use crate::event::sdl2_servo::{code_for_char, key_event};
 use keyboard_types::{Code, Key, Modifiers, NamedKey};

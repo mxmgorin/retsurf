@@ -8,7 +8,7 @@ use servo_malloc_size_of::{MallocSizeOf, MallocSizeOfOps};
 use servo_media::player::PlayerEvent;
 
 use crate::media::device::CHANNELS;
-use crate::media::mixer::{mix_from, MixSource};
+use crate::media::mixer::{MixSource, mix_from};
 
 /// `push_data` refuses bytes past this much buffered input; the element cancels
 /// the fetch and the decoder requests a refetch when it runs dry. Bounds what a

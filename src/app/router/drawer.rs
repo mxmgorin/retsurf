@@ -1,8 +1,8 @@
 //! Input on a drawer.
 
 use super::ScreenInput;
-use crate::app::command::{AppCommand, DrawerAction};
 use crate::app::App;
+use crate::app::command::{AppCommand, DrawerAction};
 
 impl App {
     /// Act on a screen input while a drawer has focus.

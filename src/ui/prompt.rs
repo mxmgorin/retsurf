@@ -3,12 +3,12 @@
 //! `prompt` dialogs, drawn as a centered panel above everything else with the
 //! page dimmed behind it.
 
+use super::OskCaret;
 use super::keys;
 use super::theme::{self, palette};
-use super::OskCaret;
 use crate::app::command::{AppCommand, PromptAction};
 use crate::config::FaceLabels;
-use crate::overlay::prompt::{select_rows, Prompt, SelectRow};
+use crate::overlay::prompt::{Prompt, SelectRow, select_rows};
 use egui_phosphor::bold;
 use egui_sdl2::egui;
 use servo::{EmbedderControl, SelectElement, SelectElementOption, SimpleDialog};

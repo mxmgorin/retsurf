@@ -6,8 +6,8 @@
 //! recommended on a handheld.
 
 use crate::config::PageTheme;
-use servo::user_contents::UserStyleSheet;
 use servo::UserContentManager;
+use servo::user_contents::UserStyleSheet;
 use std::rc::Rc;
 
 /// The page theme's stylesheets, built once and attached or detached as the

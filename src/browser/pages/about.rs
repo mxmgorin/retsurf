@@ -2,7 +2,7 @@
 //! the build and its components, the source link, the NOTICE, the README's
 //! Credits list and the full GPL text.
 
-use crate::overlay::settings::{about_info, NOTICE};
+use crate::overlay::settings::{NOTICE, about_info};
 
 /// The internal URL the page lives at.
 pub const ABOUT_URL: &str = "retsurf:about";
