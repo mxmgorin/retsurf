@@ -1,4 +1,4 @@
-//! The debug memory overlay (`[debug] memory_overlay`): a small corner panel
+//! The debug memory overlay (`[debug] memory_use`): a small corner panel
 //! showing Servo's live memory report rolled up by subsystem, so RAM use
 //! (image-cache, layout, JS, ...) can be read off on a target device. Off by
 //! default. The report is requested from the main loop and aggregated here;

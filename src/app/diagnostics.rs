@@ -9,7 +9,7 @@ use crate::platform::window::AppWindow;
 use crate::ui::AppUi;
 use std::time::{Duration, Instant};
 
-/// How often the debug memory overlay (`[debug] memory_overlay`) refreshes its
+/// How often the debug memory overlay (`[debug] memory_use`) refreshes its
 /// figures by asking Servo for a new report.
 const MEMORY_REPORT_INTERVAL: Duration = Duration::from_secs(1);
 

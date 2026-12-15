@@ -1,15 +1,14 @@
-//! Android glue that has no SDL API of its own: the log mirrored to a file, the
-//! system share sheet, and finished downloads handed to the shared Downloads and
-//! opened with the system's apps. The Java half lives in `RetsurfActivity`. The
-//! share sheet is reached by SDL's user-message channel, whose command ids must
-//! match on both sides; the downloads by JNI calls on the calling thread, which
-//! answer where the file went or whether an app opened it.
+//! Android glue that has no SDL API of its own: the system share sheet, and
+//! finished downloads handed to the shared Downloads and opened with the
+//! system's apps. The Java half lives in `RetsurfActivity`. The share sheet is
+//! reached by SDL's user-message channel, whose command ids must match on both
+//! sides; the downloads by JNI calls on the calling thread, which answer where
+//! the file went or whether an app opened it.
 
 use jni::objects::{JObject, JString};
 use jni::signature::MethodSignature;
 use jni::strings::JNIStr;
 use jni::{Env, EnvUnowned, JValue, JValueOwned, Outcome, jni_sig, jni_str};
-use log::{Log, Metadata, Record};
 use std::ffi::c_void;
 
 /// SDL's `COMMAND_USER`: message ids from here up are the app's.
@@ -108,31 +107,5 @@ fn call_activity<T>(
         Outcome::Ok(value) => Ok(value),
         Outcome::Err(e) => Err(e.to_string()),
         Outcome::Panic(_) => Err("panicked".to_string()),
-    }
-}
-
-/// A logger writing each record to logcat and, when one could be opened, a file.
-pub struct LogTee {
-    pub logcat: android_logger::AndroidLogger,
-    pub file: Option<env_logger::Logger>,
-}
-
-impl Log for LogTee {
-    fn enabled(&self, metadata: &Metadata) -> bool {
-        self.logcat.enabled(metadata)
-    }
-
-    fn log(&self, record: &Record) {
-        self.logcat.log(record);
-        if let Some(file) = &self.file {
-            file.log(record);
-        }
-    }
-
-    fn flush(&self) {
-        self.logcat.flush();
-        if let Some(file) = &self.file {
-            file.flush();
-        }
     }
 }

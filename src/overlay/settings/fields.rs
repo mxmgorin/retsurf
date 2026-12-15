@@ -8,9 +8,9 @@ use super::SettingsSection;
 use crate::browser::memory;
 use crate::config::{
     AppConfig, Brand, Channel, CornerMode, CursorMode, DrawerOpacity, ExperimentalPreset,
-    HomeLayout, HomeSearch, HomeSize, HomeSort, MemoryProfile, OskStyle, PadLayout, PageIconMode,
-    PageTheme, Scaling, SelectionMode, ShaderResolution, StickRole, TabCap, TabLayout,
-    TextureFilter, TextureLimit, ToolbarPosition, bounds, js_preset,
+    HomeLayout, HomeSearch, HomeSize, HomeSort, LogLevel, MemoryProfile, MemoryUse, OskStyle,
+    PadLayout, PageIconMode, PageTheme, Scaling, SelectionMode, ShaderResolution, StickRole,
+    TabCap, TabLayout, TextureFilter, TextureLimit, ToolbarPosition, bounds, js_preset,
 };
 use crate::overlay::drawer::Modes;
 use crate::platform::render::shaders;
@@ -201,9 +201,8 @@ pub enum Task {
     /// Every settings row and the control bindings back to how they ship. The
     /// user's own content is [`Task::ClearData`]'s business.
     RestoreDefaults,
-    /// Hand the log files to the system share sheet.
-    #[cfg(target_os = "android")]
-    ShareLogs,
+    /// Show the log files: the system share sheet on Android, their folder elsewhere.
+    Logs,
 }
 
 impl Task {
@@ -212,8 +211,8 @@ impl Task {
         match self {
             Task::ClearData => "Clear",
             Task::RestoreDefaults => "Restore",
-            #[cfg(target_os = "android")]
-            Task::ShareLogs => "Share",
+            Task::Logs if cfg!(target_os = "android") => "Share",
+            Task::Logs => "Open",
         }
     }
 
@@ -221,8 +220,7 @@ impl Task {
     pub fn needs_confirm(self) -> bool {
         match self {
             Task::ClearData | Task::RestoreDefaults => true,
-            #[cfg(target_os = "android")]
-            Task::ShareLogs => false,
+            Task::Logs => false,
         }
     }
 }
@@ -240,8 +238,8 @@ pub struct Field {
     pub quick: Option<Modes>,
     /// The quick row's label, where `label` leans on its sub-header.
     quick_label: Option<&'static str>,
-    /// Shown only where the page draws through shaders.
-    shaders: bool,
+    /// Shown only where this holds.
+    shown_if: Option<fn() -> bool>,
 }
 
 impl Field {
@@ -250,13 +248,13 @@ impl Field {
         self
     }
 
-    const fn shaders(mut self) -> Self {
-        self.shaders = true;
+    const fn shown_if(mut self, when: fn() -> bool) -> Self {
+        self.shown_if = Some(when);
         self
     }
 
     pub fn shown(&self) -> bool {
-        !self.shaders || crate::platform::window::page_shaders()
+        self.shown_if.is_none_or(|when| when())
     }
 
     const fn quick_as(mut self, modes: Modes, label: &'static str) -> Self {
@@ -690,7 +688,7 @@ const fn f(
         restart,
         quick: None,
         quick_label: None,
-        shaders: false,
+        shown_if: None,
     }
 }
 
@@ -778,7 +776,7 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::GameMode, "",            "Input map",              Kind::Door { door: Door::InputMaps }, false),
 
     f(S::GameMode, "Picture",     "Scaling",                choice!(game_mode.view.scaling: Scaling), false).quick(Modes::Game),
-    f(S::GameMode, "Picture",     "Shader",                 SHADER, false).shaders().quick(Modes::Game),
+    f(S::GameMode, "Picture",     "Shader",                 SHADER, false).shown_if(crate::platform::window::page_shaders).quick(Modes::Game),
     f(S::GameMode, "Picture",     "Shader resolution",      choice!(game_mode.view.shader_resolution: ShaderResolution), false).quick(Modes::Game),
     f(S::GameMode, "Picture",     "Cursor",                 flag!(game_mode.view.cursor), false).quick(Modes::Game),
 
@@ -821,10 +819,9 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::System,   "Data",        "Clear browsing data",    Kind::Action { task: Task::ClearData }, false),
     f(S::System,   "Updates",     "Update channel",         choice!(update.channel: Channel), false),
     f(S::System,   "Updates",     "Auto-check on startup",  flag!(update.auto_check), false),
-    f(S::System,   "Diagnostics", "Memory overlay",         flag!(debug.memory_overlay), false),
-    f(S::System,   "Diagnostics", "Memory to log",          flag!(debug.memory_log), false),
-    #[cfg(target_os = "android")]
-    f(S::System,   "Diagnostics", "Logs",                   Kind::Action { task: Task::ShareLogs }, false),
+    f(S::System,   "Diagnostics", "Log level",              choice!(debug.log_level: LogLevel), false),
+    f(S::System,   "Diagnostics", "Logs",                   Kind::Action { task: Task::Logs }, false).shown_if(crate::logging::has_file),
+    f(S::System,   "Diagnostics", "Memory use",             choice!(debug.memory_use: MemoryUse), false),
     // Last row: it rewrites every other one.
     f(S::System,   "Reset",       "Restore all defaults",   Kind::Action { task: Task::RestoreDefaults }, true),
 ];

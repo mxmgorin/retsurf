@@ -66,10 +66,4 @@ body:
     attributes:
       label: Logs
       description: |
-        Drag the files here, or paste the relevant part.
-
-        - PortMaster: `log.txt` in the retsurf port folder.
-        - OnionOS / Allium: `log.txt` in `App/Retsurf/` or `Apps/Retsurf.pak/`.
-        - Android: Settings > System > Diagnostics > Logs > Share.
-
-        After a crash, also attach `retsurf-panic.log`.
+        Drag the files here, or paste the relevant part. [Where they are](https://github.com/mxmgorin/retsurf/blob/main/docs/CONFIGURATION.md#logs); after a crash, attach the run before's too.

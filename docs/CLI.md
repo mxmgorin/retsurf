@@ -43,10 +43,9 @@ invalid bookmark or an unknown option prints the usage and exits with status 64.
 | `RETSURF_CONFIG` | — | Config file path |
 | `RETSURF_DATA_DIR` | — | User data dir |
 | `RETSURF_DOWNLOAD_DIR` | — | Download folder; `[downloads] dir` still wins |
-| `RETSURF_LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug` or `trace` |
+| `RETSURF_LOG_LEVEL` | — | `error`, `warn`, `info`, `debug` or `trace`, engine included; overrides `[debug] log_level` |
 | `RETSURF_LOG_STYLE` | `always` | Log colors: `always`, `auto` or `never` |
-| `RETSURF_LOG_FILE` | — | Write the log to this file |
-| `RETSURF_PANIC_FILE` | `retsurf-panic.log` | Where a panic's message and backtrace go |
+| `RETSURF_LOG_FILE` | `retsurf.log` in the data dir | Log file; `-` for none |
 | `RETSURF_GLES` | `1` | `0` uses desktop OpenGL (debugging) |
 | `RETSURF_SOFTWARE` | `0` | `1` forces CPU rendering |
 | `RETSURF_SCALE` | — | UI zoom in place of the fit to the screen; `[interface] scale` still applies |

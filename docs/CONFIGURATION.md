@@ -9,7 +9,7 @@ Controls and Game Mode input maps are in [Controls](CONTROLS.md), environment va
 [Command line](CLI.md#environment-variables).
 
 The data dir also holds history, bookmarks (`bookmarks/`), the saved session, site data
-(`servo/`) and caches (`cache/`, safe to delete).
+(`servo/`), caches (`cache/`, safe to delete) and the [logs](#logs).
 
 - **Settings > System > Clear browsing data** wipes history, cookies, site storage, the cache,
   the saved session and finished downloads, and closes the tabs. Bookmarks, settings and
@@ -209,8 +209,8 @@ texture_filter = "smooth"
 cursor = true              # draw the pad cursor over the game; off for one that draws its own
 
 [debug]
-memory_overlay = false     # show the engine's memory use on screen
-memory_log = false         # log it every ten seconds
+log_level = "info"         # "error", "warn", "info" or "debug"
+memory_use = "off"         # the engine's memory use: "off", "screen", "log" (every ten seconds) or "both"
 frame_timing = false       # log the time per frame
 thread_cpu = false         # log CPU time per thread
 ```
@@ -339,3 +339,20 @@ appear from the second visit in a session.
 | `theme` | As the theme draws them: Modern in color, Retro in mono |
 | `color` | In their own colors |
 | `mono` | As pixel art in the color scheme's shades |
+
+## Logs
+
+| Platform | Log | The run before |
+|---|---|---|
+| Desktop | `retsurf.log` in the data dir; **Settings > System > Diagnostics > Logs** opens the folder | `retsurf.prev.log` |
+| Android | **Settings > System > Diagnostics > Logs** shares it | shared with it |
+| PortMaster | `log.txt` in the port folder | `log.prev.txt` |
+| OnionOS | `log.txt` in `App/Retsurf/` | `log.prev.txt` |
+| Allium | `log.txt` in `Apps/Retsurf.pak/` | `log.prev.txt` |
+| spruceOS | `log.txt` in `App/Retsurf/retsurf/`, or `App/RetsurfMini/` on a Miyoo Mini | `log.prev.txt` |
+| CrossMix-OS | `log.txt` in `Apps/Retsurf/retsurf/` | `log.prev.txt` |
+| NextUI, NX Redux | `log.txt` in `Tools/tg5040/Retsurf.pak/` | `log.prev.txt` |
+| Kindle | `log.txt` in `retsurf/` | `log.prev.txt` |
+
+**Settings > System > Diagnostics > Log level** sets how much they keep (`[debug] log_level`);
+`RETSURF_LOG_LEVEL` and `RETSURF_LOG_FILE` are in [Command line](CLI.md#environment-variables).

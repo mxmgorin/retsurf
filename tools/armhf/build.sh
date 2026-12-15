@@ -124,7 +124,7 @@ docker run --rm -i --network host \
     export PKG_CONFIG_LIBDIR="/opt/sysroot/usr/lib/$LIBDIR/pkgconfig"
     export CARGO_PROFILE_RELEASE_LTO="$LTO"
     export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
-    # No unwind tables; RETSURF_PANIC_FILE still logs a panic.
+    # No unwind tables; the panic hook still logs a panic.
     export CARGO_PROFILE_RELEASE_PANIC=abort
     # Size by default: most engine code is cold; Cargo.toml overrides the rasterizers.
     export CARGO_PROFILE_RELEASE_OPT_LEVEL="$OPT"

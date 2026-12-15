@@ -31,6 +31,8 @@ BIN="$GAMEDIR/$BINNAME"
 
 cd "$GAMEDIR"
 
+# A crashed run's log survives the relaunch.
+mv -f "$GAMEDIR/log.txt" "$GAMEDIR/log.prev.txt" 2>/dev/null
 > "$GAMEDIR/log.txt" && exec > >(tee "$GAMEDIR/log.txt") 2>&1
 
 # Marker file for `[performance] swap_tuning`; overrides the config.
@@ -62,7 +64,7 @@ export SDL_GAMECONTROLLERCONFIG="${RETSURF_GAMECONTROLLERCONFIG:-$sdl_controller
 
 export RETSURF_DATA_DIR="$GAMEDIR/data"
 export RETSURF_DOWNLOAD_DIR="$GAMEDIR/downloads"
-export RETSURF_PANIC_FILE="$GAMEDIR/retsurf-panic.log"
+export RETSURF_LOG_FILE=- # stderr goes to log.txt
 #export RETSURF_LOG_FILE="$GAMEDIR/retsurf.log"
 #export RETSURF_LOG_LEVEL=debug
 

@@ -100,7 +100,7 @@ jobs:
           CARGO_PROFILE_RELEASE_LTO: "fat"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
           # panic=abort drops the unwind tables for a smaller binary: a Servo
-          # worker's panic ends the process, but RETSURF_PANIC_FILE still logs it.
+          # worker's panic ends the process, but the panic hook still logs it.
           CARGO_PROFILE_RELEASE_PANIC: "abort"
         run: |
           set -eux

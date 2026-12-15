@@ -4,6 +4,8 @@
 # --inhibit-cache keeps the system's soft-float ld.so.cache out of the search.
 d=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$d/data/cache"
+# A crashed run's log survives the relaunch.
+mv -f "$d/log.txt" "$d/log.prev.txt" 2>/dev/null
 # Launched from a menu there is no terminal to read, so every run logs here.
 exec >"$d/log.txt" 2>&1
 sed "s#@GAMEDIR@#$d#" "$d/etc/fonts.conf.in" > "$d/data/fonts.conf"
@@ -11,7 +13,7 @@ sed "s#@GAMEDIR@#$d#" "$d/etc/fonts.conf.in" > "$d/data/fonts.conf"
 
 export HOME="$d" XDG_DATA_HOME="$d" XDG_CACHE_HOME="$d/data/cache"
 export RETSURF_DATA_DIR="$d/data" RETSURF_DOWNLOAD_DIR="$d/downloads"
-export RETSURF_PANIC_FILE="$d/retsurf-panic.log" RETSURF_SOFTWARE=1
+export RETSURF_LOG_FILE=- RETSURF_SOFTWARE=1 # stderr goes to log.txt
 export SSL_CERT_FILE="$d/etc/cacert.pem" FONTCONFIG_FILE="$d/data/fonts.conf"
 # FBInk draws the panel; SDL only hosts the window and the event loop.
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

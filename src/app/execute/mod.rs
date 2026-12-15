@@ -403,10 +403,10 @@ impl App {
             match task {
                 Task::ClearData => self.clear_browsing_data(),
                 Task::RestoreDefaults => self.restore_defaults(),
-                #[cfg(target_os = "android")]
-                Task::ShareLogs => {
-                    if !crate::platform::android::share_logs() {
-                        self.ui.toast(Toast::warn("Could not open the share sheet"));
+                Task::Logs => {
+                    if let Err(e) = crate::logging::reveal() {
+                        log::warn!("could not show the logs: {e}");
+                        self.ui.toast(Toast::warn("Could not open the logs"));
                     }
                 }
             }
@@ -548,10 +548,8 @@ impl App {
         self.ui.set_osk_style(self.config.osk.style);
         self.ui.set_pad_layout(self.config.controls.pad_layout);
         self.ui.hub.history_mut().set_config(&self.config.history);
-        self.ui.set_memory_debug(
-            self.config.debug.memory_overlay,
-            self.config.debug.memory_log,
-        );
+        self.ui.set_memory_use(self.config.debug.memory_use);
+        crate::logging::set_level(self.config.debug.log_level);
         self.ui.update.set_config(&self.config.update);
         self.browser.apply_config(&self.config);
         self.ui.hub.downloads.user_agent =

@@ -48,7 +48,7 @@ Everything writable stays inside the app folder, so removing it removes the lot:
 | `data/` | cookies, history, bookmarks, the ad-block cache |
 | `downloads/` | downloaded files |
 | `log.txt` | the last run |
-| `retsurf-panic.log` | written only if it crashes |
+| `log.prev.txt` | the run before |
 
 ## Credits
 

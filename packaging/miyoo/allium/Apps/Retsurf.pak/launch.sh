@@ -32,7 +32,7 @@ export XDG_DATA_HOME="$gamedir"
 export XDG_CACHE_HOME="$gamedir/data/cache"
 export RETSURF_DATA_DIR="$gamedir/data"
 export RETSURF_DOWNLOAD_DIR="$gamedir/downloads"
-export RETSURF_PANIC_FILE="$gamedir/retsurf-panic.log"
+export RETSURF_LOG_FILE=- # stderr goes to log.txt
 export RETSURF_SOFTWARE=1 # no GPU on the SSD202
 # The pad arrives as keys, and detection expects the driver name `mmiyoo`.
 export RETSURF_KEYMAP=miyoo
@@ -112,6 +112,8 @@ release_swap() {
   esac
 }
 
+# A crashed run's log survives the relaunch.
+mv -f "$gamedir/log.txt" "$gamedir/log.prev.txt" 2>/dev/null
 {
   echo "retsurf: clock = $clock ($(date -u))"
   echo "retsurf: swap = $swap_ready"

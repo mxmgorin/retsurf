@@ -22,7 +22,7 @@ public class LogProvider extends ContentProvider {
 
     /** The only names served, all in the data dir. */
     static final List<String> FILES =
-            Arrays.asList("retsurf.log", "retsurf.prev.log", "retsurf-panic.log");
+            Arrays.asList("retsurf.log", "retsurf.prev.log");
 
     static Uri uriFor(Context context, String name) {
         return new Uri.Builder()

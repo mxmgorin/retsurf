@@ -41,8 +41,8 @@ use crate::{
     app::command::AppCommand,
     browser::{AppBrowser, Favicon, effective_user_agent},
     config::{
-        AppConfig, Brand, FaceLabels, HomeConfig, HomeSearch, InterfaceConfig, PadLayout,
-        TabLayout, ToolbarPosition,
+        AppConfig, Brand, FaceLabels, HomeConfig, HomeSearch, InterfaceConfig, MemoryUse,
+        PadLayout, TabLayout, ToolbarPosition,
     },
     data::bookmarks::{self, Filter, Launch},
     data::session::TabInfo,
@@ -404,11 +404,8 @@ pub struct AppUi {
     pad_layout: PadLayout,
     /// Whether the last input came from the keyboard; picks the code alphabet.
     last_input_keyboard: bool,
-    /// Whether the debug memory overlay is enabled (`[debug] memory_overlay`).
-    memory_overlay: bool,
-    /// Whether the same report goes to the log (`[debug] memory_log`) — how a
-    /// handheld answers the question without covering its own screen.
-    memory_log: bool,
+    /// Where the memory report goes (`[debug] memory_use`).
+    memory_use: MemoryUse,
     /// The latest rolled-up memory report to draw, refreshed from the main loop.
     memory_summary: Option<memory::MemorySummary>,
 }
@@ -496,8 +493,7 @@ impl AppUi {
             button_hints: interface.button_hints,
             pad_layout: controls.pad_layout,
             last_input_keyboard: false,
-            memory_overlay: debug.memory_overlay,
-            memory_log: debug.memory_log,
+            memory_use: debug.memory_use,
             memory_summary: None,
         }
     }
@@ -506,14 +502,13 @@ impl AppUi {
     /// periodic requests.
     #[inline]
     pub fn memory_reports_wanted(&self) -> bool {
-        self.memory_overlay || self.memory_log
+        self.memory_use != MemoryUse::Off
     }
 
     /// Adopt edited diagnostics live. Clears the stale snapshot once nothing
     /// wants it, so it doesn't flash on the next enable.
-    pub fn set_memory_debug(&mut self, overlay: bool, to_log: bool) {
-        self.memory_overlay = overlay;
-        self.memory_log = to_log;
+    pub fn set_memory_use(&mut self, memory_use: MemoryUse) {
+        self.memory_use = memory_use;
         if !self.memory_reports_wanted() {
             self.memory_summary = None;
         }
@@ -524,9 +519,9 @@ impl AppUi {
         self.memory_summary = Some(memory::MemorySummary::from_report(report));
     }
 
-    /// Write the latest figures to the log, if `[debug] memory_log` asked for it.
+    /// Write the latest figures to the log, if `[debug] memory_use` asked for it.
     pub fn log_memory_summary(&self, ctx: &egui::Context, compose_bytes: usize) {
-        if let (true, Some(summary)) = (self.memory_log, &self.memory_summary) {
+        if let (true, Some(summary)) = (self.memory_use.in_log(), &self.memory_summary) {
             summary.log();
             memory::log_chrome(ctx, compose_bytes);
         }
@@ -1260,7 +1255,7 @@ impl AppUi {
 
                 // Drawn last so it sits above everything; non-interactive, so it
                 // never blocks input.
-                if self.memory_overlay
+                if self.memory_use.on_screen()
                     && let Some(summary) = &self.memory_summary
                 {
                     memory::add_memory(ctx, summary);

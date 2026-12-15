@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Log file on desktop: `retsurf.log` in the data directory, with the run before in `retsurf.prev.log`; Settings > System > Diagnostics > Logs opens their folder
+- Settings > System > Diagnostics > Log level (`[debug] log_level`)
+- `RETSURF_LOG_FILE=-` writes no log file
+- Handheld packages keep the run before's log as `log.prev.txt` next to `log.txt`
+
+### Changed
+
+- Panics go to the log; `retsurf-panic.log` and `RETSURF_PANIC_FILE` are gone
+- Settings > System > Diagnostics: Memory overlay and Memory to log are one Memory use row (`[debug] memory_use`); `memory_overlay` and `memory_log` are ignored
+
 ### Fixed
 
 - Scrolling with a touchscreen on desktop selected page text

@@ -44,7 +44,7 @@ pub use browser::{BrowserConfig, PageTheme};
 pub use controls::pad_layout::{Face, FaceLabels, FacePlaces, PadLayout};
 pub use controls::{ControlsConfig, StickRole};
 pub use data_saving::DataSavingConfig;
-pub use debug::DebugConfig;
+pub use debug::{DebugConfig, LogLevel, MemoryUse};
 pub use display::DisplayConfig;
 pub use downloads::DownloadsConfig;
 pub use experimental::{ExperimentalConfig, ExperimentalPreset};

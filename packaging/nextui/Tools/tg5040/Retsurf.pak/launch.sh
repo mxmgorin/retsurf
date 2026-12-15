@@ -4,6 +4,8 @@ gamedir=$(cd "$(dirname "$0")" && pwd)
 cd "$gamedir" || exit 1
 
 mkdir -p "$gamedir/data" "$gamedir/downloads"
+# A crashed run's log survives the relaunch.
+mv -f "$gamedir/log.txt" "$gamedir/log.prev.txt" 2>/dev/null
 : > "$gamedir/log.txt"
 
 bin=retsurf.aarch64
@@ -40,7 +42,7 @@ export HOME="$gamedir"
 export XDG_DATA_HOME="$gamedir"
 export RETSURF_DATA_DIR="$gamedir/data"
 export RETSURF_DOWNLOAD_DIR="$gamedir/downloads"
-export RETSURF_PANIC_FILE="$gamedir/retsurf-panic.log"
+export RETSURF_LOG_FILE=- # stderr goes to log.txt
 #export RETSURF_LOG_LEVEL=debug
 
 exec "$gamedir/$bin" "$@" >> "$gamedir/log.txt" 2>&1

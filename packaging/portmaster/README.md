@@ -34,7 +34,7 @@ by editing `bindings.toml` in the data folder.
 - First launch fetches and compiles the ad/tracker block lists (EasyList +
   EasyPrivacy).
 - Downloads are saved to the port's `downloads/` folder.
-- On problems, check `log.txt` (and `retsurf-panic.log`) in the port folder.
+- On problems, check `log.txt` in the port folder, or `log.prev.txt` after a crash.
 
 ## Credits
 

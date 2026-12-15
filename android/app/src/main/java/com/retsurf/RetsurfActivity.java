@@ -63,10 +63,6 @@ public class RetsurfActivity extends SDLActivity {
         // zoom factor and Servo's hidpi scale (see config::device_scale).
         setEnv("RETSURF_SCALE", String.valueOf(getResources().getDisplayMetrics().density));
 
-        // No stderr on Android — keep a panic log alongside our data.
-        setEnv("RETSURF_PANIC_FILE", new File(getFilesDir(), "retsurf-panic.log").getAbsolutePath());
-        setEnv("RETSURF_LOG_FILE", rotateLog().getAbsolutePath());
-
         exportSystemProxy();
 
         super.onCreate(savedInstanceState);
@@ -139,19 +135,6 @@ public class RetsurfActivity extends SDLActivity {
             setEnv("no_proxy", bypass.toString());
         }
         Log.i("retsurf", "using system proxy " + uri);
-    }
-
-    /**
-     * Moves the last session's log aside, so a crash's log survives the relaunch.
-     * Returns the path this session logs to.
-     */
-    private File rotateLog() {
-        File log = new File(getFilesDir(), "retsurf.log");
-        File prev = new File(getFilesDir(), "retsurf.prev.log");
-        if (log.exists() && !log.renameTo(prev)) {
-            Log.w("retsurf", "could not keep the previous log");
-        }
-        return log;
     }
 
     /**

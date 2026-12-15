@@ -22,8 +22,8 @@ gets no composition events.
   the workspace's only cdylib, since the armhf build cannot link one.
   `RetsurfActivity.getLibraries()` names `SDL2` and `retsurf`.
 - **Environment**: `RetsurfActivity` sets `RETSURF_DATA_DIR` (internal storage),
-  `RETSURF_DOWNLOAD_DIR` (the app's external Downloads dir, no permission needed),
-  `RETSURF_PANIC_FILE` and `RETSURF_SCALE` (display density).
+  `RETSURF_DOWNLOAD_DIR` (the app's external Downloads dir, no permission needed) and
+  `RETSURF_SCALE` (display density).
 - **Downloads**: saved first in `RETSURF_DOWNLOAD_DIR`, then moved to the system Downloads
   (no permission needed). A `[downloads] dir` of your own keeps them there instead.
 - **GLES**: always on (`src/platform/startup.rs`), and the Wayland alignment is skipped.
@@ -34,7 +34,7 @@ gets no composition events.
 - **Rotation**: SDL sends no resize event, so `AppUi::sync_window_size` runs every frame.
 - **Resume**: SDL keeps the GL context but replaces its EGL surfaces; the WebGL composite
   path rewraps them when `eglGetCurrentSurface` changes.
-- **Logging**: logcat, `adb logcat -s retsurf`.
+- **Logging**: logcat, `adb logcat -s retsurf`, and the files in [Logs](CONFIGURATION.md#logs).
 
 ## SDL version
 
