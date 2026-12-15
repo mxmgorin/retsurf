@@ -553,10 +553,10 @@ impl App {
             }
             GameMapEditAction::NameLayer(text) => self.name_layer(text),
             GameMapEditAction::Adjust(dx) => {
-                if let Some((slot, speed)) = self.ui.map_edit.stepped_speed(*dx) {
-                    if let Some(old) = self.map_raw(&slot) {
-                        self.write_map_raw(slot, Some(old.with_speed(speed)));
-                    }
+                if let Some((slot, speed)) = self.ui.map_edit.stepped_speed(*dx)
+                    && let Some(old) = self.map_raw(&slot)
+                {
+                    self.write_map_raw(slot, Some(old.with_speed(speed)));
                 }
             }
         }

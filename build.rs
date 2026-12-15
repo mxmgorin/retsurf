@@ -1,27 +1,22 @@
-//! Bakes the facts shown on the settings → About tab — and in the startup log
-//! line and panic file (`src/lib.rs`) — into the binary as compile-time env vars
-//! (read with `env!` in `src/overlay/settings.rs`):
+//! Bakes the build identity into the binary as compile-time env vars:
 //!
-//! * `RETSURF_GIT_HASH` / `RETSURF_BUILD_DATE` — the short hash and committer
-//!   date of `HEAD`, pinning the exact source the build came from.
-//! * `RETSURF_VERSION` — the crate version, plus `-nightly.<commit date>` on a
-//!   nightly build; must match the release name `nightly.yml` gives it.
-//! * `RETSURF_VER_*` — the *resolved* versions of the headline components, read
-//!   from `Cargo.lock` so they track the actual dependency graph rather than the
-//!   looser semver ranges in `Cargo.toml`.
+//! * `RETSURF_GIT_HASH` / `RETSURF_BUILD_DATE`: short hash and committer date of `HEAD`.
+//! * `RETSURF_VERSION`: the crate version, plus `-nightly.<commit date>` on a nightly
+//!   build; must match the release name `nightly.yml` gives it.
+//! * `RETSURF_VER_<SUFFIX>`: resolved versions of key dependencies, from `Cargo.lock`.
 //!
-//! With the `eink` feature it also links the prebuilt FBInk archive ([`link_eink`]).
+//! With the `eink` feature it also links the prebuilt FBInk archive.
 //!
-//! All vars are always emitted (falling back to `"unknown"`) so the `env!`s never
-//! fail to compile, on a git checkout or a source tarball alike.
+//! Every var is always emitted, `"unknown"` when its source is missing, so `env!` compiles.
 
 use std::process::Command;
 
-/// Found in `GITHUB_WORKFLOW_REF`, which names the caller even in a called workflow.
+/// Marks a nightly build in `GITHUB_WORKFLOW_REF`, which names the caller even
+/// inside a called workflow.
 const NIGHTLY_WORKFLOW: &str = "/.github/workflows/nightly.yml@";
 
-/// Components surfaced on the About tab, as `(Cargo.lock package name, env-var
-/// suffix)`. The display label lives next to `about_info()` in the overlay.
+/// Dependencies whose resolved version is baked in, as
+/// `(Cargo.lock package name, env-var suffix)`.
 const COMPONENTS: &[(&str, &str)] = &[
     ("servo", "SERVO"),
     ("egui", "EGUI"),
@@ -45,9 +40,7 @@ fn main() {
         println!("cargo:rustc-env=RETSURF_VER_{suffix}={ver}");
     }
 
-    // Re-run only when the things we read can change. A commit on the current
-    // branch rewrites that branch's ref file, not `.git/HEAD`, so watch both —
-    // otherwise the stamped hash/date go stale after every commit.
+    // A commit rewrites the branch's ref file, not `.git/HEAD`: watch both.
     println!("cargo:rerun-if-changed=Cargo.lock");
     rerun_if_exists(".git/HEAD");
     if let Some(git_ref) = std::fs::read_to_string(".git/HEAD")
@@ -60,7 +53,7 @@ fn main() {
     }
 }
 
-/// Links the `eink` feature's static FBInk + shim, prebuilt by `tools/kindle/fbink.sh`.
+/// Links the prebuilt static FBInk archive when the `eink` feature is on.
 fn link_eink() {
     if std::env::var_os("CARGO_FEATURE_EINK").is_none() {
         return;
@@ -77,7 +70,7 @@ fn link_eink() {
     println!("cargo:rustc-link-lib=static=retsurf_eink");
 }
 
-/// The crate version, with the commit date on a nightly build.
+/// Returns the crate version, with the commit date on a nightly build.
 fn version(commit_date: &str) -> String {
     let crate_version =
         std::env::var("CARGO_PKG_VERSION").expect("cargo sets it for build scripts");
@@ -88,16 +81,16 @@ fn version(commit_date: &str) -> String {
     }
 }
 
-/// Emit `rerun-if-changed` only for paths that exist: cargo treats a missing one
-/// as changed, which would rebuild the crate on every invocation.
+/// Emits `rerun-if-changed` for `path` if it exists: cargo treats a missing path
+/// as always changed.
 fn rerun_if_exists(path: &str) {
     if std::path::Path::new(path).exists() {
         println!("cargo:rerun-if-changed={path}");
     }
 }
 
-/// Run `git <args>`, returning the trimmed stdout or `"unknown"` (no repo, no git
-/// on PATH, or a failing command — e.g. a source tarball without `.git`).
+/// Runs `git <args>`; returns its trimmed stdout, or `"unknown"` when git or the
+/// repository is unavailable.
 fn git(args: &[&str]) -> String {
     Command::new("git")
         .args(args)
@@ -109,9 +102,8 @@ fn git(args: &[&str]) -> String {
         .unwrap_or_else(|| "unknown".to_string())
 }
 
-/// Pull a package's resolved `version` out of `Cargo.lock` text. Each entry is a
-/// `[[package]]` block with `name`/`version` lines; we match the version that
-/// follows the wanted name. Hand-rolled to keep build deps at zero.
+/// Returns the resolved version of `pkg` from `Cargo.lock` text.
+/// Hand-rolled to keep build dependencies at zero.
 fn lock_version(lock: &str, pkg: &str) -> Option<String> {
     let needle = format!("name = \"{pkg}\"");
     let mut lines = lock.lines();
@@ -121,8 +113,6 @@ fn lock_version(lock: &str, pkg: &str) -> Option<String> {
                 if let Some(v) = next.trim().strip_prefix("version = \"") {
                     return v.strip_suffix('"').map(str::to_string);
                 }
-                // A package block always lists `version` right after `name`; bail
-                // if we somehow hit the next entry first.
                 if next.trim() == "[[package]]" {
                     break;
                 }

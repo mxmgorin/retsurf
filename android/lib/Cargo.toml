@@ -1,13 +1,11 @@
 [package]
 name = "retsurf-android"
-version = "0.13.0"
-edition = "2021"
-license = "GPL-3.0-or-later"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
 publish = false
 
-# Its own crate rather than a second crate-type on the main package: the armhf
-# build links non-PIC objects (`relocation-model=static`), which no shared object
-# can be made of, so that build must not produce one at all.
+# Own crate: the armhf build is non-PIC, so the main package cannot carry a cdylib.
 [lib]
 name = "retsurf" # SDL's Java shell dlopens `libretsurf.so` by this name
 crate-type = ["cdylib"]

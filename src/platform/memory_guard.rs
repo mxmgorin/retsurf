@@ -153,24 +153,26 @@ impl MemoryGuard {
         let slot = trip.clone();
         std::thread::Builder::new()
             .name("memory-guard".into())
-            .spawn(move || loop {
-                std::thread::sleep(SAMPLE_INTERVAL);
-                let now = Instant::now();
-                // Lets the loop's own deadline fire without another event.
-                if judge.quiet(now) {
-                    waker.send(UserEvent::BrowserWakeup);
-                    continue;
-                }
-                let Some(sample) = read_sample() else {
-                    continue;
-                };
-                if let Some(found) = judge.assess(sample, now) {
-                    // Here too: a busy main loop may never reach its own log line.
-                    log::warn!("memory guard: tripped, {found}");
-                    if let Ok(mut guard) = slot.lock() {
-                        *guard = Some(found);
+            .spawn(move || {
+                loop {
+                    std::thread::sleep(SAMPLE_INTERVAL);
+                    let now = Instant::now();
+                    // Lets the loop's own deadline fire without another event.
+                    if judge.quiet(now) {
+                        waker.send(UserEvent::BrowserWakeup);
+                        continue;
                     }
-                    waker.send(UserEvent::BrowserWakeup);
+                    let Some(sample) = read_sample() else {
+                        continue;
+                    };
+                    if let Some(found) = judge.assess(sample, now) {
+                        // Here too: a busy main loop may never reach its own log line.
+                        log::warn!("memory guard: tripped, {found}");
+                        if let Ok(mut guard) = slot.lock() {
+                            *guard = Some(found);
+                        }
+                        waker.send(UserEvent::BrowserWakeup);
+                    }
                 }
             })
             .ok()?;

@@ -1,7 +1,7 @@
 [toolchain]
-# Newest stable: the hot code is Rust, so rustc's LLVM is what moves performance.
-# Above the fork's 1.97.1 pin; egui 0.36 needs >= 1.95.
-channel = "1.99.1"
+# Track newest stable: rustc's LLVM sets the hot path's performance.
+# Floor: the Servo fork's pin and egui's MSRV.
+channel = "1.100.1"
 
 components = [
     "clippy",

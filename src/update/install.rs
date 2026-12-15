@@ -83,13 +83,13 @@ fn install(
     publish(state, UpdateState::Installing, sender);
 
     // 2) Verify the checksum when a sidecar was published; mismatch touches nothing.
-    if let Some(expected) = sha256 {
-        if !digest.eq_ignore_ascii_case(expected) {
-            let _ = fs::remove_dir_all(&staging);
-            return Err(format!(
-                "checksum mismatch (expected {expected}, got {digest})"
-            ));
-        }
+    if let Some(expected) = sha256
+        && !digest.eq_ignore_ascii_case(expected)
+    {
+        let _ = fs::remove_dir_all(&staging);
+        return Err(format!(
+            "checksum mismatch (expected {expected}, got {digest})"
+        ));
     }
 
     // 3) Extract, then transactionally swap the executable(s).
@@ -277,10 +277,10 @@ fn swap(kind: &Kind, staging: &Path) -> Result<(), String> {
     }
 
     // Success: persist the directory entries, then drop the backups.
-    if let Some(dir) = target_dir(kind) {
-        if let Ok(f) = fs::File::open(&dir) {
-            let _ = f.sync_all();
-        }
+    if let Some(dir) = target_dir(kind)
+        && let Ok(f) = fs::File::open(&dir)
+    {
+        let _ = f.sync_all();
     }
     for (_dst, backup) in &done {
         if let Some(b) = backup {

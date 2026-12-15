@@ -185,10 +185,10 @@ impl SoftwareBackend {
         // Blit on a new browser frame, and under redrawn chrome: departing
         // chrome may cover page pixels only the page can restore.
         let restore = (!page_painted).then_some(redraw).flatten();
-        if page_painted || restore.is_some() {
-            if let Some(blitted) = blit_page(offscreen, rendering_ctx, page_at, restore) {
-                *page_rect = Some(blitted);
-            }
+        if (page_painted || restore.is_some())
+            && let Some(blitted) = blit_page(offscreen, rendering_ctx, page_at, restore)
+        {
+            *page_rect = Some(blitted);
         }
         if let Some(redraw) = redraw {
             // Only outside the page rect: clearing the whole surface before

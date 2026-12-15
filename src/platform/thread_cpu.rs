@@ -245,7 +245,7 @@ mod proc_fs {
         })
     }
 
-    extern "C" {
+    unsafe extern "C" {
         fn sysconf(name: c_int) -> c_long;
     }
 }

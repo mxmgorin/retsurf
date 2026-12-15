@@ -160,7 +160,9 @@ impl RenderingContext for SwglRenderingContext {
     }
 
     fn glow_gl_api(&self) -> Arc<glow::Context> {
-        unreachable!("glow is only reached through Servo's offscreen GL wrapper, never built on the swgl path")
+        unreachable!(
+            "glow is only reached through Servo's offscreen GL wrapper, never built on the swgl path"
+        )
     }
 
     #[cfg(all(feature = "webgl", target_os = "linux"))]

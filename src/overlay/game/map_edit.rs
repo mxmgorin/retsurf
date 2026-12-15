@@ -1105,15 +1105,15 @@ impl MapEdit {
             Some((Device::Mouse, at)) => {
                 return MouseKind::all(&slot)
                     .get(at)
-                    .map(|kind| EditPress::TakeMouse(*kind, slot))
+                    .map(|kind| EditPress::TakeMouse(*kind, slot));
             }
             Some((Device::Gamepad, at)) => {
-                return Pad::ALL.get(at).map(|pad| EditPress::TakePad(*pad, slot))
+                return Pad::ALL.get(at).map(|pad| EditPress::TakePad(*pad, slot));
             }
             Some((Device::Modifiers, at)) => {
                 return Modifier::ALL
                     .get(at)
-                    .map(|modifier| EditPress::ToggleModifier(*modifier, slot))
+                    .map(|modifier| EditPress::ToggleModifier(*modifier, slot));
             }
             Some((Device::Layer, at)) => {
                 let name = self.layer_choices(&slot).get(at)?.to_string();

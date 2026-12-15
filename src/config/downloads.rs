@@ -66,12 +66,12 @@ impl DownloadsConfig {
 fn system_download_dir() -> Option<String> {
     // Explicit override wins over XDG autodetection; created on demand so a
     // launcher can point it at a fresh path (mirrors the Android branch).
-    if let Ok(dir) = std::env::var("RETSURF_DOWNLOAD_DIR") {
-        if !dir.is_empty() {
-            match std::fs::create_dir_all(&dir) {
-                Ok(()) => return Some(format!("{}/", dir.trim_end_matches('/'))),
-                Err(e) => log::warn!("could not create RETSURF_DOWNLOAD_DIR `{dir}`: {e}"),
-            }
+    if let Ok(dir) = std::env::var("RETSURF_DOWNLOAD_DIR")
+        && !dir.is_empty()
+    {
+        match std::fs::create_dir_all(&dir) {
+            Ok(()) => return Some(format!("{}/", dir.trim_end_matches('/'))),
+            Err(e) => log::warn!("could not create RETSURF_DOWNLOAD_DIR `{dir}`: {e}"),
         }
     }
     let home = std::env::var("HOME").ok().filter(|h| !h.is_empty())?;

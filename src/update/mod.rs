@@ -279,10 +279,10 @@ fn resolve_kind() -> Kind {
         return Kind::PortMaster { gamedir, launcher };
     }
     // A single-binary desktop target whose directory we can actually write to.
-    if let Some((asset, bin)) = single_binary_asset() {
-        if let Some(exe) = replaceable_exe() {
-            return Kind::Single { exe, asset, bin };
-        }
+    if let Some((asset, bin)) = single_binary_asset()
+        && let Some(exe) = replaceable_exe()
+    {
+        return Kind::Single { exe, asset, bin };
     }
     Kind::Manual
 }

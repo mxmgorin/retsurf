@@ -39,10 +39,10 @@ impl MixSource for Mutex<Queue> {
         let mut queue = lock(self);
         mix_from(out, &mut queue.samples, 1.0);
 
-        if queue.samples.len() < QUEUE_TARGET_SAMPLES {
-            if let Some(notify) = &queue.notify {
-                let _ = notify.send(AudioRenderThreadMsg::SinkNeedData);
-            }
+        if queue.samples.len() < QUEUE_TARGET_SAMPLES
+            && let Some(notify) = &queue.notify
+        {
+            let _ = notify.send(AudioRenderThreadMsg::SinkNeedData);
         }
     }
 }

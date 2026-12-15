@@ -54,10 +54,8 @@ pub fn prune(keep: &HashSet<String>) {
             .file_stem()
             .and_then(|s| s.to_str())
             .is_none_or(|stem| !kept.contains(stem));
-        if stale {
-            if let Err(e) = std::fs::remove_file(&path) {
-                log::warn!("could not remove page icon {}: {e}", path.display());
-            }
+        if stale && let Err(e) = std::fs::remove_file(&path) {
+            log::warn!("could not remove page icon {}: {e}", path.display());
         }
     }
 }

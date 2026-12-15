@@ -181,10 +181,10 @@ impl AppEventHandler {
         let menu_quits = crate::config::env_flag("RETSURF_MENU_QUIT").unwrap_or(false);
 
         for id in 0..game_controller_subsystem.num_joysticks()? {
-            if game_controller_subsystem.is_game_controller(id) {
-                if let Ok(controller) = game_controller_subsystem.open(id) {
-                    game_controllers.push(controller);
-                }
+            if game_controller_subsystem.is_game_controller(id)
+                && let Ok(controller) = game_controller_subsystem.open(id)
+            {
+                game_controllers.push(controller);
             }
         }
 
@@ -324,10 +324,11 @@ impl AppEventHandler {
 
         // Nothing is holding the maps: the mode is off and none of its screens is
         // up. Released on the way out, so dropping them can strand no key.
-        if !browser.in_game_mode() && !ui.game_screen() {
-            if let Some(mut game) = self.game.take() {
-                game.stop_routing(browser, commands);
-            }
+        if !browser.in_game_mode()
+            && !ui.game_screen()
+            && let Some(mut game) = self.game.take()
+        {
+            game.stop_routing(browser, commands);
         }
 
         // An active pad returns promptly: it drives the cursor from a held stick,
@@ -532,11 +533,12 @@ impl AppEventHandler {
                     (Some(pad), None) => listening.capture.on_release(pad, now),
                     (None, None) => {
                         let armed = for_map && listening.capture.is_armed();
-                        if armed && !listening.stick {
-                            if let Some(side) = pushed_stick(*axis, *value) {
-                                listening.stick = true;
-                                push_capture_stick(commands, side);
-                            }
+                        if armed
+                            && !listening.stick
+                            && let Some(side) = pushed_stick(*axis, *value)
+                        {
+                            listening.stick = true;
+                            push_capture_stick(commands, side);
                         }
                         None
                     }

@@ -377,7 +377,7 @@ fn libegl_symbol(name: &str) -> Option<*const c_void> {
     /// SDL's default library names, in the order it tries them.
     const LIBEGL_NAMES: [&CStr; 2] = [c"libEGL.so.1", c"libEGL.so"];
 
-    extern "C" {
+    unsafe extern "C" {
         fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
         fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
     }

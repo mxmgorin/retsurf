@@ -35,10 +35,10 @@ impl FramePacer {
                 self.last_pass.elapsed(),
             )
         };
-        if let Some(interval) = interval {
-            if since < interval {
-                std::thread::sleep(interval - since);
-            }
+        if let Some(interval) = interval
+            && since < interval
+        {
+            std::thread::sleep(interval - since);
         }
         let now = Instant::now();
         if drew {

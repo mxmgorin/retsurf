@@ -359,22 +359,24 @@ impl servo::WebViewDelegate for AppBrowserInner {
         }
 
         // A GET only: replaying a form's POST as a plain load would lose its body.
-        if req.is_for_main_frame && req.method == http::Method::GET && self.clean_links.get() {
-            if let Some(clean) = super::filter::link_cleaning::clean(&url) {
-                let tab = self.tab_index(webview.id());
-                let bounced = req.is_redirect
-                    && tab.is_some_and(|i| {
-                        self.tabs.borrow()[i].cleaned.borrow().as_ref() == Some(&clean)
-                    });
-                if !bounced {
-                    log::debug!("clean links: {url} -> {clean}");
-                    let (response, body) = super::filter::link_cleaning::replacement(url, &clean);
-                    if let Some(i) = tab {
-                        *self.tabs.borrow()[i].cleaned.borrow_mut() = Some(clean);
-                    }
-                    finish_intercepted(load, response, body);
-                    return;
+        if req.is_for_main_frame
+            && req.method == http::Method::GET
+            && self.clean_links.get()
+            && let Some(clean) = super::filter::link_cleaning::clean(&url)
+        {
+            let tab = self.tab_index(webview.id());
+            let bounced = req.is_redirect
+                && tab.is_some_and(|i| {
+                    self.tabs.borrow()[i].cleaned.borrow().as_ref() == Some(&clean)
+                });
+            if !bounced {
+                log::debug!("clean links: {url} -> {clean}");
+                let (response, body) = super::filter::link_cleaning::replacement(url, &clean);
+                if let Some(i) = tab {
+                    *self.tabs.borrow()[i].cleaned.borrow_mut() = Some(clean);
                 }
+                finish_intercepted(load, response, body);
+                return;
             }
         }
 
@@ -405,17 +407,18 @@ impl servo::WebViewDelegate for AppBrowserInner {
                 if tab.state.mode == TabMode::Reader {
                     tab.state.mode = TabMode::Page;
                 }
-            } else if is_subresource && !block && req.destination == Destination::Image {
-                if let Some(cap) = filter.image_cap() {
-                    if !self.tabs.borrow()[i].page_images.borrow_mut().allow(
-                        &url,
-                        req.referrer_url.as_ref().map(servo::ServoUrl::as_url),
-                        cap,
-                    ) {
-                        log::debug!("image cap: blocked {url}");
-                        block = true;
-                    }
-                }
+            } else if is_subresource
+                && !block
+                && req.destination == Destination::Image
+                && let Some(cap) = filter.image_cap()
+                && !self.tabs.borrow()[i].page_images.borrow_mut().allow(
+                    &url,
+                    req.referrer_url.as_ref().map(servo::ServoUrl::as_url),
+                    cap,
+                )
+            {
+                log::debug!("image cap: blocked {url}");
+                block = true;
             }
         }
 

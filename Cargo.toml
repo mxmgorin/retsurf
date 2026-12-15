@@ -1,18 +1,20 @@
 [package]
 name = "retsurf"
-version = "0.13.0"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
 authors = ["Maxim Gorin"]
 description = "A portable, gamepad-first web browser on Servo, the independent Rust engine"
-license = "GPL-3.0-or-later"
+license.workspace = true
 repository = "https://github.com/mxmgorin/retsurf"
 homepage = "https://retsurf.app"
 
-# The Android `libretsurf.so` is built from `android/lib`, not from a second
-# crate-type here: the armhf build compiles non-PIC (see tools/armhf/build.sh) and
-# cannot link a shared object at all.
 [workspace]
 members = ["android/lib"]
+
+[workspace.package]
+version = "0.13.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
 
 [workspace.lints.clippy]
 unwrap_used = "warn"
@@ -20,42 +22,96 @@ unwrap_used = "warn"
 [lints]
 workspace = true
 
-[lib]
-name = "retsurf"
-crate-type = ["lib"]
-
 [features]
 default = ["webgl"]
-# WebGL through a surfman connection over SDL's own EGL display. Off, it leaves
-# the engine's WebGL thread out — what the EGL-less software build wants. WebGPU
-# is a feature of its own upstream and is not enabled here.
+# Requires an EGL display.
 webgl = ["servo/webgl"]
-# Software rendering end to end, for devices with no GPU at all (Miyoo Mini):
-# swgl rasterizes the page, SDL's own renderer paints the chrome. Opt-in because
-# swgl compiles every WebRender shader as C++, which no GPU-bearing target needs.
+# Rendering without a GPU: swgl paints the page, SDL's renderer the chrome.
+# Opt-in: swgl compiles every WebRender shader as C++.
 software = ["dep:swgl", "egui-sdl2/canvas-backend"]
-# E-ink panel output through FBInk (Kindle), over the software renderer. Links
-# target/fbink/libretsurf_eink.a, built by tools/kindle/fbink.sh.
+# E-ink output through FBInk; needs tools/kindle/fbink.sh run first.
 eink = ["software"]
 sdl2-bundled = ["sdl2/bundled"]
 sdl2-static-link = ["sdl2/static-link"]
-# aarch64 Linux: LL/SC atomics in prebuilt std and C++ even where the core has LSE.
-# Build with `-C target-feature=-outline-atomics` too, or the Rust code keeps LSE.
+# aarch64 Linux: LL/SC atomics in prebuilt std and C++, even on LSE cores.
+# Our own code also needs `-C target-feature=-outline-atomics`.
 llsc-atomics = []
 
-# Fat LTO and codegen-units = 1 are CI-only (CARGO_PROFILE_RELEASE_* in the
-# workflows), so a local release build stays fast. `panic` is set per target
-# there too: nothing in our code catches an unwind any more.
-[profile.release]
-# `strip` is for local and Android builds, which have no strip step of their own and
-# would otherwise ship symbols. The other two are release defaults, pinned so every
-# build matches.
-strip = true
-debug-assertions = false
-overflow-checks = false
+[dependencies]
+adblock = "0.13"
+base64 = "0.23"
+brotli-decompressor = "5"
+# Same version as Servo's, so Destination is one type.
+content-security-policy = "0.9"
+dpi = "0.1.2"
+# Fork: upstream's release is on an older egui.
+egui-phosphor = { git = "https://github.com/mxmgorin/egui-phosphor", rev = "2450b628806faca64859caae129972852216c2b1", default-features = false, features = ["bold", "fill"] }
+egui-sdl2 = { version = "0.12.2", default-features = false, features = ["glow-backend"] }
+env_logger = "0.11.8"
+euclid = "0.22"
+flate2 = "1"
+gleam = "0.15"
+glow = "0.17"
+# Same version as Servo's, so HeaderMap and StatusCode are one type.
+http = "1"
+# Its sdl2 must match ours, so pad and key types are one set.
+inputbind = { git = "https://github.com/mxmgorin/inputbind", rev = "e33376b103bc49ea450eec54c251dfcdb251eb8b" }
+keyboard-types = "0.8.1"
+log = "0.4.28"
+mime_guess = "2"
+# Builds with cc alone, so it cross-compiles with a plain toolchain.
+openh264 = "0.9.8"
+percent-encoding = "2.3"
+png = "0.18"
+resvg = "0.48.1"
+# No `fft_resampler`: polynomial resampling keeps CPU cost low.
+rubato = { version = "5", default-features = false }
+rust-embed = "8.7.2"
+rustls = { version = "0.23.32", features = ["ring"] }
+sdl2 = { version = "0.38.0", default-features = false }
+sdl2-keyboard-types = "0.1.0"
+semver = "1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1"
+servo = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0", default-features = false, features = ["bundled_freetype", "clipboard", "gamepad", "js_jit", "subtlecrypto"] }
+servo-base = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0" }
+servo-malloc-size-of = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0" }
+servo-media = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0" }
+servo-media-dummy = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0" }
+sha2 = "0.11"
+surfman = "0.14"
+# Same release as Servo's webrender, which picks its software paths by renderer name.
+swgl = { version = "0.70", optional = true }
+# Pure Rust, so it cross-compiles. No `opt-simd`: decoding runs once per file.
+symphonia = { version = "0.6", default-features = false, features = ["mp3", "wav", "pcm", "flac", "ogg", "vorbis", "aac", "isomp4", "id3v2"] }
+toml = "1.1"
+# Bundles webpki roots: TLS works without a system CA store.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+url = "2.5.7"
+# Default features carry the SIMD paths: conversion runs every frame.
+yuv = "0.8"
+# Only deflate: its flate2 backend keeps ARM cross-builds C-free.
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
-# The rasterizers stay at -O3 when the rest of the graph is built for size (see
-# tools/armhf/build.sh): they are the frame, and scalar swgl is not an option.
+[dev-dependencies]
+brotli = "8"
+
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.15"
+jni = "0.22"
+# jemalloc: page work is allocation-bound.
+# Same source as `servo`, or two copies each define the global allocator.
+servo-allocator = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0", features = ["use-jemalloc"] }
+
+# CI sets lto, codegen-units and panic per target through CARGO_PROFILE_RELEASE_*.
+[profile.release]
+# Local and Android builds have no strip step of their own.
+strip = true
+
+# Rasterizers keep full optimization when the rest is built for size: they are the frame.
 [profile.release.package.swgl]
 opt-level = 3
 [profile.release.package.webrender]
@@ -63,126 +119,5 @@ opt-level = 3
 [profile.release.package.webrender_api]
 opt-level = 3
 
-[dependencies]
-rust-embed="8.7.2"
-rustls = {version = "0.23.32", features = ["ring"] }
-serde = { version = "1.0", features = ["derive"] }
-toml = "1.1"
-sdl2 = { version = "0.38.0", default-features = false }
-gleam = "0.15"
-glow = "0.17"
-surfman = "0.14"
-# WebRender's own software rasterizer (the `software` feature). Same 0.70 as the
-# `webrender` already in the graph — WR switches to its software paths on the
-# renderer name alone, so the two must be one release.
-swgl = { version = "0.70", optional = true }
-log = "0.4.28"
-env_logger = "0.11.8"
-# Named off the fork rather than a version plus a patch: no such version is on
-# crates.io, and deps.rs reads that as unresolvable. bundled_freetype, since
-# freetype-sys otherwise outgrows CI's system FreeType; subtlecrypto gates `crypto.subtle`.
-servo = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0", default-features = false, features = ["bundled_freetype", "clipboard", "gamepad", "js_jit", "subtlecrypto"] }
-# Servo hands us its memory report (profile_traits::mem::MemoryReportResult) through
-# servo_base's GenericCallback. Same version as `servo`, so Cargo unifies on one copy.
-servo-base = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0" }
-# WebAudio (src/media): our SDL2 backend in place of Servo's silent dummy. Must resolve
-# to the fork like `servo` does, or it registers into a second copy of these crates.
-servo-media = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0" }
-servo-media-dummy = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0" }
-# Servo's media player traits require its MallocSizeOf. Must resolve to the fork like
-# `servo` does, or our impls are of a second copy of the trait.
-servo-malloc-size-of = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0" }
-# `decodeAudioData` (src/media/decoder.rs). Pure Rust, so it cross-compiles to the
-# handhelds; the enabled containers/codecs are what pages actually hand us. `opt-simd` is
-# left off: it pulls rustfft in for a decode that runs once per file, off the render thread.
-symphonia = { version = "0.6", default-features = false, features = ["mp3", "wav", "pcm", "flac", "ogg", "vorbis", "aac", "isomp4", "id3v2"] }
-# Files come at their own rate, `AudioBuffer` wants the context's. Polynomial resampling
-# (no `fft_resampler`, so no FFT crates) is rubato's cheap end, which beats transition-band
-# purity on an A35.
-rubato = { version = "5", default-features = false }
-# `<video>` decode (src/media/video.rs): Cisco's OpenH264, built from source via cc
-# because it cross-compiles with a plain toolchain where dav1d and libvpx want meson.
-openh264 = "0.9.8"
-# Decoded YUV 420 -> the BGRA8 WebRender wants. SIMD paths (NEON/SSE) are its default
-# features; the conversion runs once per displayed frame.
-yuv = "0.8"
-euclid = "0.22"
-dpi = "0.1.2"
-url = "2.5.7"
-percent-encoding = "2.3"
-# Matches the version servo-embedder-traits uses, so HeaderMap/StatusCode values
-# we build for intercepted responses (the built-in start page) are the same type.
-http = "1"
-# Downloads are the embedder's job: Servo has no download API, still true on `main`.
-# ureq is blocking (one thread per download) and bundles webpki roots, so TLS works
-# on handhelds without a system CA store.
-ureq = { version = "3", default-features = false, features = ["rustls"] }
-# Ad blocking: Brave's engine (EasyList syntax), driven from Servo's
-# load_web_resource hook. content-security-policy must track Servo's version:
-# two copies of its Destination do not interoperate.
-adblock = "0.13"
-content-security-policy = "0.9"
-keyboard-types = "0.8.1"
-# Rebindable input: the gesture machine, `bindings.toml` and the editor model. Its
-# `sdl2` feature resolves to the same sdl2 as ours, so pad and key types are one set.
-inputbind = { git = "https://github.com/mxmgorin/inputbind", rev = "e33376b103bc49ea450eec54c251dfcdb251eb8b" }
-# Draws the chrome: egui over SDL2. `glow-backend` is the GPU half; the software
-# build adds `canvas-backend` through the `software` feature above.
-egui-sdl2 = { version = "0.12.2", default-features = false, features = ["glow-backend"] }
-# Every chrome icon comes from this font: `bold` because lighter weights wash out at
-# the 15px the handhelds draw, `fill` for the solid halves of on/off pairs. From the
-# fork because upstream's newest release is still on egui 0.35, and two do not mix.
-egui-phosphor = { git = "https://github.com/mxmgorin/egui-phosphor", rev = "2450b628806faca64859caae129972852216c2b1", default-features = false, features = ["bold", "fill"] }
-sdl2-keyboard-types = "0.1.0"
-# Decodes the bundled window-icon PNG at startup for SDL's set_icon. Pinned to the
-# version already in the tree (pulled in via servo), so it adds no new resolve.
-png = "0.18"
-# Rasterizes the start page's banner SVG. The version and features Servo already
-# builds, so it adds nothing to the tree.
-resvg = "0.48.1"
-# Decoding files a page hands us as base64 over `evaluate_javascript`
-# (src/browser/blob_download.rs). Already in the tree via servo.
-base64 = "0.23"
-
-# In-app self-update (src/update); serde_json also parses blob-capture payloads. `zip`
-# is the one crate new to the tree, and its flate2 backend keeps ARM cross-builds C-free.
-serde_json = "1"
-sha2 = "0.11"
-semver = "1"
-zip = { version = "9", default-features = false, features = ["deflate"] }
-
-# Local game folders (src/browser/local_site.rs); all in the tree via servo's net.
-mime_guess = "2"
-flate2 = "1"
-brotli-decompressor = "5"
-
-[dev-dependencies]
-# local_site's brotli fixtures; in the tree via servo's net.
-brotli = "8"
-
-# Android: SDL loads our cdylib and calls the C `SDL_main` we export. Logs go to
-# logcat via android_logger since there is no stderr to mirror to a file.
-[target.'cfg(target_os = "linux")'.dependencies]
-libc = "0.2"
-
-[target.'cfg(target_os = "android")'.dependencies]
-android_logger = "0.15"
-jni = "0.22"
-libc = "0.2"
-# The engine's Rust heap on jemalloc: page work is allocation-bound. Same tag as
-# `servo`, or two copies each define the global allocator.
-servo-allocator = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0", features = ["use-jemalloc"] }
-
-# The engine is our Servo fork: upstream `main` plus our commits, on a new branch per
-# sync (`retsurf-main-<minor>-<upstream>`), pinned by tag. Our diff against upstream:
-# https://github.com/servo/servo/compare/main...mxmgorin:servo:<tag>
 [patch.crates-io]
-# Every entry names the same source: the Servo crates depend on each other by path,
-# so a mixed graph ends up with two of every crate. Catches transitive refs only.
-servo = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0" }
-servo-base = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0" }
-servo-media = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0" }
-servo-media-dummy = { git = "https://github.com/mxmgorin/servo", tag = "retsurf-main-0.13.0" }
-# Our surfman: v0.14.0 plus GLES configs for Mali, core GL lookup on EGL 1.4, no dummy pbuffer on
-# surfaceless and no panic on a failed make-current. Graph-wide, so Servo resolves to the same copy.
 surfman = { git = "https://github.com/mxmgorin/surfman", tag = "retsurf-main-0.11.0" }

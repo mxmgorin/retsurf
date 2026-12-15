@@ -209,10 +209,10 @@ fn add_address_field(
                     }
                     // Shown only off the config default, ahead of the icons so
                     // they never shift; clicking resets.
-                    if let Some(pct) = inputs.zoom_pct {
-                        if add_zoom_pill(ui, pct).clicked() {
-                            commands.push(AppCommand::Browser(BrowserCommand::Zoom(0)));
-                        }
+                    if let Some(pct) = inputs.zoom_pct
+                        && add_zoom_pill(ui, pct).clicked()
+                    {
+                        commands.push(AppCommand::Browser(BrowserCommand::Zoom(0)));
                     }
                 }
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -298,27 +298,27 @@ fn add_downloads_button(ui: &mut egui::Ui, chip: Chip) -> egui::Response {
     let painter = ui.painter();
     let c = rect.center();
     Mark::Downloads(chip).paint(painter, rect, ICON, palette.text);
-    if let Chip::Running { count, .. } = chip {
-        if count > 1 {
-            let at = c + RING_R * FRAC_1_SQRT_2 * egui::vec2(1.0, -1.0);
-            painter.circle(
-                at,
-                INDICATOR_R,
-                palette.accent,
-                egui::Stroke::new(INDICATOR_RIM, palette.window),
-            );
-            let label = match count {
-                n if n > INDICATOR_CAP => format!("{INDICATOR_CAP}+"),
-                n => n.to_string(),
-            };
-            painter.text(
-                at,
-                egui::Align2::CENTER_CENTER,
-                label,
-                egui::FontId::proportional(theme::text_size(INDICATOR_FONT)),
-                palette.on_accent,
-            );
-        }
+    if let Chip::Running { count, .. } = chip
+        && count > 1
+    {
+        let at = c + RING_R * FRAC_1_SQRT_2 * egui::vec2(1.0, -1.0);
+        painter.circle(
+            at,
+            INDICATOR_R,
+            palette.accent,
+            egui::Stroke::new(INDICATOR_RIM, palette.window),
+        );
+        let label = match count {
+            n if n > INDICATOR_CAP => format!("{INDICATOR_CAP}+"),
+            n => n.to_string(),
+        };
+        painter.text(
+            at,
+            egui::Align2::CENTER_CENTER,
+            label,
+            egui::FontId::proportional(theme::text_size(INDICATOR_FONT)),
+            palette.on_accent,
+        );
     }
     resp
 }

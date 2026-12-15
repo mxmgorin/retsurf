@@ -896,11 +896,12 @@ impl AppBrowser {
         stale |= self.take_user_agent(&config.browser);
         self.set_page_font_size(config.browser.page_font_size);
         stale |= self.font_size_stale();
-        if reload && stale {
-            if let Some(webview) = self.inner.active_webview() {
-                self.mark_loading();
-                webview.reload();
-            }
+        if reload
+            && stale
+            && let Some(webview) = self.inner.active_webview()
+        {
+            self.mark_loading();
+            webview.reload();
         }
     }
 

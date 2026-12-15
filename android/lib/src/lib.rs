@@ -3,7 +3,7 @@
 //! crate this wraps.
 
 /// Called on SDL's own thread once the activity is up.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn SDL_main(
     _argc: std::os::raw::c_int,
     _argv: *const *const std::os::raw::c_char,

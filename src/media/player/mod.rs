@@ -166,10 +166,11 @@ impl Player for SdlAudioPlayer {
 
     fn seekable(&self) -> Vec<Range<f64>> {
         let response_seekable = lock(&self.shared.stream).response_seekable;
-        if self.stream_type == StreamType::Seekable && response_seekable {
-            if let Some(duration) = lock(&self.shared.meta).duration_secs {
-                return vec![0.0..duration];
-            }
+        if self.stream_type == StreamType::Seekable
+            && response_seekable
+            && let Some(duration) = lock(&self.shared.meta).duration_secs
+        {
+            return vec![0.0..duration];
         }
         self.buffered()
     }

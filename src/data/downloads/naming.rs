@@ -47,10 +47,10 @@ pub(super) fn pick_filename(
     if let Some(name) = suggested.and_then(sanitize) {
         return name;
     }
-    if let Some(name) = filename_from_path(final_path) {
-        if has_extension(&name) {
-            return name;
-        }
+    if let Some(name) = filename_from_path(final_path)
+        && has_extension(&name)
+    {
+        return name;
     }
     filename_from_url(url)
 }

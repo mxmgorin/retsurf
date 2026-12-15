@@ -41,12 +41,14 @@ pub fn prepare(config: &mut AppConfig) {
         config.display.use_gles = true;
     }
     // Touch is handled from finger events alone, never SDL's mouse copy of it.
-    std::env::set_var("SDL_TOUCH_MOUSE_EVENTS", "0");
+    // SAFETY: before SDL or the engine start any thread.
+    unsafe { std::env::set_var("SDL_TOUCH_MOUSE_EVENTS", "0") };
 
     if config.display.use_gles && !config.display.software_render {
         // SDL sets the thread's EGL API to ES, and surfman's context must match
         // or creation fails. Before any surfman or SDL GL init.
-        std::env::set_var("SURFMAN_FORCE_GLES", "1");
+        // SAFETY: before SDL or the engine start any thread.
+        unsafe { std::env::set_var("SURFMAN_FORCE_GLES", "1") };
     }
 
     // SDL defaults to x11 on a Wayland desktop while surfman reads WAYLAND_DISPLAY,
@@ -55,11 +57,15 @@ pub fn prepare(config: &mut AppConfig) {
     if std::env::var_os("SDL_VIDEODRIVER").is_none()
         && std::env::var_os("WAYLAND_DISPLAY").is_some()
     {
-        std::env::set_var("SDL_VIDEODRIVER", "wayland");
+        // SAFETY: before SDL or the engine start any thread.
+        unsafe { std::env::set_var("SDL_VIDEODRIVER", "wayland") };
     }
 
     // Without this hint SDL lets Android background the activity on Back; with
     // it the button arrives as an AC_BACK key (mapped in crate::event::keyboard).
+    // SAFETY: before SDL or the engine start any thread.
     #[cfg(target_os = "android")]
-    std::env::set_var("SDL_ANDROID_TRAP_BACK_BUTTON", "1");
+    unsafe {
+        std::env::set_var("SDL_ANDROID_TRAP_BACK_BUTTON", "1")
+    };
 }

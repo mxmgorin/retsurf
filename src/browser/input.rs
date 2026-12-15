@@ -80,13 +80,13 @@ impl AppBrowser {
 
         tab.notify_input_event(event.clone());
 
-        if let servo::InputEvent::MouseButton(be) = event {
-            if be.action == servo::MouseButtonAction::Down {
-                match be.button {
-                    servo::MouseButton::Back => _ = tab.go_back(1),
-                    servo::MouseButton::Forward => _ = tab.go_forward(1),
-                    _ => {}
-                }
+        if let servo::InputEvent::MouseButton(be) = event
+            && be.action == servo::MouseButtonAction::Down
+        {
+            match be.button {
+                servo::MouseButton::Back => _ = tab.go_back(1),
+                servo::MouseButton::Forward => _ = tab.go_forward(1),
+                _ => {}
             }
         }
     }

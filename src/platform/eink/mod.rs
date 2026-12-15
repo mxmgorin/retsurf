@@ -26,7 +26,7 @@ const LUMA_R: u32 = 77;
 const LUMA_G: u32 = 150;
 const LUMA_B: u32 = 29;
 
-extern "C" {
+unsafe extern "C" {
     fn retsurf_eink_open(width: *mut u32, height: *mut u32, dpi: *mut u32) -> c_int;
     fn retsurf_eink_draw(gray: *const u8, w: c_int, h: c_int, x: c_int, y: c_int) -> c_int;
     fn retsurf_eink_flash() -> c_int;

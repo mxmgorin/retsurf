@@ -42,7 +42,7 @@ fn title(edit: &MapEdit) -> String {
     match edit.capturing() {
         Some(CaptureFor::Source) => return "PRESS A BUTTON OR KEY, OR PUSH A STICK".to_string(),
         Some(CaptureFor::Activator) => {
-            return format!("PRESS WHAT HOLDS LAYER {}", layer.unwrap_or_default())
+            return format!("PRESS WHAT HOLDS LAYER {}", layer.unwrap_or_default());
         }
         None => {}
     }

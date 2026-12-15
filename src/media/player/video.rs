@@ -545,18 +545,18 @@ fn video_thread(
                 presenter.present_due(epoch, &flush, false);
             }
             VideoMsg::Eos { .. } => {
-                if let Some(active) = decoder.as_mut() {
-                    if let Ok(frames) = active.flush_remaining() {
-                        let mut last = 0.0;
-                        for yuv in frames {
-                            let stamp = pending_pts
-                                .pop()
-                                .map_or(last + 1.0 / 60.0, |Reverse(us)| us as f64 / 1e6);
-                            last = stamp;
-                            presenter
-                                .heap
-                                .push(Reverse(Frame::from_decoded(&yuv, stamp)));
-                        }
+                if let Some(active) = decoder.as_mut()
+                    && let Ok(frames) = active.flush_remaining()
+                {
+                    let mut last = 0.0;
+                    for yuv in frames {
+                        let stamp = pending_pts
+                            .pop()
+                            .map_or(last + 1.0 / 60.0, |Reverse(us)| us as f64 / 1e6);
+                        last = stamp;
+                        presenter
+                            .heap
+                            .push(Reverse(Frame::from_decoded(&yuv, stamp)));
                     }
                 }
                 decoder = None;

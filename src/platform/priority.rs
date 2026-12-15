@@ -37,7 +37,7 @@ mod imp {
         }
     }
 
-    extern "C" {
+    unsafe extern "C" {
         fn setpriority(which: c_int, who: u32, prio: c_int) -> c_int;
     }
 }

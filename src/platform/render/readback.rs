@@ -162,10 +162,10 @@ impl Readback {
         swgl: &swgl::Context,
         surface_texture: SurfaceTexture,
     ) -> Option<Surface> {
-        if let Some(source) = self.device.surface_texture_object(&surface_texture) {
-            if let Some(lent) = self.lent.borrow_mut().remove(&source.0.get()) {
-                swgl.delete_textures(&[lent.texture]);
-            }
+        if let Some(source) = self.device.surface_texture_object(&surface_texture)
+            && let Some(lent) = self.lent.borrow_mut().remove(&source.0.get())
+        {
+            swgl.delete_textures(&[lent.texture]);
         }
         let mut context = self.context.borrow_mut();
         if let Err(err) = self.device.make_context_current(&context) {

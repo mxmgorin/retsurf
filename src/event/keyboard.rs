@@ -64,10 +64,10 @@ pub fn on_key(
                 }
                 Keycode::Escape => commands.push(AppCommand::Input(InputCommand::Cancel)),
                 _ => {
-                    if let Some(action) = lookup(key, bindings, true, true) {
-                        if action.is_nav() {
-                            action.push_tap(commands);
-                        }
+                    if let Some(action) = lookup(key, bindings, true, true)
+                        && action.is_nav()
+                    {
+                        action.push_tap(commands);
                     }
                 }
             }
@@ -262,11 +262,14 @@ fn on_key_down(
         let modified = key
             .keymod
             .intersects(Mod::LCTRLMOD | Mod::RCTRLMOD | Mod::LALTMOD | Mod::RALTMOD);
-        if ui.hints.is_keyboard() && ui.hints.show_codes && !key.repeat && !modified {
-            if let Some(c) = letter_of(key.kc) {
-                commands.push(AppCommand::Input(InputCommand::HintKey(c)));
-                return;
-            }
+        if ui.hints.is_keyboard()
+            && ui.hints.show_codes
+            && !key.repeat
+            && !modified
+            && let Some(c) = letter_of(key.kc)
+        {
+            commands.push(AppCommand::Input(InputCommand::HintKey(c)));
+            return;
         }
     }
 

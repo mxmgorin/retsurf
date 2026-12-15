@@ -218,7 +218,7 @@ fn run_pipeline(
                 Err(e) => match triage_decode(e) {
                     DecodeFailure::Skip => continue,
                     DecodeFailure::Stop => {
-                        return Err("stream parameters changed before any audio decoded".into())
+                        return Err("stream parameters changed before any audio decoded".into());
                     }
                     DecodeFailure::Fatal(e) => return Err(format!("decode failed: {e}")),
                 },

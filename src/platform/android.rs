@@ -21,7 +21,7 @@ const COMMAND_SHARE_LOGS: u32 = COMMAND_USER + 1;
 /// the argument and the result.
 const ACTIVITY_CALL_LOCALS: usize = 4;
 
-extern "C" {
+unsafe extern "C" {
     fn SDL_AndroidSendMessage(command: u32, param: i32) -> i32;
     fn SDL_AndroidGetJNIEnv() -> *mut c_void;
     fn SDL_AndroidGetActivity() -> *mut c_void;

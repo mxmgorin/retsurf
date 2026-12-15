@@ -80,7 +80,7 @@ mod glibc {
         }
     }
 
-    extern "C" {
+    unsafe extern "C" {
         fn malloc_trim(pad: usize) -> c_int;
         fn mallopt(param: c_int, value: c_int) -> c_int;
     }

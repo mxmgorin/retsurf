@@ -160,10 +160,10 @@ fn add_update(
     if sel == 0 {
         center_selected(&resp);
     }
-    if resp.clicked() {
-        if let Some(action) = update_command(update) {
-            commands.push(AppCommand::Settings(action));
-        }
+    if resp.clicked()
+        && let Some(action) = update_command(update)
+    {
+        commands.push(AppCommand::Settings(action));
     }
 
     // The notes are read-only, so they are not a focus target and do not shift

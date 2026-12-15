@@ -382,13 +382,13 @@ impl Loader {
                 self.note(format!("{}: {key}: not a table", file.name));
             }
         }
-        if let Some(format) = file.table.get("format").and_then(|f| f.as_integer()) {
-            if format > FORMAT {
-                self.note(format!(
-                    "{}: format {format} is newer than this build reads ({FORMAT})",
-                    file.name
-                ));
-            }
+        if let Some(format) = file.table.get("format").and_then(|f| f.as_integer())
+            && format > FORMAT
+        {
+            self.note(format!(
+                "{}: format {format} is newer than this build reads ({FORMAT})",
+                file.name
+            ));
         }
         if let Some(meta) = file.section("meta") {
             for key in meta.keys() {

@@ -104,7 +104,7 @@ fn decode_planar(
             Ok(None) => break,
             // The container ends mid-frame; keep what decoded.
             Err(SymphoniaError::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
-                break
+                break;
             }
             Err(e) => return Err(from_symphonia(e)),
         };

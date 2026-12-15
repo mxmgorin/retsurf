@@ -451,11 +451,11 @@ impl Bookmarks {
     /// Replace the setting overrides of bookmark `id`, writing its file when
     /// they changed.
     pub fn set_settings(&mut self, id: &str, settings: toml::Table) {
-        if let Some(bookmark) = self.items.iter_mut().find(|b| b.id == id) {
-            if bookmark.settings != settings {
-                bookmark.settings = settings;
-                bookmark.save();
-            }
+        if let Some(bookmark) = self.items.iter_mut().find(|b| b.id == id)
+            && bookmark.settings != settings
+        {
+            bookmark.settings = settings;
+            bookmark.save();
         }
     }
 

@@ -79,10 +79,10 @@ fn startup_args() -> StartupArgs {
     let local_site = args
         .path
         .map(|path| browser::LocalSite::open(&path).unwrap_or_else(|err| app::cli::fail(&err)));
-    if let Some(id) = &args.open {
-        if let Err(err) = data::bookmarks::check(id) {
-            app::cli::fail(&err);
-        }
+    if let Some(id) = &args.open
+        && let Err(err) = data::bookmarks::check(id)
+    {
+        app::cli::fail(&err);
     }
     StartupArgs {
         local_site,

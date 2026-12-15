@@ -916,10 +916,11 @@ impl AppUi {
             self.home.clamp(list.visible.len());
         }
         // A startup find waits for a calm screen: nothing open over the page, no game.
-        if matches!(self.focus(), Focus::Page | Focus::Home) && !browser.in_game_mode() {
-            if let Some(version) = self.update.take_startup_offer() {
-                self.update_notice.show(version);
-            }
+        if matches!(self.focus(), Focus::Page | Focus::Home)
+            && !browser.in_game_mode()
+            && let Some(version) = self.update.take_startup_offer()
+        {
+            self.update_notice.show(version);
         }
 
         let mut loading_shown = false;
@@ -1259,10 +1260,10 @@ impl AppUi {
 
                 // Drawn last so it sits above everything; non-interactive, so it
                 // never blocks input.
-                if self.memory_overlay {
-                    if let Some(summary) = &self.memory_summary {
-                        memory::add_memory(ctx, summary);
-                    }
+                if self.memory_overlay
+                    && let Some(summary) = &self.memory_summary
+                {
+                    memory::add_memory(ctx, summary);
                 }
             });
         }
@@ -1275,11 +1276,11 @@ impl AppUi {
             loading: loading_shown,
         };
 
-        if let Some(size) = desired_px {
-            if size != self.browser_viewport {
-                self.browser_viewport = size;
-                browser.resize(size.0, size.1);
-            }
+        if let Some(size) = desired_px
+            && size != self.browser_viewport
+        {
+            self.browser_viewport = size;
+            browser.resize(size.0, size.1);
         }
 
         // Now that the keyboard's height is known, scroll the field clear of it.
