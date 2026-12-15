@@ -118,6 +118,7 @@ for fw in "${firmwares[@]}"; do
   cp -a "$payload/lib" "$payload/fonts" "$app/"
   cp "$shared/fonts.conf.in" "$app/etc/fonts/"
   cp "$shared/config.toml" "$app/etc/"
+  cp "$shared/run.sh" "$app/"
   cp "$ca" "$app/etc/ssl/cacert.pem"
   cp "$src/config.json" "$src/launch.sh" "$app/"
   cp "$pkg/$fw/README.md" "$icon" "$repo/LICENSE" "$repo/NOTICE" "$app/"
