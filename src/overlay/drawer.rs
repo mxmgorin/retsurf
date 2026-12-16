@@ -591,9 +591,10 @@ pub struct Opening<'a> {
     pub saved: bool,
     /// The name of the input map Game Mode runs, over a tab.
     pub input_map: Option<&'a str>,
-    /// The tabs Quick Tabs lists, the latest shown first: the first is on
-    /// screen.
-    pub recent_tabs: &'a [TabRow<'a>],
+    /// The tabs Quick Tabs lists, in the order they were opened.
+    pub tabs: &'a [TabRow<'a>],
+    /// The tab on screen, by index.
+    pub shown_tab: Option<usize>,
 }
 
 /// An open tab as Quick Tabs lists it.
@@ -617,7 +618,8 @@ impl Opening<'static> {
             page_font_size: None,
             saved: false,
             input_map: None,
-            recent_tabs: &[],
+            tabs: &[],
+            shown_tab: None,
         }
     }
 }
@@ -691,15 +693,8 @@ impl Drawers {
     /// such a tab, highlighting its first row.
     pub fn open(&mut self, opening: &Opening, config: &AppConfig) {
         let (drawer, over) = (opening.drawer, opening.over);
-        // The address row stands for the shown tab, which then leaves the list.
         let address = Entry::Run(Action::Address);
-        let stands_in = drawer == Drawer::QuickTabs && address.applies(over, opening.launched);
-        let tabs: Vec<usize> = opening
-            .recent_tabs
-            .iter()
-            .skip(usize::from(stands_in))
-            .map(|tab| tab.index)
-            .collect();
+        let tabs: Vec<usize> = opening.tabs.iter().map(|tab| tab.index).collect();
         let mut listings = listings(drawer, over, opening.launched, &tabs);
         let site = opening
             .site
@@ -744,10 +739,13 @@ impl Drawers {
         self.set_overrides(site.map_or(0, |site| site.overrides));
         let launched = site.filter(|_| opening.launched).map(|site| site.name);
         self.set_label(Entry::Leave, leave_label(launched));
-        for tab in opening.recent_tabs {
+        for tab in opening.tabs {
             self.set_label(Entry::Tab(tab.index), tab.title.to_string());
         }
-        self.shown_tab = opening.recent_tabs.first().map(|tab| tab.index);
+        self.shown_tab = opening.shown_tab;
+        if let Some(shown) = self.shown_tab {
+            self.select_entry(Entry::Tab(shown));
+        }
         // Home's search field starts empty, so its row keeps the hint.
         if over != Over::Home && !opening.address.is_empty() {
             self.set_label(address, opening.address.to_string());
@@ -921,7 +919,6 @@ impl Drawers {
     pub fn x_verb(&self) -> Option<&'static str> {
         match self.row() {
             Entry::Tab(_) => Some("close"),
-            Entry::Run(Action::Address) if self.shown_tab.is_some() => Some("close"),
             _ if self.own(self.selected) => Some("reset"),
             _ => None,
         }
@@ -1819,7 +1816,7 @@ mod tests {
             },
         ];
         let quick_tabs = Opening {
-            recent_tabs: &tabs,
+            tabs: &tabs,
             ..Opening::bare(Drawer::QuickTabs, Over::Tab(TabMode::Page))
         };
         panel.open(&quick_tabs, &AppConfig::default());
@@ -1829,15 +1826,16 @@ mod tests {
                 .position(|row| *row == entry)
                 .expect("a page's Quick Tabs row")
         };
-        assert_eq!(rules_of(&panel), [at(Entry::Tab(1))]);
+        assert_eq!(rules_of(&panel), [at(Entry::Tab(0))]);
     }
 
-    /// Quick Tabs pins its address row, standing for the shown tab, over the other
-    /// tabs, latest first, and a new tab after them; A shows a tab, X closes
-    /// it. Without the address the shown tab is listed and none pinned.
+    /// Quick Tabs pins its address row over every tab, in the order they were
+    /// opened, and a new tab after them, and opens on the shown tab; A shows a
+    /// tab, X closes it. Without the address none is pinned.
     #[test]
     fn quick_tabs_list_every_tab() {
-        let titles = ["Shown", "Before", "B", "C", "D", "E"];
+        let titles = ["A", "B", "Shown", "C"];
+        let shown = 2;
         let tabs: Vec<TabRow> = titles
             .iter()
             .enumerate()
@@ -1846,7 +1844,8 @@ mod tests {
         let quick_tabs = |over, launched| Opening {
             address: "https://example.com/a",
             launched,
-            recent_tabs: &tabs,
+            tabs: &tabs,
+            shown_tab: Some(shown),
             ..Opening::bare(Drawer::QuickTabs, over)
         };
         let listed = |panel: &Drawers| -> Vec<usize> {
@@ -1864,24 +1863,20 @@ mod tests {
             &quick_tabs(Over::Tab(TabMode::Page), false),
             &AppConfig::default(),
         );
-        assert_eq!(listed(&panel), (1..tabs.len()).collect::<Vec<_>>());
-        let at = |entry| entries_of(&panel).iter().position(|row| *row == entry);
-        let before = at(Entry::Tab(1)).expect("Quick Tabs lists the latest others");
-        assert_eq!((before, panel.pinned()), (1, 1));
+        assert_eq!(listed(&panel), (0..tabs.len()).collect::<Vec<_>>());
+        assert_eq!(panel.pinned(), 1);
         assert_eq!(entries_of(&panel).last(), Some(&Entry::NewTab));
-        assert_eq!(panel.row(), address);
-        assert_eq!(panel.label(0), "https://example.com/a");
-        assert_eq!(
-            (panel.press(), panel.x_verb()),
-            (Press::Type, Some("close"))
-        );
-        assert_eq!(panel.label(before), "Before");
-        assert_eq!(panel.shown_tab(), Some(0));
-        panel.select(before);
+        assert_eq!(panel.row(), Entry::Tab(shown));
+        assert_eq!(panel.label(panel.selected()), "Shown");
         assert_eq!(
             (panel.press(), panel.x_verb()),
             (Press::Show, Some("close"))
         );
+        assert_eq!(panel.shown_tab(), Some(shown));
+        panel.select(0);
+        assert_eq!(panel.row(), address);
+        assert_eq!(panel.label(0), "https://example.com/a");
+        assert_eq!((panel.press(), panel.x_verb()), (Press::Type, None));
         panel.open(&quick_tabs(Over::Home, false), &AppConfig::default());
         assert_eq!(panel.label(0), address.label());
         panel.open(
@@ -1890,7 +1885,7 @@ mod tests {
         );
         assert!(!entries_of(&panel).contains(&address));
         assert_eq!(listed(&panel), (0..tabs.len()).collect::<Vec<_>>());
-        assert_eq!((panel.pinned(), panel.label(0)), (0, "Shown"));
+        assert_eq!((panel.pinned(), panel.label(0)), (0, "A"));
         assert_eq!(open(TabMode::Page).pinned(), 0);
     }
 

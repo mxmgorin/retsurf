@@ -75,14 +75,13 @@ impl App {
         };
         let url = self.browser.state().page_url().to_string();
         let page_js = self.browser.page_js_preset();
-        let tabs = self.browser.tabs();
-        let recent_tabs: Vec<TabRow> = self
-            .browser
-            .recent_tabs()
-            .into_iter()
-            .map(|index| TabRow {
+        let infos = self.browser.tabs();
+        let tabs: Vec<TabRow> = infos
+            .iter()
+            .enumerate()
+            .map(|(index, tab)| TabRow {
                 index,
-                title: &tabs[index].title,
+                title: &tab.title,
             })
             .collect();
         let opening = Opening {
@@ -95,7 +94,8 @@ impl App {
             page_font_size: Some(self.browser.page_font_size()).filter(|&size| size != 0),
             saved: !url.is_empty() && self.ui.hub.is_bookmarked(&url),
             input_map: input_map.as_deref(),
-            recent_tabs: &recent_tabs,
+            tabs: &tabs,
+            shown_tab: Some(self.browser.active_tab()),
         };
         self.ui.drawers.open(&opening, &self.config);
         self.refresh_options();
@@ -178,7 +178,6 @@ impl App {
         let (row, at, own) = (panel.row(), panel.selected(), panel.own(panel.selected()));
         let tab = match row {
             Entry::Tab(index) => Some(index),
-            Entry::Run(Action::Address) => panel.shown_tab(),
             _ => None,
         };
         if let Some(index) = tab {

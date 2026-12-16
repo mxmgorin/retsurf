@@ -322,7 +322,6 @@ impl servo::WebViewDelegate for AppBrowserInner {
             },
             page_images: RefCell::default(),
             favicon: None,
-            shown: Cell::default(),
             thumbnail: None,
             painted: Cell::default(),
             opened_home: false,

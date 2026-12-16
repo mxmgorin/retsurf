@@ -202,8 +202,6 @@ struct Tab {
     /// The page's icon, row-sized; dropped on top-level navigations, since
     /// Servo keeps the previous page's until the new one names its own.
     favicon: Option<Favicon>,
-    /// When it was last shown, as a count of shows; `0` for never.
-    shown: Cell<u64>,
     /// Its page as last painted, for the tab grid.
     thumbnail: Option<Thumbnail>,
     /// Whether the rendering context holds a frame of it: painted since it was
@@ -224,7 +222,6 @@ impl Tab {
             state: BrowserState::loading(),
             page_images: RefCell::default(),
             favicon: None,
-            shown: Cell::new(0),
             thumbnail: None,
             painted: Cell::new(false),
             opened_home: url == pages::home::HOME_URL,
@@ -248,8 +245,6 @@ struct AppBrowserInner {
     tabs: RefCell<Vec<Tab>>,
     /// Index of the shown tab in `tabs`.
     active: Cell<usize>,
-    /// How many times a tab was shown, which stamps the latest.
-    shows: Cell<u64>,
     event_sender: UserEventSender,
     servo: servo::Servo,
     rendering_ctx: Rc<dyn RenderingContext>,
@@ -424,7 +419,6 @@ impl AppBrowserInner {
         Self {
             tabs: RefCell::new(vec![]),
             active: Cell::new(0),
-            shows: Cell::new(0),
             servo,
             rendering_ctx,
             repaint_pending: Cell::new(false),
@@ -538,16 +532,11 @@ impl AppBrowserInner {
         self.repaint_pending.set(true);
     }
 
-    /// Make the tab at `index` of `tabs` the shown one, and the latest shown.
+    /// Make the tab at `index` of `tabs` the shown one.
     fn activate(&self, tabs: &[Tab], index: usize) {
         let changed = self.active.replace(index) != index;
-        let stamp = self.shows.get() + 1;
-        self.shows.set(stamp);
-        if let Some(tab) = tabs.get(index) {
-            tab.shown.set(stamp);
-            if changed {
-                tab.painted.set(false);
-            }
+        if let Some(tab) = tabs.get(index).filter(|_| changed) {
+            tab.painted.set(false);
         }
     }
 
