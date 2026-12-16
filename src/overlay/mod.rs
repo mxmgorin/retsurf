@@ -6,6 +6,7 @@
 //! [`crate::ui`]'s submodules, and the central router ([`crate::app`]) decides
 //! which overlay owns the input.
 
+pub mod clear_row;
 pub mod drawer;
 pub mod game;
 pub mod grid;

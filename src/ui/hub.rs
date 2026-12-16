@@ -478,10 +478,7 @@ fn row_verbs(hub: &Hub, tabs: &[TabInfo]) -> RowVerbs {
         true => "unbookmark",
         false => "bookmark",
     };
-    let clear = || match hub.clear_armed() {
-        true => "confirm",
-        false => "clear",
-    };
+    let clear = || hub.clear_row().verb();
     match hub.section() {
         Section::Tabs => match hub.selected_tab().and_then(|i| tabs.get(i)) {
             Some(tab) => {
@@ -1118,7 +1115,7 @@ fn add_downloads_section(
         row_w,
         "Clear finished",
         downloads.selected() == 0,
-        hub.clear_armed(),
+        hub.clear_row().armed(),
         downloads.has_finished(),
         commands,
     );
@@ -1254,7 +1251,7 @@ fn add_history_section(
         row_w,
         "Clear all",
         hist.selected() == 0,
-        hub.clear_armed(),
+        hub.clear_row().armed(),
         true,
         commands,
     );
