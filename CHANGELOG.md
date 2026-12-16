@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings > System > Diagnostics: Memory overlay and Memory to log are one Memory use row (`[debug] memory_use`); `memory_overlay` and `memory_log` are ignored
 - Quick Tabs lists the tabs in the order they were opened and opens on the shown one
 - Quick Tabs and the Hub's tab list: New tab is a + button pinned under the tabs
+- The Hub's lists and tab grid wrap: Up from the top reaches the bottom row
 - History and Downloads: Clear all and Clear finished sit centred and read "Press again to clear" after the first press
 
 ### Removed

@@ -550,7 +550,7 @@ impl Bookmarks {
         self.cursor.reset(self.items.len());
     }
 
-    /// Move the highlight by `dy` rows, clamped to the list.
+    /// Move the highlight by `dy` rows, past either end to the other.
     pub fn move_sel(&mut self, dy: i32) {
         self.cursor.move_sel(dy, self.shown().len());
     }

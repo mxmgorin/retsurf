@@ -1,5 +1,5 @@
 //! Shared list-highlight arithmetic: the one spelling of a clamped selection
-//! step and of a wrapping one, and the stores' [`ListCursor`] built on the first.
+//! step and of a wrapping one, and the stores' [`ListCursor`] built on the second.
 
 /// Step `selected` by `dy` within a `len`-row list, clamped to its ends
 /// (0 when the list is empty).
@@ -54,13 +54,13 @@ impl ListCursor {
         self.selected = if len == 0 { 0 } else { self.reserved };
     }
 
-    /// Move the highlight by `dy` rows, clamped across the reserved rows plus the
-    /// `len` entries. No-op on an empty list.
+    /// Move the highlight by `dy` rows across the reserved rows plus the `len`
+    /// entries, past either end to the other. No-op on an empty list.
     pub fn move_sel(&mut self, dy: i32, len: usize) {
         if len == 0 {
             return;
         }
-        self.selected = step(self.selected, dy, len + self.reserved);
+        self.selected = wrap(self.selected, dy, len + self.reserved);
     }
 
     /// Put the highlight on row `index` of the reserved rows plus the `len`
@@ -101,6 +101,18 @@ mod tests {
         assert_eq!(grid_step(4, 0, -1, COLS, LEN), 1);
         assert_eq!(grid_step(2, 1, 0, COLS, LEN), 3);
         assert_eq!(grid_step(3, -1, 0, COLS, LEN), 2);
+    }
+
+    #[test]
+    fn the_cursor_wraps_over_its_reserved_rows() {
+        let mut cursor = ListCursor::new(1);
+        cursor.reset(LEN);
+        cursor.move_sel(-1, LEN);
+        assert_eq!(cursor.entry_index(), None);
+        cursor.move_sel(-1, LEN);
+        assert_eq!(cursor.entry_index(), Some(LEN - 1));
+        cursor.move_sel(1, LEN);
+        assert_eq!(cursor.selected(), 0);
     }
 
     #[test]

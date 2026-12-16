@@ -183,7 +183,7 @@ impl Hub {
             // The tabs at `0..tab_count`, then the New tab row.
             Section::Tabs => {
                 self.tab_selected =
-                    crate::data::list::step(self.tab_selected, dy, self.tab_count + 1);
+                    crate::data::list::wrap(self.tab_selected, dy, self.tab_count + 1);
             }
         }
     }
@@ -321,13 +321,15 @@ fn recount(selected: usize, before: usize, count: usize) -> usize {
 
 /// Step the Tabs highlight by `dx`, `dy` over `tabs` in `cols` columns and the
 /// New tab row under them (index `tabs`): Down from a card with none under it
-/// leaves the grid, Up from the row enters it on the last card, and a step off
-/// the grid stays put.
+/// and Up from the top row reach the row, which Up leaves for the last card and
+/// Down for the first; a sideways step off the grid stays put.
 fn tab_grid_step(selected: usize, dx: i32, dy: i32, cols: usize, tabs: usize) -> usize {
     match selected < tabs {
         false if dy < 0 => tabs.saturating_sub(1),
+        false if dy > 0 => 0,
         false => selected,
         true if dy > 0 && selected + cols >= tabs => tabs,
+        true if dy < 0 && selected < cols => tabs,
         true => crate::data::list::grid_step(selected, dx, dy, cols, tabs),
     }
 }
@@ -337,15 +339,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_new_tab_row_sits_under_the_tab_grid() {
+    fn the_tab_grid_wraps_through_the_new_tab_row() {
         let (cols, tabs) = (3, 5);
         let step = |at, dx, dy| tab_grid_step(at, dx, dy, cols, tabs);
-        assert_eq!(step(5, 0, -1), 4);
-        assert_eq!((step(5, 1, 0), step(5, 0, 1)), (5, 5));
+        assert_eq!((step(5, 0, -1), step(5, 0, 1)), (4, 0));
+        assert_eq!(step(5, 1, 0), 5);
         assert_eq!((step(3, 0, 1), step(2, 0, 1)), (5, 5));
-        assert_eq!(step(1, 0, 1), 4);
+        assert_eq!((step(0, 0, -1), step(2, 0, -1)), (5, 5));
+        assert_eq!((step(1, 0, 1), step(4, 0, -1)), (4, 1));
         assert_eq!((step(0, 1, 0), step(4, 1, 0)), (1, 4));
-        assert_eq!(step(0, 0, -1), 0);
         assert_eq!(tab_grid_step(0, 0, -1, cols, 0), 0);
     }
 

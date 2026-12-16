@@ -158,8 +158,8 @@ impl History {
         self.cursor.reset(self.entries.len());
     }
 
-    /// Move the highlight by `dy` rows, clamped to the list. Index 0 is the
-    /// "Clear all" row; entries occupy `1..=entries.len()`.
+    /// Move the highlight by `dy` rows, past either end to the other. Index 0 is
+    /// the "Clear all" row; entries occupy `1..=entries.len()`.
     pub fn move_sel(&mut self, dy: i32) {
         self.cursor.move_sel(dy, self.entries.len());
     }
