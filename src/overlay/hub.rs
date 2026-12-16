@@ -11,6 +11,7 @@ use crate::config::{DownloadsConfig, HistoryConfig};
 use crate::data::bookmarks::Bookmarks;
 use crate::data::downloads::Downloads;
 use crate::data::history::History;
+use crate::data::list::ListCursor;
 use crate::data::page_icons;
 use crate::data::session::TabInfo;
 use std::collections::HashSet;
@@ -55,10 +56,10 @@ pub struct Hub {
     pub bookmarks: Bookmarks,
     history: History,
     pub downloads: Downloads,
-    /// Highlighted row in the Tabs section. The tab list lives in the browser, so
-    /// this index is clamped against `tab_count`, refreshed each frame the Hub is
-    /// shown. The row at index `tab_count` is the "+ New tab" entry.
-    tab_selected: usize,
+    /// Highlighted row in the Tabs section: a tab, or the New tab row after them.
+    tabs: ListCursor,
+    /// The tab list lives in the browser, so its length is refreshed each frame
+    /// the Hub is shown.
     tab_count: usize,
     /// Columns the Tabs section is laid out in, recorded by the renderer each
     /// frame; one for a list.
@@ -79,7 +80,7 @@ impl Hub {
             bookmarks: Bookmarks::load(),
             history: History::load(history_cfg),
             downloads: Downloads::load(downloads_cfg, user_agent),
-            tab_selected: 0,
+            tabs: ListCursor::with_action(),
             tab_count: 0,
             tab_cols: 1,
             clear_row: ClearRow::default(),
@@ -93,7 +94,7 @@ impl Hub {
         self.bookmarks.reset();
         self.history.reset();
         self.downloads.reset();
-        self.tab_selected = active_tab;
+        self.tabs.select(active_tab, tab_count);
         self.tab_count = tab_count;
         self.clear_row.disarm();
     }
@@ -153,8 +154,8 @@ impl Hub {
     pub fn nav(&mut self, dx: i32, dy: i32) {
         if self.section == Section::Tabs && self.tab_cols > 1 {
             self.clear_row.disarm();
-            self.tab_selected =
-                tab_grid_step(self.tab_selected, dx, dy, self.tab_cols, self.tab_count);
+            let at = tab_grid_step(self.tab_selected(), dx, dy, self.tab_cols, self.tab_count);
+            self.tabs.select(at, self.tab_count);
         } else if dx != 0 {
             self.switch_section(dx);
         } else if dy != 0 {
@@ -180,11 +181,7 @@ impl Hub {
             Section::Bookmarks => self.bookmarks.move_sel(dy),
             Section::History => self.history.move_sel(dy),
             Section::Downloads => self.downloads.move_sel(dy),
-            // The tabs at `0..tab_count`, then the New tab row.
-            Section::Tabs => {
-                self.tab_selected =
-                    crate::data::list::wrap(self.tab_selected, dy, self.tab_count + 1);
-            }
+            Section::Tabs => self.tabs.move_sel(dy, self.tab_count),
         }
     }
 
@@ -196,19 +193,19 @@ impl Hub {
             Section::Bookmarks => self.bookmarks.select(index),
             Section::History => self.history.select(index),
             Section::Downloads => self.downloads.select(index),
-            Section::Tabs => self.tab_selected = index.min(self.tab_count),
+            Section::Tabs => self.tabs.select(index, self.tab_count),
         }
     }
 
     /// Highlighted row in the Tabs section: the tabs at `0..tab_count`, then
     /// the New tab row.
     pub fn tab_selected(&self) -> usize {
-        self.tab_selected
+        self.tabs.selected(self.tab_count)
     }
 
     /// The tab the Tabs section's highlight is on; `None` on the New tab row.
     pub fn selected_tab(&self) -> Option<usize> {
-        (self.tab_selected < self.tab_count).then_some(self.tab_selected)
+        self.tabs.entry_index()
     }
 
     /// Whether the active section's leading clear row is highlighted — History's
@@ -226,7 +223,7 @@ impl Hub {
     /// Tabs selection in range, on a tab or on the New tab row as it was. Called
     /// each frame the Hub is shown.
     pub fn set_tab_count(&mut self, count: usize) {
-        self.tab_selected = recount(self.tab_selected, self.tab_count, count);
+        self.tabs.clamp(count);
         self.tab_count = count;
     }
 
@@ -310,15 +307,6 @@ impl Hub {
     }
 }
 
-/// The Tabs highlight at `selected` once `count` tabs replace `before`: on a
-/// tab still, or on the New tab row after them.
-fn recount(selected: usize, before: usize, count: usize) -> usize {
-    match selected < before {
-        true => selected.min(count.saturating_sub(1)),
-        false => count,
-    }
-}
-
 /// Step the Tabs highlight by `dx`, `dy` over `tabs` in `cols` columns and the
 /// New tab row under them (index `tabs`): Down from a card with none under it
 /// and Up from the top row reach the row, which Up leaves for the last card and
@@ -349,14 +337,5 @@ mod tests {
         assert_eq!((step(1, 0, 1), step(4, 0, -1)), (4, 1));
         assert_eq!((step(0, 1, 0), step(4, 1, 0)), (1, 4));
         assert_eq!(tab_grid_step(0, 0, -1, cols, 0), 0);
-    }
-
-    /// Closing a tab keeps the highlight on a tab, and opening one keeps it on
-    /// the New tab row.
-    #[test]
-    fn the_tab_highlight_keeps_its_kind() {
-        assert_eq!((recount(2, 3, 2), recount(0, 3, 2)), (1, 0));
-        assert_eq!((recount(2, 2, 3), recount(3, 3, 2)), (3, 2));
-        assert_eq!(recount(1, 3, 3), 1);
     }
 }
