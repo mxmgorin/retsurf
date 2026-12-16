@@ -4,6 +4,7 @@
 
 mod brand;
 mod chrome;
+mod clear_row;
 mod cursor;
 mod download_chip;
 mod drawer;

@@ -2,6 +2,7 @@
 //! the section bar with the close action, and the four section lists
 //! (Tabs / Bookmarks / History / Downloads).
 
+use super::clear_row::clear_button;
 use super::download_chip::Chip;
 use super::favicon::PageIcons;
 use super::keys;
@@ -22,7 +23,7 @@ use crate::data::downloads::{State, format_progress, format_size};
 use crate::data::session::TabInfo;
 use crate::overlay::hub::{Hub, Section};
 use egui_phosphor::{bold, fill};
-use egui_sdl2::egui::{self, AtomExt as _};
+use egui_sdl2::egui;
 use std::sync::Arc;
 
 /// The panel's id, which its footer is kept under too.
@@ -106,47 +107,6 @@ fn follow_pointer(
     if !selected && panel::pointer_moved_onto(area, row) {
         commands.push(AppCommand::Hub(HubAction::Select(index)));
     }
-}
-
-/// A full-width row that acts rather than lists: `glyph` and `label` in
-/// `tone`'s colour, with `note` at its trailing edge.
-fn action_row(
-    ui: &mut egui::Ui,
-    width: f32,
-    selected: bool,
-    glyph: &'static str,
-    label: &str,
-    note: &str,
-    tone: Tone,
-) -> egui::Response {
-    let color = theme::ink(selected, panel::tone_color(tone));
-    let text = |text: &str, color| {
-        egui::RichText::new(text)
-            .color(color)
-            .size(text_size(ROW_FONT))
-    };
-    let atoms = (
-        text(glyph, color),
-        text(label, color).atom_shrink(true),
-        egui::Atom::grow(),
-        text(note, theme::ink(selected, palette().accent)),
-    );
-    row_atoms(ui, width, selected, atoms)
-}
-
-/// A selectable list row at the standard height over `atoms`, which end in an
-/// [`egui::Atom::grow`] or egui centres them. Mark one atom `shrink` —
-/// truncation eats that one; egui otherwise picks the leading run.
-fn row_atoms<'a>(
-    ui: &mut egui::Ui,
-    width: f32,
-    selected: bool,
-    atoms: impl egui::IntoAtoms<'a>,
-) -> egui::Response {
-    let button = egui::Button::selectable(selected, atoms)
-        .corner_radius(theme::corner(ROW_RADIUS))
-        .truncate();
-    ui.add_sized([width, ROW_H], unframed_unless(button, selected))
 }
 
 /// A two-line row's step from its title line down to its detail line.
@@ -310,58 +270,23 @@ fn join_around_ellipsis(chars: &[char], keep: usize) -> String {
     out
 }
 
-/// The clear row of History / Downloads, pinned over the list. Two presses: the
-/// first arms it and says so, the second wipes the list. `enabled` mutes it when
-/// there is nothing to clear.
+/// The clear row of History / Downloads, labelled `label`, pinned over the list
+/// as its row 0; muted unless `enabled`.
 fn clear_row(
     ui: &mut egui::Ui,
     width: f32,
+    hub: &Hub,
     label: &str,
     selected: bool,
-    armed: bool,
     enabled: bool,
     commands: &mut Vec<AppCommand>,
 ) {
-    let note = if armed { "press again to clear" } else { "" };
-    let tone = if enabled { Tone::Danger } else { Tone::Muted };
-    let action = Action {
-        glyph: bold::TRASH,
-        label,
-        note,
-        tone,
-    };
-    if pinned_action(ui, width, selected, action, commands) {
+    let button = clear_button(hub.clear_row(), label, selected, enabled);
+    let resp = ui.add_sized([width, ROW_H], unframed_unless(button, selected));
+    follow_pointer(&resp, &resp, selected, 0, commands);
+    if resp.clicked() {
         commands.push(AppCommand::Hub(HubAction::Clear));
     }
-}
-
-/// What a [`pinned_action`] shows: `glyph` and `label` in `tone`'s colour, with
-/// `note` at its trailing edge.
-struct Action<'a> {
-    glyph: &'static str,
-    label: &'a str,
-    note: &'a str,
-    tone: Tone,
-}
-
-/// A section's action pinned over its list as the section's first row; returns
-/// whether it was clicked.
-fn pinned_action(
-    ui: &mut egui::Ui,
-    width: f32,
-    selected: bool,
-    action: Action,
-    commands: &mut Vec<AppCommand>,
-) -> bool {
-    let Action {
-        glyph,
-        label,
-        note,
-        tone,
-    } = action;
-    let resp = action_row(ui, width, selected, glyph, label, note, tone);
-    follow_pointer(&resp, &resp, selected, 0, commands);
-    resp.clicked()
 }
 
 /// The strip beside a pinned row that rows scrolled under it fade out in.
@@ -1113,9 +1038,9 @@ fn add_downloads_section(
     clear_row(
         ui,
         row_w,
+        hub,
         "Clear finished",
         downloads.selected() == 0,
-        hub.clear_row().armed(),
         downloads.has_finished(),
         commands,
     );
@@ -1249,9 +1174,9 @@ fn add_history_section(
     clear_row(
         ui,
         row_w,
+        hub,
         "Clear all",
         hist.selected() == 0,
-        hub.clear_row().armed(),
         true,
         commands,
     );

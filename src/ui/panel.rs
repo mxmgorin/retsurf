@@ -275,10 +275,12 @@ pub(super) fn action_button(
         .size(text_size(ROW_FONT));
     let mut atoms = egui::Atoms::new(glyph);
     if !label.is_empty() {
-        atoms.push_right(label_text(label, tone, selected));
+        atoms.push_right(label_text(label, tone, selected).atom_shrink(true));
     }
     // No grow atom: egui centres the atoms.
-    egui::Button::selectable(selected, atoms).corner_radius(corner(ROW_RADIUS))
+    egui::Button::selectable(selected, atoms)
+        .corner_radius(corner(ROW_RADIUS))
+        .truncate()
 }
 
 /// The share of a [`stepper_row`]'s width its stepper takes: each side a
