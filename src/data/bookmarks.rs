@@ -362,7 +362,7 @@ impl Bookmarks {
         items.sort_by(manual_order);
         Self {
             items,
-            cursor: super::ListCursor::new(0),
+            cursor: super::ListCursor::plain(),
             filter: Filter::All,
         }
     }
@@ -527,7 +527,7 @@ impl Bookmarks {
     }
 
     pub fn selected(&self) -> usize {
-        self.cursor.selected()
+        self.cursor.selected(self.shown().len())
     }
 
     /// The highlighted row's index in [`Self::all`].
@@ -547,7 +547,7 @@ impl Bookmarks {
     /// Show every bookmark, the highlight at the top.
     pub fn reset(&mut self) {
         self.filter = Filter::All;
-        self.cursor.reset(self.items.len());
+        self.cursor.reset();
     }
 
     /// Move the highlight by `dy` rows, past either end to the other.
@@ -573,7 +573,7 @@ impl Bookmarks {
     /// List by `filter`, the highlight at the top.
     pub fn set_filter(&mut self, filter: Filter) {
         self.filter = filter;
-        self.cursor.reset(self.shown().len());
+        self.cursor.reset();
     }
 
     /// List by the next filter offered, past the last back to All.
@@ -711,7 +711,7 @@ fn first_run() -> Vec<Bookmark> {
     }
     let mut store = Bookmarks {
         items: Vec::new(),
-        cursor: super::ListCursor::new(0),
+        cursor: super::ListCursor::plain(),
         filter: Filter::All,
     };
     for (name, url) in DEFAULTS {
@@ -878,7 +878,7 @@ mod tests {
     fn store(items: Vec<Bookmark>) -> Bookmarks {
         Bookmarks {
             items,
-            cursor: crate::data::ListCursor::new(0),
+            cursor: crate::data::ListCursor::plain(),
             filter: Filter::All,
         }
     }

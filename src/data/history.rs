@@ -55,7 +55,7 @@ impl History {
             entries,
             enabled: cfg.enabled,
             max_entries: cfg.max_entries,
-            cursor: super::ListCursor::new(1),
+            cursor: super::ListCursor::with_action(),
             dirty: false,
         }
     }
@@ -97,16 +97,16 @@ impl History {
         &self.entries
     }
 
-    /// The highlighted row in the Hub's History section. Index 0 is the
-    /// "Clear all" top row; the entries follow at `1..=entries.len()`.
+    /// The highlighted row in the Hub's History section: the entries at
+    /// `0..entries.len()`, then the "Clear all" row.
     pub fn selected(&self) -> usize {
-        self.cursor.selected()
+        self.cursor.selected(self.entries.len())
     }
 
-    /// Whether the "Clear all" top row (cursor index 0) is highlighted. Only
-    /// meaningful while there are entries (the row isn't shown otherwise).
+    /// Whether the "Clear all" row is highlighted. Only meaningful while there
+    /// are entries (the row isn't shown otherwise).
     pub fn clear_selected(&self) -> bool {
-        self.cursor.on_reserved_row(self.entries.len())
+        self.cursor.on_action_row(self.entries.len())
     }
 
     /// Record a visit: most-recent-first, de-duplicated (a revisit moves to the
@@ -151,15 +151,12 @@ impl History {
         }
     }
 
-    /// Reset the highlight when the Hub opens: land on the first entry (index
-    /// 1), not the destructive "Clear all" row at index 0 — mirrors how the Tabs
-    /// section starts on the first tab rather than "+ New tab".
+    /// Reset the highlight to the first entry when the Hub opens.
     pub fn reset(&mut self) {
-        self.cursor.reset(self.entries.len());
+        self.cursor.reset();
     }
 
-    /// Move the highlight by `dy` rows, past either end to the other. Index 0 is
-    /// the "Clear all" row; entries occupy `1..=entries.len()`.
+    /// Move the highlight by `dy` rows, past either end to the other.
     pub fn move_sel(&mut self, dy: i32) {
         self.cursor.move_sel(dy, self.entries.len());
     }
@@ -170,7 +167,6 @@ impl History {
     }
 
     pub fn selected_url(&self) -> Option<String> {
-        // Index 0 is the "Clear all" row (no URL); entries start at 1.
         self.cursor
             .entry_index()
             .and_then(|i| self.entries.get(i))
@@ -199,13 +195,11 @@ impl History {
             return;
         }
         self.entries.clear();
-        self.cursor.reset(self.entries.len());
+        self.cursor.reset();
         self.save();
     }
 
     fn clamp_selected(&mut self) {
-        // Max cursor index is `entries.len()` — index 0 is "Clear all", then the
-        // entries at `1..=entries.len()`.
         self.cursor.clamp(self.entries.len());
     }
 }
@@ -219,7 +213,7 @@ mod tests {
             entries: Vec::new(),
             enabled: true,
             max_entries: 10,
-            cursor: super::super::ListCursor::new(1),
+            cursor: super::super::ListCursor::with_action(),
             dirty: false,
         }
     }

@@ -270,21 +270,33 @@ fn join_around_ellipsis(chars: &[char], keep: usize) -> String {
     out
 }
 
-/// The clear row of History / Downloads, labelled `label`, pinned over the list
-/// as its row 0; muted unless `enabled`.
+/// A section's action row, `button`, pinned under its list at selection `index`.
+fn foot_row(
+    ui: &mut egui::Ui,
+    width: f32,
+    button: egui::Button<'_>,
+    selected: bool,
+    index: usize,
+    commands: &mut Vec<AppCommand>,
+) -> egui::Response {
+    let resp = ui.add_sized([width, ROW_H], unframed_unless(button, selected));
+    follow_pointer(&resp, &resp, selected, index, commands);
+    resp
+}
+
+/// The clear row of History / Downloads, labelled `label`, pinned under the
+/// list's `len` entries; muted unless `enabled`.
 fn clear_row(
     ui: &mut egui::Ui,
     width: f32,
     hub: &Hub,
-    label: &str,
-    selected: bool,
+    (label, len): (&str, usize),
     enabled: bool,
     commands: &mut Vec<AppCommand>,
 ) {
+    let selected = hub.clear_selected();
     let button = clear_button(hub.clear_row(), label, selected, enabled);
-    let resp = ui.add_sized([width, ROW_H], unframed_unless(button, selected));
-    follow_pointer(&resp, &resp, selected, 0, commands);
-    if resp.clicked() {
+    if foot_row(ui, width, button, selected, len, commands).clicked() {
         commands.push(AppCommand::Hub(HubAction::Clear));
     }
 }
@@ -361,11 +373,8 @@ fn new_tab_row(
     commands: &mut Vec<AppCommand>,
 ) {
     let button = panel::action_button(selected, NEW_TAB_ICON, "", Tone::Plain);
-    let resp = ui
-        .add_sized([width, ROW_H], unframed_unless(button, selected))
-        .on_hover_text(NEW_TAB);
-    follow_pointer(&resp, &resp, selected, index, commands);
-    if resp.clicked() {
+    let resp = foot_row(ui, width, button, selected, index, commands);
+    if resp.on_hover_text(NEW_TAB).clicked() {
         commands.push(AppCommand::Hub(HubAction::NewTab));
     }
 }
@@ -1035,16 +1044,7 @@ fn add_downloads_section(
 
     let row_w = screen.width() - SIDES;
     let today = clock::local_day(clock::now_unix());
-    clear_row(
-        ui,
-        row_w,
-        hub,
-        "Clear finished",
-        downloads.selected() == 0,
-        downloads.has_finished(),
-        commands,
-    );
-    add_list(ui, screen, foot, Some(Pinned::Above), |ui| {
+    add_list(ui, screen, foot, Some(Pinned::Below), |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         let mut last_day = None;
         for (i, item) in downloads.items().iter().enumerate() {
@@ -1058,7 +1058,7 @@ fn add_downloads_section(
                 panel::head(ui, &labels::day_label(day, today));
             }
             last_day = day;
-            let selected = downloads.selected() == i + 1; // index 0 is "Clear finished"
+            let selected = downloads.selected() == i;
             let (name_color, status, status_color) = match &item.state {
                 State::Active => (
                     palette().text,
@@ -1103,9 +1103,11 @@ fn add_downloads_section(
             if delete_button(ui, action_slot(resp.rect, 0), selected, dim).clicked() {
                 commands.push(AppCommand::Hub(HubAction::RemoveAt(i)));
             }
-            follow_pointer(&resp, &resp, selected, i + 1, commands);
+            follow_pointer(&resp, &resp, selected, i, commands);
         }
     });
+    let row = ("Clear finished", downloads.items().len());
+    clear_row(ui, row_w, hub, row, downloads.has_finished(), commands);
 }
 
 /// A download row's bar along its foot: how much of `total` has arrived;
@@ -1153,7 +1155,7 @@ fn file_glyph(filename: &str) -> &'static str {
 }
 
 /// History section: visited URLs (most-recent first) with their visit date,
-/// under the pinned "Clear all" row.
+/// over the pinned "Clear all" row.
 fn add_history_section(
     ui: &mut egui::Ui,
     screen: egui::Rect,
@@ -1171,16 +1173,7 @@ fn add_history_section(
 
     let row_w = screen.width() - SIDES;
     let today = clock::local_day(clock::now_unix());
-    clear_row(
-        ui,
-        row_w,
-        hub,
-        "Clear all",
-        hist.selected() == 0,
-        true,
-        commands,
-    );
-    add_list(ui, screen, foot, Some(Pinned::Above), |ui| {
+    add_list(ui, screen, foot, Some(Pinned::Below), |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         let mut last_day = None;
         for (i, entry) in hist.entries().iter().enumerate() {
@@ -1189,7 +1182,7 @@ fn add_history_section(
                 panel::head(ui, &labels::day_label(day, today));
             }
             last_day = day;
-            let selected = hist.selected() == i + 1; // index 0 is "Clear all"
+            let selected = hist.selected() == i;
             let resp = two_line_row(ui, row_w, selected);
             let icon = page_icon(icons, &entry.url);
             let text = actions_start(resp.rect, 2);
@@ -1238,7 +1231,9 @@ fn add_history_section(
             if delete_button(ui, action_slot(resp.rect, 0), selected, dim).clicked() {
                 commands.push(AppCommand::Hub(HubAction::RemoveAt(i)));
             }
-            follow_pointer(&resp, &resp, selected, i + 1, commands);
+            follow_pointer(&resp, &resp, selected, i, commands);
         }
     });
+    let row = ("Clear all", hist.entries().len());
+    clear_row(ui, row_w, hub, row, true, commands);
 }

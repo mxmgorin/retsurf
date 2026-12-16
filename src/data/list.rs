@@ -26,64 +26,92 @@ pub fn grid_step(selected: usize, dx: i32, dy: i32, cols: usize, len: usize) -> 
     }
 }
 
-/// Highlighted row in a Hub section. `reserved` counts the leading non-entry rows
-/// (e.g. history's "Clear all"), so one arithmetic serves plain and offset lists;
-/// the entry count is passed per call — the owning store holds the data.
+/// Highlighted row in a Hub section: an entry, or the action row pinned after
+/// the entries. The entry count is passed per call: the owning store holds the
+/// data.
 pub struct ListCursor {
-    selected: usize,
-    reserved: usize,
+    /// Whether an action row follows the entries.
+    action: bool,
+    on: Row,
+}
+
+/// A row a [`ListCursor`] can be on.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Row {
+    Entry(usize),
+    Action,
 }
 
 impl ListCursor {
-    /// A cursor over a list with `reserved` leading non-entry rows (0 for a plain
-    /// list).
-    pub fn new(reserved: usize) -> Self {
+    /// A cursor over entries alone.
+    pub fn plain() -> Self {
         Self {
-            selected: 0,
-            reserved,
+            action: false,
+            on: Row::Entry(0),
         }
     }
 
-    pub fn selected(&self) -> usize {
-        self.selected
+    /// A cursor over entries and the action row after them.
+    pub fn with_action() -> Self {
+        Self {
+            action: true,
+            on: Row::Entry(0),
+        }
     }
 
-    /// Reset the highlight to the first entry (past the reserved rows), or 0 when
-    /// the list is empty.
-    pub fn reset(&mut self, len: usize) {
-        self.selected = if len == 0 { 0 } else { self.reserved };
+    /// The highlighted row of the `len` entries and the action row after them.
+    pub fn selected(&self, len: usize) -> usize {
+        match self.on {
+            Row::Entry(at) => at,
+            Row::Action => len,
+        }
     }
 
-    /// Move the highlight by `dy` rows across the reserved rows plus the `len`
-    /// entries, past either end to the other. No-op on an empty list.
+    /// Reset the highlight to the first entry.
+    pub fn reset(&mut self) {
+        self.on = Row::Entry(0);
+    }
+
+    /// Move the highlight by `dy` rows over the `len` entries and the action row,
+    /// past either end to the other. No-op on an empty list.
     pub fn move_sel(&mut self, dy: i32, len: usize) {
         if len == 0 {
             return;
         }
-        self.selected = wrap(self.selected, dy, len + self.reserved);
+        let rows = len + usize::from(self.action);
+        self.select(wrap(self.selected(len), dy, rows), len);
     }
 
-    /// Put the highlight on row `index` of the reserved rows plus the `len`
-    /// entries, clamped to the last.
+    /// Put the highlight on row `index`, counted as [`Self::selected`] does,
+    /// clamped to the last.
     pub fn select(&mut self, index: usize, len: usize) {
-        self.selected = index.min((len + self.reserved).saturating_sub(1));
+        self.on = match index < len {
+            true => Row::Entry(index),
+            false if self.action => Row::Action,
+            false => Row::Entry(len.saturating_sub(1)),
+        };
     }
 
-    /// Clamp the highlight after the list shrank to `len` entries.
+    /// Keep the highlight on an entry after the list shrank to `len` entries;
+    /// on the action row it stays.
     pub fn clamp(&mut self, len: usize) {
-        self.selected = self.selected.min((len + self.reserved).saturating_sub(1));
+        if let Row::Entry(at) = self.on {
+            self.on = Row::Entry(at.min(len.saturating_sub(1)));
+        }
     }
 
-    /// Index into the entry list for the highlighted row, or `None` when a
-    /// reserved row (e.g. "Clear all") is highlighted.
+    /// Index into the entries of the highlighted row; `None` on the action row.
     pub fn entry_index(&self) -> Option<usize> {
-        self.selected.checked_sub(self.reserved)
+        match self.on {
+            Row::Entry(at) => Some(at),
+            Row::Action => None,
+        }
     }
 
-    /// Whether a reserved leading row is highlighted. Only meaningful on a
-    /// non-empty list (the rows aren't shown otherwise).
-    pub fn on_reserved_row(&self, len: usize) -> bool {
-        self.reserved != 0 && len != 0 && self.selected < self.reserved
+    /// Whether the action row is highlighted. Only meaningful on a non-empty
+    /// list (the row isn't shown otherwise).
+    pub fn on_action_row(&self, len: usize) -> bool {
+        len != 0 && self.on == Row::Action
     }
 }
 
@@ -104,15 +132,26 @@ mod tests {
     }
 
     #[test]
-    fn the_cursor_wraps_over_its_reserved_rows() {
-        let mut cursor = ListCursor::new(1);
-        cursor.reset(LEN);
+    fn the_cursor_wraps_through_its_action_row() {
+        let mut cursor = ListCursor::with_action();
         cursor.move_sel(-1, LEN);
-        assert_eq!(cursor.entry_index(), None);
+        assert_eq!((cursor.entry_index(), cursor.selected(LEN)), (None, LEN));
         cursor.move_sel(-1, LEN);
         assert_eq!(cursor.entry_index(), Some(LEN - 1));
-        cursor.move_sel(1, LEN);
-        assert_eq!(cursor.selected(), 0);
+        cursor.move_sel(2, LEN);
+        assert_eq!(cursor.entry_index(), Some(0));
+    }
+
+    /// A shrinking list keeps the highlight on an entry, or on the action row.
+    #[test]
+    fn the_cursor_keeps_its_row_kind() {
+        let mut cursor = ListCursor::with_action();
+        cursor.select(LEN - 1, LEN);
+        cursor.clamp(LEN - 1);
+        assert_eq!(cursor.entry_index(), Some(LEN - 2));
+        cursor.select(LEN, LEN);
+        cursor.clamp(LEN - 1);
+        assert!(cursor.on_action_row(LEN - 1));
     }
 
     #[test]
