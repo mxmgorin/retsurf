@@ -18,6 +18,7 @@ mod keys;
 mod labels;
 mod mark;
 mod memory;
+mod modal;
 mod osk;
 mod overlays;
 mod panel;

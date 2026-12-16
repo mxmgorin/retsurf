@@ -5,10 +5,10 @@
 
 use super::drawer::drawer_icon;
 use super::game::mode::key_caps;
-use super::keys::{self, BUTTON_HINT_FONT};
+use super::keys;
+use super::modal::{self, HEADER_ICON_SIZE, TITLE_FONT};
 use super::panel::{self, Lead, ROW_H, RowIcon, Tone, Trail};
 use super::theme::{self, ROW_FONT, palette, text_size};
-use super::update_notice::{BUTTON, CARD_W, HEADER_ICON_SIZE, SCREEN_MARGIN, TITLE_FONT};
 use crate::app::command::{AppCommand, IntroAction};
 use crate::config::{Face, FaceLabels, PadLayout};
 use crate::event::bindings::Action;
@@ -26,14 +26,6 @@ const PAD_SPREAD: f32 = 1.1;
 /// The space a card's body keeps above and below it.
 const BODY_GAP: f32 = 8.0;
 
-fn card_layer() -> egui::LayerId {
-    egui::LayerId::new(egui::Order::Foreground, egui::Id::new("intro"))
-}
-
-fn backdrop_layer() -> egui::LayerId {
-    egui::LayerId::new(egui::Order::Foreground, egui::Id::new("intro_backdrop"))
-}
-
 /// Draw the intro's card; `layout` is the pad it names buttons for.
 pub(super) fn add_intro(
     ctx: &egui::Context,
@@ -44,52 +36,23 @@ pub(super) fn add_intro(
     let Some(step) = intro.step() else {
         return;
     };
-    // Above the other Foreground overlays, which egui stacks by last interaction.
-    ctx.move_to_top(backdrop_layer());
-    ctx.move_to_top(card_layer());
-    let screen = ctx.content_rect();
-    add_backdrop(ctx, screen);
-    let width = (screen.width() - 2.0 * SCREEN_MARGIN).min(CARD_W);
     let face = layout.labels();
-
-    egui::Area::new(card_layer().id)
-        .order(egui::Order::Foreground)
-        .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-        .show(ctx, |ui| {
-            let card = theme::card_frame().show(ui, |ui| {
-                ui.set_width(width);
-                add_header(ui, intro, step);
-                ui.separator();
-                ui.add_space(BODY_GAP);
-                match step {
-                    Step::Pad => add_pad(ui, intro, layout, width, commands),
-                    Step::Look => add_rows(ui, intro, width, commands),
-                    Step::Controls => add_shortcuts(ui, intro, face, width),
-                }
-                if intro.last() {
-                    ui.add_space(BODY_GAP);
-                    ui.label(
-                        egui::RichText::new("All of these are in Settings too.")
-                            .color(palette().dim),
-                    );
-                }
-                ui.add_space(BODY_GAP);
-                add_buttons(ui, intro, step, face, commands);
-            });
-            theme::frame_box(ui.painter(), card.response.rect);
-        });
-}
-
-/// An unpainted layer under the card that takes a tap beside it, so it never
-/// reaches the screen behind.
-fn add_backdrop(ctx: &egui::Context, screen: egui::Rect) {
-    egui::Area::new(backdrop_layer().id)
-        .order(egui::Order::Foreground)
-        .fixed_pos(screen.min)
-        .constrain(false)
-        .show(ctx, |ui| {
-            ui.allocate_response(screen.size(), egui::Sense::click());
-        });
+    modal::add_modal(ctx, "intro", false, |ui, width| {
+        add_header(ui, intro, step);
+        ui.separator();
+        ui.add_space(BODY_GAP);
+        match step {
+            Step::Pad => add_pad(ui, intro, layout, width, commands),
+            Step::Look => add_rows(ui, intro, width, commands),
+            Step::Controls => add_shortcuts(ui, intro, face, width),
+        }
+        if intro.last() {
+            ui.add_space(BODY_GAP);
+            ui.label(egui::RichText::new("All of these are in Settings too.").color(palette().dim));
+        }
+        ui.add_space(BODY_GAP);
+        add_buttons(ui, intro, step, face, commands);
+    });
 }
 
 /// The brand's sun beside the greeting and the card's name, and how far along
@@ -302,7 +265,9 @@ fn add_buttons(
     let cap = |label: &'static str| intro.pad.then_some(label);
     let mut push = |action| commands.push(AppCommand::Intro(action));
     ui.horizontal(|ui| {
-        if step != Step::Pad && add_button(ui, cap(face.x), "Skip", false).clicked() {
+        if step != Step::Pad
+            && modal::add_button(ui, cap(face.x), "Skip", false, Tone::Plain).clicked()
+        {
             push(IntroAction::Skip);
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -310,31 +275,14 @@ fn add_buttons(
                 true => "Done",
                 false => "Next",
             };
-            if add_button(ui, cap(face.a), next, true).clicked() {
+            if modal::add_button(ui, cap(face.a), next, true, Tone::Plain).clicked() {
                 push(IntroAction::Next);
             }
-            if !intro.first() && add_button(ui, cap(face.b), "Back", false).clicked() {
+            if !intro.first()
+                && modal::add_button(ui, cap(face.b), "Back", false, Tone::Plain).clicked()
+            {
                 push(IntroAction::Back);
             }
         });
     });
-}
-
-/// A button reading `label`, after `cap` as a cap where given; `primary` lights
-/// it as the one A presses.
-fn add_button(ui: &mut egui::Ui, cap: Option<&str>, label: &str, primary: bool) -> egui::Response {
-    let cap_id = ui.next_auto_id().with("cap");
-    let mut atoms = egui::Atoms::default();
-    if let Some(cap) = cap {
-        let size = keys::cap_size(ui, cap, BUTTON_HINT_FONT);
-        atoms.push_right(egui::Atom::custom(cap_id, size));
-    }
-    atoms.push_right(egui::RichText::new(label).color(theme::ink(primary, palette().text)));
-    let resp = egui::Button::selectable(primary, atoms)
-        .min_size(BUTTON)
-        .atom_ui(ui);
-    if let (Some(cap), Some(rect)) = (cap, resp.rect(cap_id)) {
-        keys::paint_cap(ui, rect, cap, BUTTON_HINT_FONT, palette().cap);
-    }
-    resp.response
 }

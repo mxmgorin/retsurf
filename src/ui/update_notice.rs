@@ -4,6 +4,8 @@
 //! the live [`UpdateState`], from the release summary through download and install
 //! to the quit that applies it.
 
+use super::modal::{self, HEADER_ICON_SIZE, TITLE_FONT};
+use super::panel::Tone;
 use super::theme::{self, palette, text_size};
 use crate::app::command::{AppCommand, UpdateNoticeAction};
 use crate::data::downloads::{format_progress, format_size};
@@ -12,12 +14,6 @@ use crate::update::{Offer, UpdateState};
 use egui_phosphor::bold;
 use egui_sdl2::egui;
 
-pub(super) const BUTTON: egui::Vec2 = egui::vec2(110.0, 28.0);
-/// The card's content width at most; narrower screens keep SCREEN_MARGIN a side.
-pub(super) const CARD_W: f32 = 400.0;
-pub(super) const SCREEN_MARGIN: f32 = 32.0;
-pub(super) const TITLE_FONT: f32 = 17.0;
-pub(super) const HEADER_ICON_SIZE: f32 = 30.0;
 /// Rows of release summary shown before it is cut with an ellipsis.
 const SUMMARY_ROWS: usize = 3;
 /// A nightly version's suffix ahead of its `YYYYMMDD` build date.
@@ -29,11 +25,6 @@ const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-/// The notice's layer, shared by its dimming so the two need no ordering.
-fn notice_layer() -> egui::LayerId {
-    egui::LayerId::new(egui::Order::Foreground, egui::Id::new("update_notice"))
-}
-
 /// Draw the notice for the updater's current `state`.
 pub(super) fn add_update_notice(
     ctx: &egui::Context,
@@ -44,27 +35,13 @@ pub(super) fn add_update_notice(
     let Some(version) = notice.version() else {
         return;
     };
-    // Above the other Foreground overlays, which egui stacks by last interaction.
-    ctx.move_to_top(notice_layer());
-    let screen = ctx.content_rect();
-    ctx.layer_painter(notice_layer())
-        .rect_filled(screen, 0.0, palette().scrim);
-    let width = (screen.width() - 2.0 * SCREEN_MARGIN).min(CARD_W);
-
-    egui::Area::new(egui::Id::new("update_notice"))
-        .order(egui::Order::Foreground)
-        .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
-        .show(ctx, |ui| {
-            let card = theme::card_frame().show(ui, |ui| {
-                ui.set_width(width);
-                add_header(ui, version, state);
-                ui.separator();
-                add_status(ui, state);
-                ui.add_space(10.0);
-                add_buttons(ui, notice, state, commands);
-            });
-            theme::frame_box(ui.painter(), card.response.rect);
-        });
+    modal::add_modal(ctx, "update_notice", true, |ui, _| {
+        add_header(ui, version, state);
+        ui.separator();
+        add_status(ui, state);
+        ui.add_space(10.0);
+        add_buttons(ui, notice, state, commands);
+    });
 }
 
 /// Draw the header: the offered build over the running one, and the download
@@ -149,12 +126,8 @@ fn add_buttons(
     let selected = notice.selected(state);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         for &choice in choices(state).iter().rev() {
-            let button = egui::Button::selectable(
-                selected == choice,
-                egui::RichText::new(label(choice))
-                    .color(theme::ink(selected == choice, palette().text)),
-            );
-            if ui.add_sized(BUTTON, button).clicked() {
+            let lit = selected == choice;
+            if modal::add_button(ui, None, label(choice), lit, Tone::Plain).clicked() {
                 commands.push(AppCommand::UpdateNotice(UpdateNoticeAction::Choose(choice)));
             }
         }

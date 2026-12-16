@@ -5,6 +5,8 @@
 
 use super::OskCaret;
 use super::keys;
+use super::modal;
+use super::panel::Tone;
 use super::theme::{self, palette};
 use crate::app::command::{AppCommand, PromptAction};
 use crate::config::FaceLabels;
@@ -123,14 +125,7 @@ fn add_select(
     if multiple {
         ui.add_space(6.0);
         let on_ok = ok_slot == prompt.selected_slot();
-        let ok = ui.add_sized(
-            [90.0, ROW_H],
-            egui::Button::selectable(
-                on_ok,
-                egui::RichText::new("OK").color(theme::ink(on_ok, palette().text)),
-            ),
-        );
-        if ok.clicked() {
+        if modal::add_button(ui, None, "OK", on_ok, Tone::Plain).clicked() {
             commands.push(AppCommand::Prompt(PromptAction::ClickSlot(ok_slot)));
         }
     }
@@ -237,24 +232,11 @@ fn add_dialog(
 
     let selected = prompt.selected_slot();
     ui.horizontal(|ui| {
-        let ok = ui.add_sized(
-            [90.0, ROW_H],
-            egui::Button::selectable(
-                selected == 0,
-                egui::RichText::new("OK").color(theme::ink(selected == 0, palette().text)),
-            ),
-        );
-        if ok.clicked() {
+        if modal::add_button(ui, None, "OK", selected == 0, Tone::Plain).clicked() {
             commands.push(AppCommand::Prompt(PromptAction::ClickSlot(0)));
         }
         if dialog.has_cancel {
-            let cancel = ui.add_sized(
-                [90.0, ROW_H],
-                egui::Button::selectable(
-                    selected == 1,
-                    egui::RichText::new("Cancel").color(theme::ink(selected == 1, palette().text)),
-                ),
-            );
+            let cancel = modal::add_button(ui, None, "Cancel", selected == 1, Tone::Plain);
             if cancel.clicked() {
                 commands.push(AppCommand::Prompt(PromptAction::ClickSlot(1)));
             }
