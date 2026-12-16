@@ -272,7 +272,8 @@ const REOPEN_HINT: &str = "Reopen: ";
 
 const QUICK_TABS: Layout = &[
     &[Slot::Row(Entry::Run(Action::Address))],
-    &[Slot::Tabs, Slot::Row(Entry::NewTab)],
+    &[Slot::Tabs],
+    &[Slot::Row(Entry::NewTab)],
 ];
 
 /// A bookmark's options; the moves show only where the order is the manual one.
@@ -359,6 +360,7 @@ impl Entry {
             Entry::Options(OptionsRow::Rename | OptionsRow::Tags) => Press::Edit,
             Entry::Run(Action::Address) => Press::Type,
             Entry::Tab(_) => Press::Show,
+            Entry::NewTab => Press::NewTab,
             _ => Press::Select,
         }
     }
@@ -414,6 +416,8 @@ pub enum Press {
     Type,
     /// Shows the row's tab.
     Show,
+    /// Opens a tab; the row shows no label to say so.
+    NewTab,
     /// Reopens the page under the value the row shows.
     Reopen,
     /// Acts on a row pressed once already.
@@ -430,6 +434,7 @@ impl Press {
             Press::Edit => "edit",
             Press::Type => "type",
             Press::Show => "switch",
+            Press::NewTab => "new tab",
             Press::Reopen => "reopen",
             Press::Confirm => "confirm",
         }
@@ -633,6 +638,8 @@ pub struct Drawers {
     rows: Vec<Row>,
     /// How many rows at the list's top stay put while the rest scroll.
     pinned: usize,
+    /// How many rows at the list's foot stay put while the rest scroll.
+    foot: usize,
     /// The sections in the section bar's order, each with where its rows
     /// start; none on a drawer without them.
     sections: Vec<(AccessSection, usize)>,
@@ -672,6 +679,7 @@ impl Drawers {
             drawer: Drawer::QuickAccess,
             rows: Vec::new(),
             pinned: 0,
+            foot: 0,
             sections: Vec::new(),
             section: 0,
             over: Over::Home,
@@ -725,16 +733,17 @@ impl Drawers {
                 }
             }
         }
-        // Quick Tabs keeps its first run, the address, in reach above its tabs.
-        let pinned = match drawer {
-            Drawer::QuickTabs => listings
-                .first()
-                .and_then(|(_, groups)| groups.first())
-                .map_or(0, Vec::len),
-            Drawer::QuickAccess => 0,
+        // Quick Tabs keeps its first run, the address, in reach above its tabs
+        // and its last, the new tab, below them.
+        let runs = match drawer {
+            Drawer::QuickTabs => listings.first().map(|(_, groups)| groups.as_slice()),
+            Drawer::QuickAccess => None,
         };
+        let pinned = runs.and_then(<[_]>::first).map_or(0, Vec::len);
+        let foot = runs.and_then(<[_]>::last).map_or(0, Vec::len);
         self.lay_out(drawer, over, listings);
         self.pinned = pinned;
+        self.foot = foot;
         self.global = site.map(|site| site.global.clone());
         self.set_overrides(site.map_or(0, |site| site.overrides));
         let launched = site.filter(|_| opening.launched).map(|site| site.name);
@@ -795,6 +804,7 @@ impl Drawers {
         self.shown_tab = None;
         self.rows = rows;
         self.pinned = 0;
+        self.foot = 0;
         self.sections = sections;
         self.section = 0;
         let last = *self.last_section();
@@ -1085,6 +1095,17 @@ impl Drawers {
     /// How many rows at the list's top stay put while the rest scroll.
     pub fn pinned(&self) -> usize {
         self.pinned
+    }
+
+    /// How many rows at the list's foot stay put while the rest scroll.
+    pub fn foot(&self) -> usize {
+        self.foot
+    }
+
+    /// Whether row `index` is in the part of the list that scrolls.
+    pub fn scrolls(&self, index: usize) -> bool {
+        let list = self.list();
+        (list.start + self.pinned..list.end - self.foot).contains(&index)
     }
 
     /// A on a two-press row: arms it, or disarms it and returns `true` when
@@ -1826,12 +1847,12 @@ mod tests {
                 .position(|row| *row == entry)
                 .expect("a page's Quick Tabs row")
         };
-        assert_eq!(rules_of(&panel), [at(Entry::Tab(0))]);
+        assert_eq!(rules_of(&panel), [at(Entry::Tab(0)), at(Entry::NewTab)]);
     }
 
     /// Quick Tabs pins its address row over every tab, in the order they were
-    /// opened, and a new tab after them, and opens on the shown tab; A shows a
-    /// tab, X closes it. Without the address none is pinned.
+    /// opened, and a new tab under them, and opens on the shown tab; A shows a
+    /// tab, X closes it. Without the address none is pinned over the tabs.
     #[test]
     fn quick_tabs_list_every_tab() {
         let titles = ["A", "B", "Shown", "C"];
@@ -1864,8 +1885,9 @@ mod tests {
             &AppConfig::default(),
         );
         assert_eq!(listed(&panel), (0..tabs.len()).collect::<Vec<_>>());
-        assert_eq!(panel.pinned(), 1);
+        assert_eq!((panel.pinned(), panel.foot()), (1, 1));
         assert_eq!(entries_of(&panel).last(), Some(&Entry::NewTab));
+        assert!(!panel.scrolls(entries_of(&panel).len() - 1));
         assert_eq!(panel.row(), Entry::Tab(shown));
         assert_eq!(panel.label(panel.selected()), "Shown");
         assert_eq!(
@@ -1877,6 +1899,11 @@ mod tests {
         assert_eq!(panel.row(), address);
         assert_eq!(panel.label(0), "https://example.com/a");
         assert_eq!((panel.press(), panel.x_verb()), (Press::Type, None));
+        panel.move_sel(-1);
+        assert_eq!(
+            (panel.row(), panel.press().verb()),
+            (Entry::NewTab, "new tab")
+        );
         panel.open(&quick_tabs(Over::Home, false), &AppConfig::default());
         assert_eq!(panel.label(0), address.label());
         panel.open(
@@ -1885,8 +1912,11 @@ mod tests {
         );
         assert!(!entries_of(&panel).contains(&address));
         assert_eq!(listed(&panel), (0..tabs.len()).collect::<Vec<_>>());
-        assert_eq!((panel.pinned(), panel.label(0)), (0, "A"));
-        assert_eq!(open(TabMode::Page).pinned(), 0);
+        assert_eq!((panel.pinned(), panel.foot(), panel.label(0)), (0, 1, "A"));
+        assert_eq!(
+            (open(TabMode::Page).pinned(), open(TabMode::Page).foot()),
+            (0, 0)
+        );
     }
 
     /// What the footer says A does follows the focused row and its state.

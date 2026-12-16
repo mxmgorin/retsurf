@@ -364,54 +364,83 @@ fn pinned_action(
     resp.clicked()
 }
 
-/// The strip under a pinned row that rows scrolled up fade out in.
+/// The strip beside a pinned row that rows scrolled under it fade out in.
 const FADE_H: f32 = ROW_GAP * 3.0;
 
-/// A section's list; where `pinned`, its rows fade out as they scroll up under
-/// the row pinned above it.
+/// Which side of a section's list a row is pinned to.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pinned {
+    Above,
+    Below,
+}
+
+/// A section's list; beside a `pinned` row, its rows fade out as they scroll
+/// under it. A row pinned below follows the list, which leaves it the room.
 fn add_list(
     ui: &mut egui::Ui,
     screen: egui::Rect,
     foot: f32,
-    pinned: bool,
+    pinned: Option<Pinned>,
     add_rows: impl FnOnce(&mut egui::Ui),
 ) {
+    let foot = match pinned {
+        Some(Pinned::Below) => foot + ui.spacing().item_spacing.y + ROW_H,
+        _ => foot,
+    };
     let out = section_scroll(ui, screen, foot).show(ui, |ui| {
-        if pinned {
+        if pinned == Some(Pinned::Above) {
             ui.add_space(FADE_H);
         }
         add_rows(ui);
+        if pinned == Some(Pinned::Below) {
+            ui.add_space(FADE_H);
+        }
     });
-    if pinned {
+    if let Some(side) = pinned {
         let view = out.inner_rect;
-        let strip = egui::Rect::from_min_size(view.min, egui::vec2(view.width(), FADE_H));
-        fade_out(ui.painter(), strip);
+        let top = match side {
+            Pinned::Above => view.top(),
+            Pinned::Below => view.bottom() - FADE_H,
+        };
+        let strip = egui::Rect::from_x_y_ranges(view.x_range(), top..=top + FADE_H);
+        fade_out(ui.painter(), strip, side);
     }
 }
 
-/// Paints `strip` from the panel's fill along its top edge to clear along its bottom.
-fn fade_out(painter: &egui::Painter, strip: egui::Rect) {
+/// Paints `strip` from the panel's fill along its edge toward the `pinned` row
+/// to clear along the other.
+fn fade_out(painter: &egui::Painter, strip: egui::Rect, pinned: Pinned) {
     let fill = palette().panel;
     let clear = egui::Color32::TRANSPARENT;
+    let (top, bottom) = match pinned {
+        Pinned::Above => (fill, clear),
+        Pinned::Below => (clear, fill),
+    };
     let mut mesh = egui::Mesh::default();
-    mesh.colored_vertex(strip.left_top(), fill);
-    mesh.colored_vertex(strip.right_top(), fill);
-    mesh.colored_vertex(strip.left_bottom(), clear);
-    mesh.colored_vertex(strip.right_bottom(), clear);
+    mesh.colored_vertex(strip.left_top(), top);
+    mesh.colored_vertex(strip.right_top(), top);
+    mesh.colored_vertex(strip.left_bottom(), bottom);
+    mesh.colored_vertex(strip.right_bottom(), bottom);
     mesh.add_triangle(0, 1, 2);
     mesh.add_triangle(1, 2, 3);
     painter.add(mesh);
 }
 
-/// The Tabs section's New tab row, pinned over the tabs.
-fn new_tab_row(ui: &mut egui::Ui, width: f32, selected: bool, commands: &mut Vec<AppCommand>) {
-    let action = Action {
-        glyph: NEW_TAB_ICON,
-        label: NEW_TAB,
-        note: "",
-        tone: Tone::Plain,
-    };
-    if pinned_action(ui, width, selected, action, commands) {
+/// The Tabs section's New tab row, pinned under the tabs at selection `index`:
+/// its glyph alone, the footer naming it.
+fn new_tab_row(
+    ui: &mut egui::Ui,
+    width: f32,
+    selected: bool,
+    index: usize,
+    commands: &mut Vec<AppCommand>,
+) {
+    let button = panel::action_button(selected, NEW_TAB_ICON, "", Tone::Plain);
+    let resp = ui
+        .add_sized([width, ROW_H], unframed_unless(button, selected))
+        .on_hover_text(NEW_TAB);
+    follow_pointer(&resp, &resp, selected, index, commands);
+    if resp.clicked() {
         commands.push(AppCommand::Hub(HubAction::NewTab));
     }
 }
@@ -454,7 +483,7 @@ fn row_verbs(hub: &Hub, tabs: &[TabInfo]) -> RowVerbs {
         false => "clear",
     };
     match hub.section() {
-        Section::Tabs => match hub.tab_selected().checked_sub(1).and_then(|i| tabs.get(i)) {
+        Section::Tabs => match hub.selected_tab().and_then(|i| tabs.get(i)) {
             Some(tab) => {
                 let y = hub.can_toggle_bookmark(tab).then(|| bookmark(&tab.url));
                 [Some("switch"), Some("close"), y]
@@ -592,8 +621,8 @@ const NEW_TAB: &str = "New tab";
 /// The icon of what opens a new tab.
 pub(super) const NEW_TAB_ICON: &str = bold::PLUS;
 
-/// Tabs section: the pinned "+ New tab" row (selection index 0) over the open tabs
-/// (indices `1..=tabs.len()`), each with a bookmark toggle and a close button.
+/// Tabs section: the open tabs (indices `0..tabs.len()`), each with a bookmark
+/// toggle and a close button, over the pinned New tab row.
 fn add_tabs_section(
     ui: &mut egui::Ui,
     screen: egui::Rect,
@@ -606,11 +635,10 @@ fn add_tabs_section(
     let dim = palette().dim;
     let selected = hub.tab_selected();
     let full_w = screen.width() - SIDES;
-    new_tab_row(ui, full_w, selected == 0, commands);
-    add_list(ui, screen, foot, true, |ui| {
+    add_list(ui, screen, foot, Some(Pinned::Below), |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         for (i, tab) in tabs.iter().enumerate() {
-            let sel = selected == i + 1; // index 0 is the "+ New tab" button
+            let sel = selected == i;
             let resp = two_line_row(ui, full_w, sel);
             let icon = tab_icon(icons, tab);
             let home = tab.url == HOME_URL;
@@ -662,9 +690,10 @@ fn add_tabs_section(
             if delete_button(ui, action_slot(resp.rect, 0), sel, dim).clicked() {
                 commands.push(AppCommand::Hub(HubAction::CloseTab(i)));
             }
-            follow_pointer(&resp, &resp, sel, i + 1, commands);
+            follow_pointer(&resp, &resp, sel, i, commands);
         }
     });
+    new_tab_row(ui, full_w, selected == tabs.len(), tabs.len(), commands);
 }
 
 /// Narrowest a tab card gets before the grid drops a column.
@@ -692,8 +721,8 @@ const PICTURE_CORNERS: egui::CornerRadius = egui::CornerRadius {
     se: CARD_CORNER,
 };
 
-/// Tabs section as a grid of cards under the New tab row (selection index 0):
-/// the open tabs, each with a picture of its page and a close button.
+/// Tabs section as a grid of cards over the New tab row (selection index after
+/// the cards): the open tabs, each with a picture of its page and a close button.
 fn add_tab_grid(
     ui: &mut egui::Ui,
     screen: egui::Rect,
@@ -719,18 +748,18 @@ fn add_tab_grid(
     let size = egui::vec2(card_w, ROW_H + (card_w * aspect).round());
     let selected = hub.tab_selected();
     let count = view.tabs.len();
-    new_tab_row(ui, full_w, selected == 0, commands);
-    add_list(ui, screen, foot, true, |ui| {
+    add_list(ui, screen, foot, Some(Pinned::Below), |ui| {
         ui.spacing_mut().item_spacing = egui::vec2(CARD_GAP, CARD_GAP);
         for row in 0..count.div_ceil(cols) {
             ui.horizontal(|ui| {
                 for i in row * cols..count.min((row + 1) * cols) {
                     let tab = (i, &view.tabs[i]);
-                    add_tab_card(ui, size, tab, i + 1 == selected, view, commands);
+                    add_tab_card(ui, size, tab, i == selected, view, commands);
                 }
             });
         }
     });
+    new_tab_row(ui, full_w, selected == count, count, commands);
 }
 
 /// One card of the tab grid: a header with `tab`'s icon, title and close
@@ -772,7 +801,7 @@ fn add_tab_card(
     if selected {
         center_selected(&resp);
     }
-    follow_pointer(&resp, &resp, selected, i + 1, commands);
+    follow_pointer(&resp, &resp, selected, i, commands);
     if resp.clicked() {
         commands.push(AppCommand::Hub(HubAction::OpenTab(i)));
     }
@@ -1001,7 +1030,7 @@ fn add_bookmarks_section(
             commands.push(AppCommand::Hub(HubAction::FilterBookmarks(filter.clone())));
         }
     }
-    add_list(ui, screen, foot, filtered, |ui| {
+    add_list(ui, screen, foot, filtered.then_some(Pinned::Above), |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         for (row, i) in bookmarks.shown().into_iter().enumerate() {
             let bookmark = &bookmarks.all()[i];
@@ -1093,7 +1122,7 @@ fn add_downloads_section(
         downloads.has_finished(),
         commands,
     );
-    add_list(ui, screen, foot, true, |ui| {
+    add_list(ui, screen, foot, Some(Pinned::Above), |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         let mut last_day = None;
         for (i, item) in downloads.items().iter().enumerate() {
@@ -1229,7 +1258,7 @@ fn add_history_section(
         true,
         commands,
     );
-    add_list(ui, screen, foot, true, |ui| {
+    add_list(ui, screen, foot, Some(Pinned::Above), |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         let mut last_day = None;
         for (i, entry) in hist.entries().iter().enumerate() {

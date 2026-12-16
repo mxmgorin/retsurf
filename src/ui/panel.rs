@@ -262,6 +262,25 @@ pub(super) fn marked_row(
     add_row_button(ui, width, button, mark).response
 }
 
+/// The button of a row that acts on its whole list rather than standing for an
+/// item in it: `glyph`, then `label` unless empty, centred in `tone`'s colour.
+pub(super) fn action_button(
+    selected: bool,
+    glyph: &str,
+    label: &str,
+    tone: Tone,
+) -> egui::Button<'static> {
+    let glyph = egui::RichText::new(glyph)
+        .color(ink(selected, tone_color(tone)))
+        .size(text_size(ROW_FONT));
+    let mut atoms = egui::Atoms::new(glyph);
+    if !label.is_empty() {
+        atoms.push_right(label_text(label, tone, selected));
+    }
+    // No grow atom: egui centres the atoms.
+    egui::Button::selectable(selected, atoms).corner_radius(corner(ROW_RADIUS))
+}
+
 /// The share of a [`stepper_row`]'s width its stepper takes: each side a
 /// target a thumb can hit.
 const STEPPER_SHARE: f32 = 0.5;

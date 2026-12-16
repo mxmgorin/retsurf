@@ -146,19 +146,29 @@ pub(in crate::ui) fn add_drawer(
                         false => width,
                     };
                     let pinned = range.start..range.start + panel.pinned();
+                    let foot = range.end - panel.foot()..range.end;
                     add_rows(ui, row_w, pinned.clone(), panel, view, commands);
                     let parted = list.get(pinned.len()).filter(|_| !pinned.is_empty());
                     if parted.is_some_and(|row| row.rule_above) {
                         panel::divider(ui, row_w);
                     }
-                    let scroll_h = room - (ui.cursor().top() - list_top) - below;
+                    // The foot's rows with the row gap over them.
+                    let foot_h = match foot.is_empty() {
+                        true => 0.0,
+                        false => ROW_GAP + runs_h(&panel.rows()[foot.clone()]),
+                    };
+                    let scroll_h = room - (ui.cursor().top() - list_top) - below - foot_h;
                     // The area auto-sizes, so the list scrolls only under a set bound.
                     egui::ScrollArea::vertical()
                         .auto_shrink([false; 2])
                         .max_height(scroll_h.max(0.0))
                         .show(ui, |ui| {
-                            add_rows(ui, row_w, pinned.end..range.end, panel, view, commands)
+                            add_rows(ui, row_w, pinned.end..foot.start, panel, view, commands)
                         });
+                    if !foot.is_empty() && panel.rows()[foot.start].rule_above {
+                        panel::divider(ui, row_w);
+                    }
+                    add_rows(ui, row_w, foot, panel, view, commands);
                     if button_hints {
                         let h = add_footer(ui, width, panel, face);
                         if (h - footer_h).abs() > EPSILON {
@@ -221,9 +231,17 @@ fn add_rows(
             rest,
             dot: panel.own(index),
         };
-        let (resp, step) = match selected && panel.stepper(index) {
-            true => panel::stepper_row(ui, width, selected, lead, value, tone),
-            false => (
+        let (resp, step) = match entry {
+            // Its glyph alone: the footer names it.
+            Entry::NewTab => {
+                let button = panel::action_button(selected, glyph(entry), "", tone);
+                let resp = ui.add_sized([width, ROW_H], button);
+                (resp.on_hover_text(label), None)
+            }
+            _ if selected && panel.stepper(index) => {
+                panel::stepper_row(ui, width, selected, lead, value, tone)
+            }
+            _ => (
                 panel::marked_row(ui, width, selected, lead, trail, tone),
                 None,
             ),
@@ -232,7 +250,7 @@ fn add_rows(
             panel::paint_switch(ui, resp.rect, on, selected);
         }
         // A pinned row is in view already, outside the list that would scroll to it.
-        if selected && index >= panel.pinned() {
+        if selected && panel.scrolls(index) {
             center_selected(&resp);
         }
         let closed = matches!(entry, Entry::Tab(_)) && add_close(ui, resp.rect, selected).clicked();

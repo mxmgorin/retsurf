@@ -297,14 +297,14 @@ impl AppUi {
         }
     }
 
-    /// Open the Hub on the tab at `active_tab`. It takes over the stick and A,
-    /// so the other user overlays close — input focus and draw order can never
-    /// disagree.
+    /// Open the Hub on the tab at `active_tab` of `tab_count`. It takes over the
+    /// stick and A, so the other user overlays close — input focus and draw order
+    /// can never disagree.
     #[inline]
-    pub fn hub_open(&mut self, active_tab: usize) {
+    pub fn hub_open(&mut self, active_tab: usize, tab_count: usize) {
         self.osk.hide();
         self.hints.hide();
-        self.hub.open(active_tab);
+        self.hub.open(active_tab, tab_count);
     }
 
     /// Open the settings overlay, seeding its draft from the live config. Like

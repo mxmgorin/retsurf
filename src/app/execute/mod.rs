@@ -131,13 +131,14 @@ impl App {
     /// first.
     pub(super) fn open_hub(&mut self) {
         self.browser.capture_thumbnail();
-        self.ui.hub_open(self.browser.active_tab());
+        self.ui
+            .hub_open(self.browser.active_tab(), self.browser.tab_count());
     }
 
     /// The browser tab the Tabs section's highlight points at, or `None` on the
-    /// "+ New tab" row, which occupies index 0 ahead of the tabs.
+    /// New tab row.
     fn selected_tab_index(&self) -> Option<usize> {
-        self.ui.hub.tab_selected().checked_sub(1)
+        self.ui.hub.selected_tab()
     }
 
     /// Focus the tab at `index` and close the Hub.
