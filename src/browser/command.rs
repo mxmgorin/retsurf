@@ -87,10 +87,13 @@ impl AppBrowser {
     /// `LoadStatus::Started` only for page-initiated navigations, and back /
     /// forward reuse the session-history document with no load at all.
     pub(super) fn mark_loading(&self) {
+        let now = self.inner.in_force();
         let active = self.inner.active.get();
         if let Some(tab) = self.inner.tabs.borrow_mut().get_mut(active) {
             tab.state.loading = true;
-            tab.state.font_size = self.inner.font_size.get();
+            if let Some(loaded) = &mut tab.state.loaded {
+                loaded.reload(&now);
+            }
             // Not left to Servo's notify: a page that never sends it would hide
             // the chrome for the rest of the session.
             tab.state.fullscreen = false;

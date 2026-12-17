@@ -23,6 +23,7 @@ mod input;
 mod local_site;
 pub mod memory;
 mod page_theme;
+mod page_values;
 mod pages;
 mod reader;
 mod tabs;
@@ -35,6 +36,7 @@ pub use favicon::Favicon;
 pub use game::scaling::GameGeometry;
 use local_site::LocalServer;
 pub use local_site::LocalSite;
+pub use page_values::{PageValue, PageValues};
 pub use pages::about::ABOUT_URL;
 pub use pages::home::HOME_URL;
 pub use pages::junk_surfer::inline_game;
@@ -101,11 +103,8 @@ pub struct BrowserState {
     /// Where a load of ours is taking the tab, until its URL commits or the
     /// load ends.
     heading: Option<String>,
-    /// The JS preset its page's runtime started with, by id.
-    js_preset: String,
-    /// The `[browser] page_font_size` its page loaded with; `0` before its
-    /// first page.
-    font_size: u32,
+    /// What its page loaded with; `None` before its first page.
+    loaded: Option<PageValues>,
     /// Set when a load starts, cleared on ready state complete. Not Servo's
     /// [`servo::LoadStatus`] verbatim — see [`delegate`] for why.
     loading: bool,
@@ -178,8 +177,7 @@ impl Default for BrowserState {
             draft: None,
             page_url: "".into(),
             heading: None,
-            js_preset: String::new(),
-            font_size: 0,
+            loaded: None,
             loading: false,
             fullscreen: false,
             mode: TabMode::Page,
@@ -515,6 +513,17 @@ impl AppBrowserInner {
             .borrow()
             .as_ref()
             .map_or_else(String::new, |(id, _)| id.clone())
+    }
+
+    /// The values a page loaded now would take.
+    fn in_force(&self) -> PageValues {
+        PageValues {
+            js_preset: self.js_preset_id(),
+            font_size: self.font_size.get(),
+            theme: self.page_theme.get(),
+            user_agent: self.user_agent.borrow().clone(),
+            adblock: self.adblock.enabled(),
+        }
     }
 
     fn adopt_tab(&self, tab: Tab) {
@@ -884,7 +893,7 @@ impl AppBrowser {
         }
         stale |= self.take_user_agent(&config.browser);
         self.set_page_font_size(config.browser.page_font_size);
-        stale |= self.font_size_stale();
+        stale |= self.stale_page_values().contains(&PageValue::FontSize);
         if reload
             && stale
             && let Some(webview) = self.inner.active_webview()
@@ -908,12 +917,6 @@ impl AppBrowser {
         self.inner.js_applied.replace(Some(next));
     }
 
-    /// The JS preset the shown tab's page opened with; empty before its first
-    /// page.
-    pub fn page_js_preset(&self) -> String {
-        self.state().js_preset.clone()
-    }
-
     /// Set the text size pages loaded from now on take.
     fn set_page_font_size(&self, size: u32) {
         if self.inner.font_size.replace(size) == size {
@@ -926,23 +929,24 @@ impl AppBrowser {
         }
     }
 
-    /// The font size the shown tab's page loaded with; `0` before its first
-    /// page.
-    pub fn page_font_size(&self) -> u32 {
-        self.state().font_size
+    /// What the shown tab's page loaded with; `None` before its first page.
+    pub fn page_values(&self) -> Option<PageValues> {
+        self.state().loaded.clone()
     }
 
-    /// Whether the shown tab's page loaded with another font size than the one
-    /// in force.
-    fn font_size_stale(&self) -> bool {
-        let page = self.state().font_size;
-        page != 0 && page != self.inner.font_size.get()
+    /// The settings the shown tab's page loaded with another value of than the
+    /// one in force.
+    pub fn stale_page_values(&self) -> Vec<PageValue> {
+        self.state()
+            .loaded
+            .as_ref()
+            .map_or_else(Vec::new, |page| page.stale(&self.inner.in_force()))
     }
 
     /// Reload the shown tab if its page loaded with another font size than the
     /// one in force.
     pub fn reload_for_font_size(&self) {
-        if !self.font_size_stale() {
+        if !self.stale_page_values().contains(&PageValue::FontSize) {
             return;
         }
         if let Some(webview) = self.inner.active_webview() {

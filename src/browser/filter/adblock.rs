@@ -37,6 +37,11 @@ impl Adblock {
         adblock
     }
 
+    /// Whether it blocks.
+    pub fn enabled(&self) -> bool {
+        self.enabled.get()
+    }
+
     /// Follow `cfg.enabled`: on loads the engine (building it in the background
     /// when the cache is missing or stale), off frees it.
     pub fn set_config(&self, cfg: &AdblockConfig) {

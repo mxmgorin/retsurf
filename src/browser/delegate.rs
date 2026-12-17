@@ -112,16 +112,23 @@ impl servo::WebViewDelegate for AppBrowserInner {
         if let Some(i) = self.tab_index(webview.id()) {
             let visit = self.visit_url(&url);
             let url = url.to_string();
-            let preset = self.js_preset_id();
+            let now = self.in_force();
             let mut tabs = self.tabs.borrow_mut();
-            // A new host gets a new runtime, which starts with the preset of now.
             let host = crate::data::page_icons::host_key;
-            if tabs[i].state.js_preset.is_empty() || host(&tabs[i].state.page_url) != host(&url) {
-                tabs[i].state.js_preset = preset;
-            }
-            // A loading tab commits a new document, which took the font size in force.
-            if tabs[i].state.loading || tabs[i].state.font_size == 0 {
-                tabs[i].state.font_size = self.font_size.get();
+            let new_host = host(&tabs[i].state.page_url) != host(&url);
+            let state = &mut tabs[i].state;
+            match &mut state.loaded {
+                None => state.loaded = Some(now),
+                Some(loaded) => {
+                    // A loading tab commits a new document, which took what is in force.
+                    if state.loading {
+                        loaded.reload(&now);
+                    }
+                    // A new host gets a new runtime, which starts with the preset of now.
+                    if new_host {
+                        loaded.js_preset = now.js_preset;
+                    }
+                }
             }
             tabs[i].state.page_url = url.clone();
             tabs[i].state.heading = None;

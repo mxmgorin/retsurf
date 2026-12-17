@@ -75,7 +75,7 @@ impl App {
             false => Over::Tab(self.browser.mode()),
         };
         let url = self.browser.state().page_url().to_string();
-        let page_js = self.browser.page_js_preset();
+        let page = self.browser.page_values();
         let infos = self.browser.tabs();
         let tabs: Vec<TabRow> = infos
             .iter()
@@ -91,8 +91,7 @@ impl App {
             site,
             launched: self.browser.launched().is_some(),
             address: &url,
-            page_js: Some(page_js.as_str()).filter(|p| !p.is_empty()),
-            page_font_size: Some(self.browser.page_font_size()).filter(|&size| size != 0),
+            page: page.as_ref(),
             saved: !url.is_empty() && self.ui.hub.is_bookmarked(&url),
             input_map: input_map.as_deref(),
             tabs: &tabs,

@@ -6,7 +6,7 @@
 //! `quick`, applied as they step. [`crate::app`] drives the drawers and
 //! [`crate::ui`] renders them.
 
-use crate::browser::TabMode;
+use crate::browser::{PageValue, PageValues, TabMode};
 use crate::config::AppConfig;
 use crate::event::bindings::Action;
 use crate::overlay::hub::Section;
@@ -571,10 +571,8 @@ pub struct Opening<'a> {
     pub launched: bool,
     /// The shown page's address, for Quick Tabs' address row.
     pub address: &'a str,
-    /// The JS preset the page opened with, while one is known.
-    pub page_js: Option<&'a str>,
-    /// The font size the page opened with, while one is known.
-    pub page_font_size: Option<u32>,
+    /// What the shown page loaded with, while it is known.
+    pub page: Option<&'a PageValues>,
     /// Whether the shown page is bookmarked.
     pub saved: bool,
     /// The name of the input map Game Mode runs, over a tab.
@@ -602,8 +600,7 @@ impl Opening<'static> {
             site: None,
             launched: false,
             address: "",
-            page_js: None,
-            page_font_size: None,
+            page: None,
             saved: false,
             input_map: None,
             tabs: &[],
@@ -644,10 +641,8 @@ pub struct Drawers {
     bookmark: Option<OptionsBookmark>,
     /// The tab on screen, while Quick Tabs lists it.
     shown_tab: Option<usize>,
-    /// The JS preset the page opened with, while one is known.
-    page_js: Option<String>,
-    /// The font size the page opened with, while one is known.
-    page_font_size: Option<u32>,
+    /// What the shown page loaded with, while it is known.
+    page: Option<PageValues>,
     /// The row whose A reopens the page, while one would.
     reopen: Option<usize>,
 }
@@ -671,8 +666,7 @@ impl Drawers {
             selected: 0,
             bookmark: None,
             shown_tab: None,
-            page_js: None,
-            page_font_size: None,
+            page: None,
             reopen: None,
         }
     }
@@ -745,8 +739,7 @@ impl Drawers {
                 naming: None,
             });
         }
-        self.page_js = opening.page_js.map(str::to_string);
-        self.page_font_size = opening.page_font_size;
+        self.page = opening.page.cloned();
         self.saved = opening.saved;
         if let Some(name) = opening.input_map {
             self.set_value(Entry::InputMap, name.to_string());
@@ -775,8 +768,7 @@ impl Drawers {
         self.drawer = drawer;
         self.over = over;
         self.bookmark = None;
-        self.page_js = None;
-        self.page_font_size = None;
+        self.page = None;
         self.reopen = None;
         self.selected = 0;
         self.global = None;
@@ -928,17 +920,13 @@ impl Drawers {
     /// Whether `row` is the JS preset or font size row set to another value
     /// than the page opened with, which A then reopens it in.
     pub fn wants_reopen(&self, row: Entry, config: &AppConfig) -> bool {
-        let Entry::Quick(i) = row else {
+        let (Entry::Quick(i), Some(page)) = (row, &self.page) else {
             return false;
         };
+        let stale = page.stale(&PageValues::of(config));
         match Settings::fields()[i].label {
-            settings::JS_PRESET => self
-                .page_js
-                .as_deref()
-                .is_some_and(|page| page != config.performance.js_preset),
-            settings::PAGE_FONT_SIZE => self
-                .page_font_size
-                .is_some_and(|page| page != config.browser.page_font_size),
+            settings::JS_PRESET => stale.contains(&PageValue::JsPreset),
+            settings::PAGE_FONT_SIZE => stale.contains(&PageValue::FontSize),
             _ => false,
         }
     }
@@ -1853,7 +1841,10 @@ mod tests {
         assert_eq!(press_on(&mut panel, "Font size"), Press::Next);
         let config = AppConfig::default();
         let page = Opening {
-            page_font_size: Some(config.browser.page_font_size + 1),
+            page: Some(&PageValues {
+                font_size: config.browser.page_font_size + 1,
+                ..PageValues::of(&config)
+            }),
             ..Opening::bare(Drawer::QuickAccess, Over::Tab(TabMode::Page))
         };
         panel.open(&page, &config);
@@ -1861,9 +1852,12 @@ mod tests {
         let mut panel = open(TabMode::Game);
         assert_eq!(press_on(&mut panel, "JS preset"), Press::Next);
         // The game opened under another preset than the one in force.
-        let opened = format!("not-{}", config.performance.js_preset);
+        let opened = PageValues {
+            js_preset: format!("not-{}", config.performance.js_preset),
+            ..PageValues::of(&config)
+        };
         let game = Opening {
-            page_js: Some(&opened),
+            page: Some(&opened),
             ..Opening::bare(Drawer::QuickAccess, Over::Tab(TabMode::Game))
         };
         panel.open(&game, &config);

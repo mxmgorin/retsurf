@@ -71,7 +71,7 @@ impl AppBrowser {
         let Some(webview) = self.build_tab(url) else {
             return false;
         };
-        let preset = self.inner.js_preset_id();
+        let now = self.inner.in_force();
         let mut tabs = self.inner.tabs.borrow_mut();
         let Some(tab) = tabs.get_mut(self.inner.active.get()) else {
             return false;
@@ -84,7 +84,7 @@ impl AppBrowser {
         let state = &mut tab.state;
         state.loading = true;
         state.heading = Some(url.to_string());
-        state.js_preset = preset;
+        state.loaded = Some(now);
         state.reader_checked.clear();
         if state.mode == super::TabMode::Reader {
             state.mode = super::TabMode::Page;
