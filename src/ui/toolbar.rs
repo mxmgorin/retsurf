@@ -279,7 +279,7 @@ fn add_downloads_button(ui: &mut egui::Ui, chip: Chip) -> egui::Response {
     let palette = theme::palette();
     let painter = ui.painter();
     let c = rect.center();
-    Mark::Downloads(chip).paint(painter, rect, ICON);
+    Mark::Downloads(chip).paint(painter, rect, ICON, palette.text);
     if let Chip::Running { count, .. } = chip
         && count > 1
     {

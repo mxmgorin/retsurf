@@ -17,5 +17,6 @@ pub(super) fn add_clear(
         true => Tone::Danger,
         false => Tone::Muted,
     };
-    panel::add_action(ui, width, selected, bold::TRASH, label, tone)
+    let icon = panel::ActionIcon::Glyph(bold::TRASH);
+    panel::add_action(ui, width, selected, icon, label, tone)
 }

@@ -348,7 +348,8 @@ fn new_tab_row(
     index: usize,
     commands: &mut Vec<AppCommand>,
 ) {
-    let resp = panel::add_action(ui, width, selected, NEW_TAB_ICON, "", Tone::Plain);
+    let icon = panel::ActionIcon::Glyph(NEW_TAB_ICON);
+    let resp = panel::add_action(ui, width, selected, icon, "", Tone::Plain);
     follow_pointer(&resp, &resp, selected, index, commands);
     if resp.on_hover_text(NEW_TAB).clicked() {
         commands.push(AppCommand::Hub(HubAction::NewTab));

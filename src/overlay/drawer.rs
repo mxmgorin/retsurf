@@ -209,6 +209,8 @@ pub enum Entry {
     Tab(usize),
     /// Open a tab on Home.
     NewTab,
+    /// Show every open tab in the Hub.
+    AllTabs,
 }
 
 /// A table row: an entry, a `quick` settings row by its quick label, the
@@ -270,7 +272,7 @@ const ACCESS_MORE: Layout = &[&[
 const QUICK_TABS: Layout = &[
     &[Slot::Row(Entry::Run(Action::Address))],
     &[Slot::Tabs],
-    &[Slot::Row(Entry::NewTab)],
+    &[Slot::Row(Entry::AllTabs), Slot::Row(Entry::NewTab)],
 ];
 
 /// A bookmark's options; the moves show only where the order is the manual one.
@@ -315,6 +317,7 @@ impl Entry {
             Entry::Options(OptionsRow::Remove) => "Remove",
             Entry::Tab(_) => "Tab",
             Entry::NewTab => "New tab",
+            Entry::AllTabs => "All tabs",
         }
     }
 
@@ -344,6 +347,7 @@ impl Entry {
             Entry::Run(Action::Address) => Press::Type,
             Entry::Tab(_) => Press::Show,
             Entry::NewTab => Press::NewTab,
+            Entry::AllTabs => Press::AllTabs,
             _ => Press::Select,
         }
     }
@@ -356,7 +360,7 @@ impl Entry {
         match self {
             Entry::Run(Action::Home) => page,
             // The Hub would leave the game.
-            Entry::List(_) => !game,
+            Entry::List(_) | Entry::AllTabs => !game,
             // A launched bookmark has no address bar to type into.
             Entry::Run(Action::Address) => !launched,
             // Leaving the game's page would leave the game.
@@ -401,6 +405,8 @@ pub enum Press {
     Show,
     /// Opens a tab; the row shows no label to say so.
     NewTab,
+    /// Shows every open tab; the row shows no label to say so.
+    AllTabs,
 }
 
 impl Press {
@@ -414,6 +420,7 @@ impl Press {
             Press::Type => "type",
             Press::Show => "switch",
             Press::NewTab => "new tab",
+            Press::AllTabs => "all tabs",
         }
     }
 }
@@ -966,13 +973,18 @@ impl Drawers {
 
     /// Move the highlight by `dy` lines along the list, past either end to the
     /// other: the drawers are short enough that the far row is nearer the other
-    /// way round. The foot's rows share a line, entered on its first.
+    /// way round. The foot's rows share a line, entered on its last: the main
+    /// action sits at the trailing edge.
     pub fn move_sel(&mut self, dy: i32) {
         let list = self.list();
         let foot = list.end - self.foot;
         let lines = list.len() - self.foot.saturating_sub(1);
         let line = self.selected.min(foot) - list.start;
-        self.selected = list.start + crate::data::list::wrap(line, dy, lines);
+        let to = crate::data::list::wrap(line, dy, lines);
+        self.selected = match self.foot > 0 && to + 1 == lines {
+            true => list.end - 1,
+            false => list.start + to,
+        };
     }
 
     /// Move the highlight `dx` rows along the foot's line, past either end to
@@ -1342,7 +1354,7 @@ mod tests {
         let tabs = |row: &Entry| {
             matches!(
                 row,
-                Entry::Tab(_) | Entry::NewTab | Entry::Run(Action::Address)
+                Entry::Tab(_) | Entry::NewTab | Entry::AllTabs | Entry::Run(Action::Address)
             )
         };
         assert!(quick_tabs.iter().all(tabs));
@@ -1752,7 +1764,7 @@ mod tests {
                 .position(|row| *row == entry)
                 .expect("a page's Quick Tabs row")
         };
-        assert_eq!(rules_of(&panel), [at(Entry::Tab(0)), at(Entry::NewTab)]);
+        assert_eq!(rules_of(&panel), [at(Entry::Tab(0)), at(Entry::AllTabs)]);
     }
 
     /// Quick Tabs pins its address row over every tab, in the order they were
@@ -1790,7 +1802,7 @@ mod tests {
             &AppConfig::default(),
         );
         assert_eq!(listed(&panel), (0..tabs.len()).collect::<Vec<_>>());
-        assert_eq!((panel.pinned(), panel.foot()), (1, 1));
+        assert_eq!((panel.pinned(), panel.foot()), (1, 2));
         assert_eq!(entries_of(&panel).last(), Some(&Entry::NewTab));
         assert!(!panel.scrolls(entries_of(&panel).len() - 1));
         assert_eq!(panel.row(), Entry::Tab(shown));
@@ -1804,11 +1816,21 @@ mod tests {
         assert_eq!(panel.row(), address);
         assert_eq!(panel.label(0), "https://example.com/a");
         assert_eq!((panel.press(), panel.x_verb()), (Press::Type, None));
+        // The foot is one line: a step enters it on New tab, at its trailing
+        // edge, and Left/Right cross it.
         panel.move_sel(-1);
         assert_eq!(
             (panel.row(), panel.press().verb()),
             (Entry::NewTab, "new tab")
         );
+        assert!(panel.move_across(1));
+        assert_eq!(
+            (panel.row(), panel.press().verb()),
+            (Entry::AllTabs, "all tabs")
+        );
+        panel.move_sel(1);
+        assert_eq!(panel.row(), address);
+        assert!(!panel.move_across(1));
         panel.open(&quick_tabs(Over::Home, false), &AppConfig::default());
         assert_eq!(panel.label(0), address.label());
         panel.open(
@@ -1817,7 +1839,7 @@ mod tests {
         );
         assert!(!entries_of(&panel).contains(&address));
         assert_eq!(listed(&panel), (0..tabs.len()).collect::<Vec<_>>());
-        assert_eq!((panel.pinned(), panel.foot(), panel.label(0)), (0, 1, "A"));
+        assert_eq!((panel.pinned(), panel.foot(), panel.label(0)), (0, 2, "A"));
         assert_eq!(
             (open(TabMode::Page).pinned(), open(TabMode::Page).foot()),
             (0, 0)

@@ -17,6 +17,7 @@ use crate::overlay::game::map_edit::{
     self, CaptureFor, DIRECTIONS, Device, EditPress, Kind, LayerName, LayerRow, Modifier,
     NEW_LAYER_NAME, Row, Slot, Tail, Take, UNBOUND,
 };
+use crate::overlay::hub::Section;
 use crate::overlay::osk::OskCommand;
 use crate::overlay::settings::{self, Settings, SettingsSection};
 use inputbind::Pad;
@@ -26,6 +27,13 @@ impl App {
     pub(in crate::app) fn game_mode(&mut self) -> &mut GameMode {
         self.event_handler
             .game_mut(&self.config.game_mode.input_map)
+    }
+
+    /// Close the drawer for the Hub, open on `section`.
+    fn open_list(&mut self, section: Section) {
+        self.ui.drawers.close();
+        self.open_hub();
+        self.ui.hub.set_section(section);
     }
 
     /// Close the drawer back to the page, asking to reload what it changed.
@@ -191,10 +199,9 @@ impl App {
             self.close_tab_at(index);
             self.open_drawer(Drawer::QuickTabs);
             let panel = &mut self.ui.drawers;
-            let rows = panel.rows();
-            let tabs_end = rows.iter().position(|row| row.entry == Entry::NewTab);
+            let tabs_end = panel.list().end - panel.foot();
             // The last tab closed, the one above it takes its place.
-            panel.select(at.min(tabs_end.unwrap_or(rows.len()).saturating_sub(1)));
+            panel.select(at.min(tabs_end.saturating_sub(1)));
             return;
         }
         let Some(global) = self.global_config().filter(|_| own) else {
@@ -269,11 +276,8 @@ impl App {
                 self.ui.drawers.close();
                 out.push(AppCommand::Browser(BrowserCommand::Forward));
             }
-            Entry::List(section) => {
-                self.ui.drawers.close();
-                self.open_hub();
-                self.ui.hub.set_section(section);
-            }
+            Entry::List(section) => self.open_list(section),
+            Entry::AllTabs => self.open_list(Section::Tabs),
             Entry::Quit => self.ui.confirm.open(Ask::Quit),
             Entry::Settings => {
                 self.ui.drawers.close();

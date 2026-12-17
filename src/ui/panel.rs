@@ -225,19 +225,20 @@ fn mark_id() -> egui::Id {
 }
 
 /// Show a row's `button` at `width` as `add_sized` would, painting `mark` into
-/// its icon's column: only `atom_ui` reports that rect.
+/// its icon's column in `color`: only `atom_ui` reports that rect.
 fn add_row_button(
     ui: &mut egui::Ui,
     width: f32,
     button: egui::Button<'_>,
     mark: Option<Mark>,
+    color: egui::Color32,
 ) -> egui::AtomLayoutResponse {
     let layout = egui::Layout::centered_and_justified(ui.layout().main_dir());
     let resp = ui
         .allocate_ui_with_layout(egui::vec2(width, ROW_H), layout, |ui| button.atom_ui(ui))
         .inner;
     if let (Some(mark), Some(rect)) = (mark, resp.rect(mark_id())) {
-        mark.paint(ui.painter(), rect, ROW_FONT);
+        mark.paint(ui.painter(), rect, ROW_FONT, color);
     }
     resp
 }
@@ -289,7 +290,7 @@ pub(super) fn marked_row(
     let button = egui::Button::selectable(selected, atoms)
         .corner_radius(corner(ROW_RADIUS))
         .truncate();
-    add_row_button(ui, width, button, mark).response
+    add_row_button(ui, width, button, mark, ink(selected, tone_color(tone))).response
 }
 
 /// `button` with no frame at all unless `selected`: a pointer that selects what
@@ -303,20 +304,38 @@ pub(super) fn unframed_unless(button: egui::Button<'_>, selected: bool) -> egui:
     }
 }
 
+/// What an action shows ahead of its label.
+pub(super) enum ActionIcon {
+    Glyph(&'static str),
+    Mark(Mark),
+}
+
 /// A button `width` wide that acts on its whole list rather than standing for
-/// an item in it: `glyph`, then `label` unless empty, centred in `tone`'s colour.
+/// an item in it: `icon`, then `label` unless empty, centred in `tone`'s colour.
 pub(super) fn add_action(
     ui: &mut egui::Ui,
     width: f32,
     selected: bool,
-    glyph: &str,
+    icon: ActionIcon,
     label: &str,
     tone: Tone,
 ) -> egui::Response {
-    let glyph = egui::RichText::new(glyph)
-        .color(ink(selected, tone_color(tone)))
-        .size(text_size(ROW_FONT));
-    let mut atoms = egui::Atoms::new(glyph);
+    let color = ink(selected, tone_color(tone));
+    let mut atoms = egui::Atoms::default();
+    let mark = match icon {
+        ActionIcon::Glyph(glyph) => {
+            atoms.push_right(
+                egui::RichText::new(glyph)
+                    .color(color)
+                    .size(text_size(ROW_FONT)),
+            );
+            None
+        }
+        ActionIcon::Mark(mark) => {
+            atoms.push_right(egui::Atom::custom(mark_id(), mark.size(ROW_FONT)));
+            Some(mark)
+        }
+    };
     if !label.is_empty() {
         atoms.push_right(label_text(label, tone, selected).atom_shrink(true));
     }
@@ -324,7 +343,8 @@ pub(super) fn add_action(
     let button = egui::Button::selectable(selected, atoms)
         .corner_radius(corner(ROW_RADIUS))
         .truncate();
-    ui.add_sized([width, ROW_H], unframed_unless(button, selected))
+    let button = unframed_unless(button, selected);
+    add_row_button(ui, width, button, mark, color).response
 }
 
 /// Lay `count` actions side by side in equal shares of `width`, `add` drawing
@@ -370,7 +390,7 @@ pub(super) fn stepper_row(
     let button = egui::Button::selectable(selected, atoms)
         .corner_radius(corner(ROW_RADIUS))
         .truncate();
-    let resp = add_row_button(ui, width, button, mark);
+    let resp = add_row_button(ui, width, button, mark, ink(selected, tone_color(tone)));
     let Some(rect) = resp.rect(id) else {
         return (resp.response, None);
     };
@@ -766,7 +786,12 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
             .gap(0.0)
             .atom_ui(ui);
         if let (Some(mark), Some(rect)) = (mark, tab.rect(mark_id())) {
-            mark.paint(ui.painter(), rect, ROW_FONT);
+            mark.paint(
+                ui.painter(),
+                rect,
+                ROW_FONT,
+                ink(section == active, palette().text),
+            );
         }
         if tab.response.clicked() {
             clicked = Some(section);

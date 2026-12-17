@@ -12,8 +12,9 @@ use crate::ui::download_chip::Chip;
 use crate::ui::favicon::PageIcons;
 use crate::ui::hub;
 use crate::ui::keys::{self, BUTTON_HINT_FONT};
+use crate::ui::mark::Mark;
 use crate::ui::panel::{
-    self, DIVIDER_H, EPSILON, Lead, ROW_GAP, ROW_H, ROW_RADIUS, RowIcon, Tone, Trail,
+    self, ActionIcon, DIVIDER_H, EPSILON, Lead, ROW_GAP, ROW_H, ROW_RADIUS, RowIcon, Tone, Trail,
     center_selected,
 };
 use crate::ui::theme::{self, ROW_FONT, palette, text_size};
@@ -168,7 +169,7 @@ pub(in crate::ui) fn add_drawer(
                     if !foot.is_empty() && panel.rows()[foot.start].rule_above {
                         panel::divider(ui, row_w);
                     }
-                    add_foot(ui, row_w, foot, panel, commands);
+                    add_foot(ui, row_w, foot, panel, view, commands);
                     if button_hints {
                         let h = add_footer(ui, width, panel, face);
                         if (h - footer_h).abs() > EPSILON {
@@ -267,6 +268,7 @@ fn add_foot(
     width: f32,
     range: std::ops::Range<usize>,
     panel: &Drawers,
+    view: &DrawerView,
     commands: &mut Vec<AppCommand>,
 ) {
     let first = range.start;
@@ -274,7 +276,11 @@ fn add_foot(
         let index = first + i;
         let entry = panel.rows()[index].entry;
         let selected = index == panel.selected();
-        let resp = panel::add_action(ui, share, selected, glyph(entry), "", tone(entry));
+        let icon = match entry {
+            Entry::AllTabs => ActionIcon::Mark(Mark::Tabs(view.tabs.len())),
+            _ => ActionIcon::Glyph(glyph(entry)),
+        };
+        let resp = panel::add_action(ui, share, selected, icon, "", tone(entry));
         if resp.on_hover_text(panel.label(index)).clicked() {
             commands.push(AppCommand::Drawer(DrawerAction::Click(index)));
         }
@@ -446,6 +452,7 @@ fn glyph(entry: Entry) -> &'static str {
         Entry::Options(OptionsRow::Remove) => bold::TRASH,
         Entry::Tab(_) => bold::BROWSER,
         Entry::NewTab => hub::NEW_TAB_ICON,
+        Entry::AllTabs => bold::BROWSERS,
         Entry::Quick(field) => match Settings::fields()[field].quick_label() {
             "Scaling" => bold::FRAME_CORNERS,
             "Shader" => bold::TELEVISION_SIMPLE,
