@@ -110,11 +110,13 @@ pub enum Over {
 }
 
 /// What a quick row sets: a page in the browser (or its reader view), Game
-/// Mode, or Home.
+/// Mode, any tab, or Home.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Modes {
     Browser,
     Game,
+    /// A page and a game alike.
+    Tab,
     Home,
 }
 
@@ -123,8 +125,8 @@ impl Modes {
     pub fn includes(self, over: Over) -> bool {
         match self {
             Modes::Browser => matches!(over, Over::Tab(mode) if mode != TabMode::Game),
-            // Over a page too, to set the mode up before entering it.
-            Modes::Game => matches!(over, Over::Tab(_)),
+            Modes::Game => over == Over::Tab(TabMode::Game),
+            Modes::Tab => matches!(over, Over::Tab(_)),
             Modes::Home => over == Over::Home,
         }
     }
@@ -133,11 +135,12 @@ impl Modes {
 /// A section of Quick Access: the rows its list shows.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AccessSection {
-    /// What acts on the shown tab, and the way out of a launched bookmark.
+    /// What acts on the shown tab: the way in or out of Game Mode, and out of
+    /// a launched bookmark.
     Tab,
-    /// How the page shows and loads; not over a game.
+    /// How the page shows and loads.
     Page,
-    /// The way in or out of Game Mode, then what sets the mode.
+    /// What sets Game Mode.
     Game,
     /// A Home tile's options.
     Bookmark,
@@ -147,13 +150,11 @@ pub enum AccessSection {
     Hub,
 }
 
-/// Quick Access's sections over a tab, in the section bar's order.
-const OVER_TAB: &[AccessSection] = &[
-    AccessSection::Tab,
-    AccessSection::Page,
-    AccessSection::Game,
-    AccessSection::Hub,
-];
+/// Quick Access's sections over a page, in the section bar's order.
+const OVER_PAGE: &[AccessSection] = &[AccessSection::Tab, AccessSection::Page, AccessSection::Hub];
+
+/// Its sections over a game, in the section bar's order.
+const OVER_GAME: &[AccessSection] = &[AccessSection::Tab, AccessSection::Game];
 
 /// Its sections over Home, in the section bar's order, after a focused tile's.
 const OVER_HOME: &[AccessSection] = &[AccessSection::Home, AccessSection::Hub];
@@ -243,6 +244,8 @@ const ACCESS_TAB: Layout = &[&[
     Slot::Row(Entry::Reload),
     Slot::Row(Entry::Osk),
     Slot::Row(Entry::Run(Action::Bookmark)),
+    Slot::Row(Entry::Enter),
+    Slot::Row(Entry::Exit),
     Slot::Row(Entry::Leave),
 ]];
 
@@ -253,12 +256,11 @@ const ACCESS_PAGE: Layout = &[&[
     Slot::Quick("Font size"),
     Slot::Quick("User agent"),
     Slot::Quick("Ad blocker"),
+    Slot::Quick(settings::JS_PRESET),
     Slot::QuickRows(Modes::Browser),
 ]];
 
 const ACCESS_GAME: Layout = &[&[
-    Slot::Row(Entry::Enter),
-    Slot::Row(Entry::Exit),
     Slot::Quick("Scaling"),
     Slot::Quick("Shader"),
     Slot::Quick("Shader resolution"),
@@ -448,7 +450,8 @@ fn listings(drawer: Drawer, over: Over, launched: bool, tabs: &[usize]) -> Vec<L
         Drawer::QuickAccess => {
             let sections = match over {
                 Over::Home => OVER_HOME,
-                Over::Tab(_) => OVER_TAB,
+                Over::Tab(TabMode::Game) => OVER_GAME,
+                Over::Tab(_) => OVER_PAGE,
             };
             sections
                 .iter()
@@ -1218,18 +1221,18 @@ mod tests {
         assert_eq!(panel.label(1), "On-screen keyboard");
         // The foot's line comes between the section's last row and its first.
         panel.move_sel(-2);
-        assert_eq!(panel.row(), Entry::Run(Action::Bookmark));
+        assert_eq!(panel.row(), Entry::Exit);
         panel.move_sel(2);
         assert_eq!(panel.row(), Entry::Reload);
         let mut panel = open(TabMode::Page);
         assert_eq!(panel.row(), Entry::Run(Action::Home));
         panel.move_sel(-2);
-        assert_eq!(panel.row(), Entry::Run(Action::Bookmark));
+        assert_eq!(panel.row(), Entry::Enter);
     }
 
-    /// Over a page: what acts on it, what sets it, Game Mode and the Hub's
-    /// lists; over a game the page's settings and the lists drop out. No rule
-    /// parts a section, only the foot.
+    /// Over a page: what acts on it, what sets it and the Hub's lists; over a
+    /// game: what acts on it and what sets Game Mode. No rule parts a section,
+    /// only the foot.
     #[test]
     fn each_section_lists_its_rows() {
         let shown = |mode: TabMode| {
@@ -1253,7 +1256,14 @@ mod tests {
             [
                 (
                     AccessSection::Tab,
-                    rows(&["Home", "Back", "Forward", "Reload", "Bookmark"])
+                    rows(&[
+                        "Home",
+                        "Back",
+                        "Forward",
+                        "Reload",
+                        "Bookmark",
+                        "Enter game mode"
+                    ])
                 ),
                 (
                     AccessSection::Page,
@@ -1263,18 +1273,8 @@ mod tests {
                         "Zoom",
                         "Font size",
                         "User agent",
-                        "Ad blocker"
-                    ])
-                ),
-                (
-                    AccessSection::Game,
-                    rows(&[
-                        "Enter game mode",
-                        "Scaling",
-                        "Shader resolution",
-                        "Cursor",
-                        "JS preset",
-                        "Input map"
+                        "Ad blocker",
+                        "JS preset"
                     ])
                 ),
                 (
@@ -1288,12 +1288,11 @@ mod tests {
             [
                 (
                     AccessSection::Tab,
-                    rows(&["Reload", "On-screen keyboard", "Bookmark"])
+                    rows(&["Reload", "On-screen keyboard", "Bookmark", "Exit game mode"])
                 ),
                 (
                     AccessSection::Game,
                     rows(&[
-                        "Exit game mode",
                         "Scaling",
                         "Shader resolution",
                         "Cursor",
@@ -1321,18 +1320,16 @@ mod tests {
         panel.switch_section(2);
         assert_eq!(panel.section(), Some(AccessSection::Page));
         assert_eq!(panel.row(), Entry::Run(Action::Reader));
-        panel.switch_section(1);
-        assert_eq!(panel.row(), Entry::Enter);
         panel.move_sel(-2);
-        assert_eq!(panel.row(), Entry::InputMap);
+        assert_eq!(panel.label(panel.selected()), settings::JS_PRESET);
         panel.open(&game, &config);
         assert_eq!(panel.section(), Some(AccessSection::Tab));
         panel.set_section(AccessSection::Game);
-        assert_eq!(panel.row(), Entry::Exit);
+        assert_eq!(panel.label(panel.selected()), "Scaling");
         panel.set_section(AccessSection::Tab);
         panel.open(&page, &config);
-        assert_eq!(panel.section(), Some(AccessSection::Game));
-        assert_eq!(panel.row(), Entry::Enter);
+        assert_eq!(panel.section(), Some(AccessSection::Page));
+        assert_eq!(panel.row(), Entry::Run(Action::Reader));
         panel.open(&game, &config);
         assert_eq!(panel.section(), Some(AccessSection::Tab));
         // Focusing a row elsewhere shows its section.
@@ -1364,8 +1361,9 @@ mod tests {
         assert!(browser.contains(&Entry::Enter) && !browser.contains(&Entry::Exit));
         assert!(!browser.contains(&Entry::Osk) && !game.contains(&Entry::Back));
         let has = |rows: &[Entry], label| rows.iter().any(|row| row.label() == label);
-        // Game Mode is set up over a page too.
-        assert!(has(&game, "Scaling") && has(&browser, "Scaling"));
+        // Game Mode is set in it alone; the JS preset over a page too.
+        assert!(has(&game, "Scaling") && !has(&browser, "Scaling"));
+        assert!(has(&game, settings::JS_PRESET) && has(&browser, settings::JS_PRESET));
         assert!(has(&browser, "Page theme") && !has(&game, "Page theme"));
         // A game keeps its page, so only bookmarking it runs from its drawer.
         assert!(!game.iter().any(|row| {
