@@ -758,7 +758,7 @@ impl AppBrowser {
         // Experimental features apply live too — effective on the next page load.
         self.set_experimental_prefs(&config.experimental);
         self.set_page_theme(config.browser.page_theme);
-        self.set_user_agent(&config.browser);
+        self.take_user_agent(&config.browser);
         self.set_page_font_size(config.browser.page_font_size);
         self.set_js_preset(config);
         // Binds later opens; the tabs already open stay.
@@ -862,19 +862,12 @@ impl AppBrowser {
         engine::set_experimental_prefs(&self.inner.servo, exp);
     }
 
-    /// Retheme every open tab by reloading it — notifying a loaded page flips
-    /// `matchMedia` without restyling it. Guarded on an actual change, so an
-    /// unrelated settings save cannot discard scroll and form state.
+    /// Theme the pages loaded from now on; a loaded page keeps its theme until
+    /// it reloads.
     pub fn set_page_theme(&self, theme: PageTheme) {
         let old = self.inner.page_theme.replace(theme);
-        if old == theme {
-            return;
-        }
-        self.inner.retheme(old, theme);
-        for tab in self.inner.tabs.borrow_mut().iter_mut() {
-            tab.webview.notify_theme_change(engine::theme(theme));
-            tab.state.loading = true;
-            tab.webview.reload();
+        if old != theme {
+            self.inner.retheme(old, theme);
         }
     }
 
@@ -943,34 +936,10 @@ impl AppBrowser {
             .map_or_else(Vec::new, |page| page.stale(&self.inner.in_force()))
     }
 
-    /// Reload the shown tab if its page loaded with another font size than the
-    /// one in force.
-    pub fn reload_for_font_size(&self) {
-        if !self.stale_page_values().contains(&PageValue::FontSize) {
-            return;
-        }
-        if let Some(webview) = self.inner.active_webview() {
-            self.mark_loading();
-            webview.reload();
-        }
-    }
-
     /// Set the shown tab's page zoom.
     pub fn set_active_zoom(&self, zoom: f32) {
         if let Some(webview) = self.inner.active_webview() {
             webview.set_page_zoom(zoom);
-        }
-    }
-
-    /// Apply `config`'s User-Agent to later requests and reload the shown tab;
-    /// a no-op when unchanged.
-    fn set_user_agent(&self, config: &BrowserConfig) {
-        if !self.take_user_agent(config) {
-            return;
-        }
-        if let Some(webview) = self.inner.active_webview() {
-            self.mark_loading();
-            webview.reload();
         }
     }
 

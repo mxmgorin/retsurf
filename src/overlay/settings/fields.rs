@@ -5,7 +5,7 @@
 //! here — it's dynamic, behind a [`Kind::Door`] row (see [`super::controls`]).
 
 use super::SettingsSection;
-use crate::browser::memory;
+use crate::browser::{PageValue, memory};
 use crate::config::{
     AppConfig, Brand, Channel, CornerMode, CursorMode, DrawerOpacity, ExperimentalPreset,
     HomeLayout, HomeSearch, HomeSize, HomeSort, LogLevel, MemoryProfile, MemoryUse, OskStyle,
@@ -243,11 +243,18 @@ pub struct Field {
     quick_label: Option<&'static str>,
     /// Shown only where this holds.
     shown_if: Option<fn() -> bool>,
+    /// The page setting it is, which a page takes only when it loads.
+    pub on_load: Option<PageValue>,
 }
 
 impl Field {
     const fn quick(mut self, modes: Modes) -> Self {
         self.quick = Some(modes);
+        self
+    }
+
+    const fn on_load(mut self, value: PageValue) -> Self {
+        self.on_load = Some(value);
         self
     }
 
@@ -692,6 +699,7 @@ const fn f(
         quick: None,
         quick_label: None,
         shown_if: None,
+        on_load: None,
     }
 }
 
@@ -703,10 +711,10 @@ use SettingsSection as S;
 pub(super) static FIELDS: &[Field] = &[
     f(S::Browser,  "Browser",     "Search engine",          SEARCH_ENGINE, false),
     f(S::Browser,  "Browser",     "Search engines",         Kind::Door { door: Door::SearchEngines }, false),
-    f(S::Browser,  "Browser",     "User agent",             ua_kind(), false).quick(Modes::Browser),
+    f(S::Browser,  "Browser",     "User agent",             ua_kind(), false).quick(Modes::Browser).on_load(PageValue::UserAgent),
     f(S::Browser,  "Browser",     "Page zoom",              float!(browser.page_zoom as f32, bounds::PAGE_ZOOM, 0.05, 2), false).quick_as(Modes::Browser, "Zoom"),
-    f(S::Browser,  "Browser",     PAGE_FONT_SIZE,           int!(browser.page_font_size as u32, bounds::PAGE_FONT_SIZE, 1), false).quick_as(Modes::Browser, "Font size"),
-    f(S::Browser,  "Browser",     "Page theme",             choice!(browser.page_theme: PageTheme), false).quick(Modes::Browser),
+    f(S::Browser,  "Browser",     PAGE_FONT_SIZE,           int!(browser.page_font_size as u32, bounds::PAGE_FONT_SIZE, 1), false).quick_as(Modes::Browser, "Font size").on_load(PageValue::FontSize),
+    f(S::Browser,  "Browser",     "Page theme",             choice!(browser.page_theme: PageTheme), false).quick(Modes::Browser).on_load(PageValue::PageTheme),
     f(S::Browser,  "Browser",     "Restore tabs",           flag!(browser.restore_tabs), false),
     f(S::Browser,  "Browser",     "Keep site data",         flag!(browser.persist_site_data), true),
 
@@ -789,7 +797,7 @@ pub(super) static FIELDS: &[Field] = &[
 
     f(S::Content,  "History",     "Record history",         flag!(history.enabled), false),
     f(S::Content,  "History",     "Max entries",            int!(history.max_entries as usize, bounds::HISTORY_MAX, 5), false),
-    f(S::Content,  "Ad blocker",  "Enabled",                flag!(adblock.enabled), false).quick_as(Modes::Browser, "Ad blocker"),
+    f(S::Content,  "Ad blocker",  "Enabled",                flag!(adblock.enabled), false).quick_as(Modes::Browser, "Ad blocker").on_load(PageValue::AdBlocker),
     f(S::Content,  "Ad blocker",  "Update every (days)",    int!(adblock.update_days as u64, bounds::ADBLOCK_UPDATE_DAYS, 1), false),
     f(S::Content,  "Privacy",     "Clean links",            flag!(privacy.clean_links), false),
 
@@ -814,7 +822,7 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::System,   "Performance", "HTTP disk cache (MB)",    int!(performance.http_disk_cache_mb as u32, bounds::HTTP_DISK_CACHE_MB, 8, Some("Off")), true),
     f(S::System,   "Performance", "Frame cap (fps)",        int!(performance.max_fps as u32, bounds::MAX_FPS, 5, Some("Uncapped")), false),
     f(S::System,   "Performance", "WebGL",                  flag!(performance.webgl), true),
-    f(S::System,   "Performance", JS_PRESET,                JS_PRESETS, false).quick(Modes::Game),
+    f(S::System,   "Performance", JS_PRESET,                JS_PRESETS, false).quick(Modes::Game).on_load(PageValue::JsPreset),
     f(S::System,   "Display",     "Window width",           int!(display.width as u32, bounds::WIDTH, 16), true),
     f(S::System,   "Display",     "Window height",          int!(display.height as u32, bounds::HEIGHT, 16), true),
     f(S::System,   "Display",     "Use OpenGL ES",          flag!(display.use_gles), true),

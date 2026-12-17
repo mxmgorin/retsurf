@@ -124,6 +124,36 @@ pub(super) fn paint_switch(ui: &egui::Ui, row: egui::Rect, on: bool, selected: b
     painter.rect_filled(knob, r, knob_fill);
 }
 
+/// What a row wears after its value while the page has yet to load with it.
+pub(super) const PENDING_ICON: &str = egui_phosphor::bold::ARROW_CLOCKWISE;
+
+/// Paint [`PENDING_ICON`] in `row` beside the switch [`paint_switch`] puts at
+/// its trailing edge.
+pub(super) fn paint_pending_switch(ui: &egui::Ui, row: egui::Rect, selected: bool) {
+    let right = row.right() - ui.spacing().button_padding.x - switch_width(ui) - ROW_GAP;
+    ui.painter().text(
+        egui::pos2(right, row.center().y),
+        egui::Align2::RIGHT_CENTER,
+        PENDING_ICON,
+        egui::FontId::proportional(text_size(ROW_FONT)),
+        ink(selected, palette().accent),
+    );
+}
+
+/// The width [`paint_switch`] takes at a row's trailing edge.
+fn switch_width(ui: &egui::Ui) -> f32 {
+    let Switch::Marks { on, off } = &style().switch else {
+        return SWITCH_W;
+    };
+    let font = egui::FontId::proportional(text_size(ROW_FONT));
+    let width = |mark: &str| {
+        ui.fonts_mut(|f| f.layout_no_wrap(mark.to_string(), font.clone(), egui::Color32::WHITE))
+            .size()
+            .x
+    };
+    width(on).max(width(off))
+}
+
 /// A [`row`] whose value gives way first, for a short label beside a value of
 /// any length (a name the user chose), its label in `tone`'s colour.
 pub(super) fn toned_named_row(

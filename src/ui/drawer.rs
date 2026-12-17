@@ -202,6 +202,7 @@ fn add_rows(
         let icon = row_icon(entry, panel, view);
         let flag = panel.flag(index);
         let value = panel.value(index);
+        let pending = panel.pending(index);
         let trail = match flag {
             Some(_) => Trail::default(),
             None => Trail {
@@ -210,7 +211,7 @@ fn add_rows(
                     // The caret says the row opens a screen rather than acting.
                     _ if entry.opens() => Some(bold::CARET_RIGHT),
                     Entry::Tab(index) if panel.shown_tab() == Some(index) => Some(bold::CHECK),
-                    _ => None,
+                    _ => pending.then_some(panel::PENDING_ICON),
                 },
                 room: match entry {
                     Entry::Tab(_) => CLOSE_ROOM,
@@ -248,6 +249,9 @@ fn add_rows(
         };
         if let Some(on) = flag {
             panel::paint_switch(ui, resp.rect, on, selected);
+            if pending {
+                panel::paint_pending_switch(ui, resp.rect, selected);
+            }
         }
         // A pinned row is in view already, outside the list that would scroll to it.
         if selected && panel.scrolls(index) {

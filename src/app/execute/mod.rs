@@ -14,7 +14,7 @@ use super::{
     UpdateNoticeAction,
 };
 use crate::app::command::ConfirmAction;
-use crate::browser::BrowserCommand;
+use crate::browser::{BrowserCommand, PageValue, PageValues};
 use crate::config::{AppConfig, HomeBookmarksConfig};
 use crate::data::bookmarks::{Filter, Launch};
 use crate::overlay::confirm::Ask;
@@ -141,9 +141,26 @@ impl App {
         let Some(ask) = self.ui.confirm.close() else {
             return;
         };
-        if action == ConfirmAction::Accept {
-            self.run_confirmed(ask, out);
+        match action {
+            ConfirmAction::Accept => self.run_confirmed(ask, out),
+            // Asked once for these values; a change to them asks again.
+            ConfirmAction::Dismiss if matches!(ask, Ask::ReloadPage { .. }) => {
+                self.reload_declined = Some(PageValues::of(&self.config));
+            }
+            ConfirmAction::Dismiss => {}
         }
+    }
+
+    /// Ask to reload the shown page when it runs settings other than those in
+    /// force, unless asked already for these.
+    pub(super) fn ask_reload(&mut self) {
+        let stale = self.browser.stale_page_values();
+        let declined = self.reload_declined.as_ref() == Some(&PageValues::of(&self.config));
+        if stale.is_empty() || declined || self.browser.on_home_page() {
+            return;
+        }
+        let game = self.browser.in_game_mode();
+        self.ui.confirm.open(Ask::ReloadPage { stale, game });
     }
 
     /// Do what an accepted `ask` asked.
@@ -166,6 +183,14 @@ impl App {
                 if let Some(at) = self.ui.hub.bookmarks.position(&id) {
                     self.drop_bookmark(at);
                 }
+            }
+            // A JS preset takes a fresh runtime; the rest, a reload.
+            Ask::ReloadPage { stale, .. } if stale.contains(&PageValue::JsPreset) => {
+                self.reopen_page();
+            }
+            Ask::ReloadPage { .. } => {
+                self.browser
+                    .execute_command(&BrowserCommand::Reload, &self.config);
             }
             Ask::ClearData => self.run_task(Task::ClearData),
             Ask::RestoreDefaults => self.run_task(Task::RestoreDefaults),
@@ -525,7 +550,7 @@ impl App {
             return;
         };
         self.apply_config(config, out);
-        self.browser.reload_for_font_size();
+        self.ask_reload();
         if let Some(store) = bindings {
             self.apply_bindings(store, out);
         }

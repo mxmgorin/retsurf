@@ -3,6 +3,11 @@
 //! the one that leaves it; B leaves it from either. It takes the input over
 //! whatever opened it; [`crate::ui`] draws it as a modal card.
 
+use crate::browser::PageValue;
+
+/// What reloading a game loses.
+const GAME_LOSS: &str = "What the game has not saved is lost.";
+
 /// What a confirmation asks before doing; accepting it runs it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Ask {
@@ -25,6 +30,12 @@ pub enum Ask {
     ClearData,
     /// Settings' Restore defaults.
     RestoreDefaults,
+    /// Reload the shown page into the `stale` values it has yet to take;
+    /// `game` when a game runs in it.
+    ReloadPage {
+        stale: Vec<PageValue>,
+        game: bool,
+    },
 }
 
 impl Ask {
@@ -40,23 +51,31 @@ impl Ask {
             Ask::RemoveBookmark { name, .. } => format!("Remove {name}?"),
             Ask::ClearData => "Clear browsing data?".to_string(),
             Ask::RestoreDefaults => "Restore the default settings?".to_string(),
+            Ask::ReloadPage { .. } => "Reload to apply?".to_string(),
         }
     }
 
     /// A line more on what the answer does, where worth saying.
-    pub fn detail(&self) -> Option<&'static str> {
-        match self {
-            Ask::ClearHistory => Some("Bookmarks stay."),
-            Ask::ClearDownloads => Some("The files stay on disk."),
-            Ask::ReloadGame => Some("What the game has not saved is lost."),
-            Ask::ResetSite { .. } => Some("The global settings apply again."),
-            Ask::RemoveBookmark { .. } => Some("Its tags and settings go with it."),
-            Ask::ClearData => {
-                Some("History, site data, the cache and the open tabs go; bookmarks stay.")
+    pub fn detail(&self) -> Option<String> {
+        let line = match self {
+            Ask::ClearHistory => "Bookmarks stay.",
+            Ask::ClearDownloads => "The files stay on disk.",
+            Ask::ReloadGame => GAME_LOSS,
+            Ask::ResetSite { .. } => "The global settings apply again.",
+            Ask::RemoveBookmark { .. } => "Its tags and settings go with it.",
+            Ask::ClearData => "History, site data, the cache and the open tabs go; bookmarks stay.",
+            Ask::RestoreDefaults => "The settings and controls go back to how they ship.",
+            Ask::ReloadPage { stale, game } => {
+                let names: Vec<&str> = stale.iter().map(|value| value.label()).collect();
+                let names = format!("{}.", names.join(", "));
+                return Some(match game {
+                    true => format!("{names} {GAME_LOSS}"),
+                    false => names,
+                });
             }
-            Ask::RestoreDefaults => Some("The settings and controls go back to how they ship."),
-            Ask::Quit => None,
-        }
+            Ask::Quit => return None,
+        };
+        Some(line.to_string())
     }
 
     /// The verb on the button that does it.
@@ -69,6 +88,23 @@ impl Ask {
             Ask::RemoveBookmark { .. } => "Remove",
             Ask::ClearData => "Clear",
             Ask::RestoreDefaults => "Restore",
+            Ask::ReloadPage { .. } => "Reload",
+        }
+    }
+
+    /// Whether the answer loses something for good.
+    pub fn destructive(&self) -> bool {
+        match self {
+            Ask::ReloadPage { game, .. } => *game,
+            _ => true,
+        }
+    }
+
+    /// The label on the button that leaves it.
+    pub fn cancel(&self) -> &'static str {
+        match self {
+            Ask::ReloadPage { .. } => "Later",
+            _ => "Cancel",
         }
     }
 }

@@ -651,6 +651,11 @@ pub(super) fn add_settings(
                     ) => input_map_name.to_string(),
                     (None, _) => settings.value_str(i),
                 };
+                let pending = settings.pending(i);
+                let value = match pending && flag.is_none() {
+                    true => format!("{value} {}", panel::PENDING_ICON),
+                    false => value,
+                };
                 let steppable = settings.is_steppable(i);
 
                 ui.horizontal(|ui| {
@@ -658,6 +663,9 @@ pub(super) fn add_settings(
                     let resp = setting_row(ui, row_w, selected, label, value);
                     if let Some(on) = flag {
                         panel::paint_switch(ui, resp.rect, on, selected);
+                        if pending {
+                            panel::paint_pending_switch(ui, resp.rect, selected);
+                        }
                     }
                     // Keep the focused row in view — no cursor to drag the bar.
                     if selected {

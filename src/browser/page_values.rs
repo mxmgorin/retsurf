@@ -8,11 +8,24 @@ use crate::config::{AppConfig, PageTheme};
 /// A setting a page takes when it loads.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PageValue {
-    JsPreset,
-    FontSize,
     PageTheme,
+    FontSize,
     UserAgent,
     AdBlocker,
+    JsPreset,
+}
+
+impl PageValue {
+    /// The setting's name, as its quick row reads.
+    pub fn label(self) -> &'static str {
+        match self {
+            PageValue::PageTheme => "Page theme",
+            PageValue::FontSize => "Font size",
+            PageValue::UserAgent => "User agent",
+            PageValue::AdBlocker => "Ad blocker",
+            PageValue::JsPreset => "JS preset",
+        }
+    }
 }
 
 /// A value for every [`PageValue`].
@@ -38,14 +51,15 @@ impl PageValues {
         }
     }
 
-    /// The settings whose value in `in_force` differs from these.
+    /// The settings whose value in `in_force` differs from these, in
+    /// [`PageValue`] order.
     pub fn stale(&self, in_force: &PageValues) -> Vec<PageValue> {
         [
-            (PageValue::JsPreset, self.js_preset != in_force.js_preset),
-            (PageValue::FontSize, self.font_size != in_force.font_size),
             (PageValue::PageTheme, self.theme != in_force.theme),
+            (PageValue::FontSize, self.font_size != in_force.font_size),
             (PageValue::UserAgent, self.user_agent != in_force.user_agent),
             (PageValue::AdBlocker, self.adblock != in_force.adblock),
+            (PageValue::JsPreset, self.js_preset != in_force.js_preset),
         ]
         .into_iter()
         .filter_map(|(value, differs)| differs.then_some(value))

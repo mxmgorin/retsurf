@@ -5,7 +5,7 @@
 use super::{AppUi, OskField, settings};
 use crate::{
     app::command::{AppCommand, SettingsAction},
-    browser::AppBrowser,
+    browser::{AppBrowser, PageValues},
     config::{AppConfig, OskStyle, PadLayout},
     overlay::hints::{Hint, HintLabels},
     overlay::osk::{OskCommand, OskTarget, PadInput, Reading},
@@ -317,11 +317,12 @@ impl AppUi {
     /// Open the settings overlay, seeding its draft from the live config. Like
     /// the Hub it takes over the stick and A, so the other user overlays close.
     #[inline]
-    pub fn settings_open(&mut self, config: &AppConfig) {
+    pub fn settings_open(&mut self, config: &AppConfig, page: Option<PageValues>) {
         self.osk.hide();
         self.hints.hide();
         self.hub.close();
         self.settings.open(config);
+        self.settings.set_page(page);
     }
 
     /// Close the settings overlay, handing back its edited config and bindings

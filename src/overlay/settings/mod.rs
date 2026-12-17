@@ -13,11 +13,10 @@ mod search_engines;
 
 pub use about::{AboutLink, NOTICE, about_info, data_folder};
 pub use controls::RESET_ROWS;
-pub use fields::{
-    Door, Field, JS_PRESET, Kind, PAGE_FONT_SIZE, Task, copy_value, differs, step, value_of,
-};
+pub use fields::{Door, Field, JS_PRESET, Kind, Task, copy_value, differs, step, value_of};
 pub use search_engines::{EngineAction, EngineRow, EngineTitle};
 
+use crate::browser::PageValues;
 use crate::config::AppConfig;
 use crate::event::bindings::{self, Action, GROUPS, SURFACES};
 use inputbind::Store;
@@ -107,6 +106,8 @@ enum Sel {
 /// active section and the focused row. Lives exactly as long as the screen is
 /// open, so nothing here is resident while it is closed.
 struct Draft {
+    /// What the shown page loaded with, while it is known.
+    page: Option<PageValues>,
     /// The config being edited — a clone of the live one taken on [`Settings::open`].
     /// Rows mutate this; the app reads it back on close to save and re-apply.
     config: AppConfig,
@@ -214,6 +215,7 @@ impl Settings {
     pub fn open(&mut self, config: &AppConfig) {
         let bindings = bindings::load_store();
         let mut draft = Box::new(Draft {
+            page: None,
             config: config.clone(),
             section: SettingsSection::Browser,
             selected: Sel::Field(0),
@@ -453,6 +455,25 @@ impl Settings {
             Kind::Text { get_mut, .. } => Some(get_mut(&mut draft.config)),
             _ => None,
         }
+    }
+
+    /// Note what the shown page loaded with, for [`Self::pending`].
+    pub fn set_page(&mut self, page: Option<PageValues>) {
+        if let Some(draft) = self.draft_mut() {
+            draft.page = page;
+        }
+    }
+
+    /// Whether config row `i` holds a page setting the shown page has yet to
+    /// load with.
+    pub fn pending(&self, i: usize) -> bool {
+        let Some(draft) = self.draft() else {
+            return false;
+        };
+        let (Some(page), Some(value)) = (&draft.page, fields::FIELDS[i].on_load) else {
+            return false;
+        };
+        page.stale(&PageValues::of(&draft.config)).contains(&value)
     }
 
     /// The task of the focused row, when it is an action row.

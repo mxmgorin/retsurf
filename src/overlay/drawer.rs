@@ -266,9 +266,6 @@ const ACCESS_MORE: Layout = &[&[
     Slot::Row(Entry::Settings),
     Slot::Row(Entry::Quit),
 ]];
-/// Put before the JS preset or font size row's value while A would reopen the
-/// page.
-const REOPEN_HINT: &str = "Reopen: ";
 
 const QUICK_TABS: Layout = &[
     &[Slot::Row(Entry::Run(Action::Address))],
@@ -404,8 +401,6 @@ pub enum Press {
     Show,
     /// Opens a tab; the row shows no label to say so.
     NewTab,
-    /// Reopens the page under the value the row shows.
-    Reopen,
 }
 
 impl Press {
@@ -419,7 +414,6 @@ impl Press {
             Press::Type => "type",
             Press::Show => "switch",
             Press::NewTab => "new tab",
-            Press::Reopen => "reopen",
         }
     }
 }
@@ -643,8 +637,9 @@ pub struct Drawers {
     shown_tab: Option<usize>,
     /// What the shown page loaded with, while it is known.
     page: Option<PageValues>,
-    /// The row whose A reopens the page, while one would.
-    reopen: Option<usize>,
+    /// The page settings the shown page loaded with another value of than
+    /// the one in force.
+    stale: Vec<PageValue>,
 }
 
 impl Drawers {
@@ -667,7 +662,7 @@ impl Drawers {
             bookmark: None,
             shown_tab: None,
             page: None,
-            reopen: None,
+            stale: Vec::new(),
         }
     }
 
@@ -769,7 +764,6 @@ impl Drawers {
         self.over = over;
         self.bookmark = None;
         self.page = None;
-        self.reopen = None;
         self.selected = 0;
         self.global = None;
         self.shown_tab = None;
@@ -852,7 +846,10 @@ impl Drawers {
     /// Re-read the quick rows' values from `config`; values from
     /// [`Self::set_value`] stay.
     pub fn refresh(&mut self, config: &AppConfig) {
-        self.reopen = None;
+        self.stale = self
+            .page
+            .as_ref()
+            .map_or_else(Vec::new, |page| page.stale(&PageValues::of(config)));
         for at in 0..self.rows.len() {
             let entry = self.rows[at].entry;
             let global = self.global.as_ref();
@@ -868,11 +865,7 @@ impl Drawers {
                 continue;
             };
             let kind = &Settings::fields()[i].kind;
-            let mut value = settings::value_of(kind, config);
-            if self.wants_reopen(entry, config) {
-                value.insert_str(0, REOPEN_HINT);
-                self.reopen = Some(at);
-            }
+            let value = settings::value_of(kind, config);
             let row = &mut self.rows[at];
             row.value = value;
             if let Kind::Bool { get, .. } = kind {
@@ -917,18 +910,15 @@ impl Drawers {
         }
     }
 
-    /// Whether `row` is the JS preset or font size row set to another value
-    /// than the page opened with, which A then reopens it in.
-    pub fn wants_reopen(&self, row: Entry, config: &AppConfig) -> bool {
-        let (Entry::Quick(i), Some(page)) = (row, &self.page) else {
+    /// Whether the row at `index` holds a page setting the shown page has yet
+    /// to load with.
+    pub fn pending(&self, index: usize) -> bool {
+        let Some(Entry::Quick(i)) = self.rows.get(index).map(|row| row.entry) else {
             return false;
         };
-        let stale = page.stale(&PageValues::of(config));
-        match Settings::fields()[i].label {
-            settings::JS_PRESET => stale.contains(&PageValue::JsPreset),
-            settings::PAGE_FONT_SIZE => stale.contains(&PageValue::FontSize),
-            _ => false,
-        }
+        Settings::fields()[i]
+            .on_load
+            .is_some_and(|value| self.stale.contains(&value))
     }
 
     /// The bookmark the options rows are open on.
@@ -1118,11 +1108,7 @@ impl Drawers {
 
     /// What A does on the focused row.
     pub fn press(&self) -> Press {
-        let row = self.row();
-        match row {
-            _ if self.reopen == Some(self.selected) => Press::Reopen,
-            _ => row.press(),
-        }
+        self.row().press()
     }
 }
 
@@ -1848,7 +1834,8 @@ mod tests {
             ..Opening::bare(Drawer::QuickAccess, Over::Tab(TabMode::Page))
         };
         panel.open(&page, &config);
-        assert_eq!(press_on(&mut panel, "Font size"), Press::Reopen);
+        assert_eq!(press_on(&mut panel, "Font size"), Press::Next);
+        assert!(panel.pending(panel.selected()));
         let mut panel = open(TabMode::Game);
         assert_eq!(press_on(&mut panel, "JS preset"), Press::Next);
         // The game opened under another preset than the one in force.
@@ -1861,7 +1848,8 @@ mod tests {
             ..Opening::bare(Drawer::QuickAccess, Over::Tab(TabMode::Game))
         };
         panel.open(&game, &config);
-        assert_eq!(press_on(&mut panel, "JS preset"), Press::Reopen);
+        assert_eq!(press_on(&mut panel, "JS preset"), Press::Next);
+        assert!(panel.pending(panel.selected()));
         assert_eq!(press_on(&mut panel, "Input map"), Press::Open);
         assert_eq!(press_on(&mut panel, "Reload"), Press::Select);
     }

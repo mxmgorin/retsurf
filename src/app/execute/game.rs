@@ -28,11 +28,17 @@ impl App {
             .game_mut(&self.config.game_mode.input_map)
     }
 
+    /// Close the drawer back to the page, asking to reload what it changed.
+    pub(in crate::app) fn close_drawer(&mut self) {
+        self.ui.drawers.close();
+        self.ask_reload();
+    }
+
     /// Open `drawer`, or close it when it is up; with the other drawer up, swap.
     fn toggle_drawer(&mut self, drawer: Drawer) {
-        let panel = &mut self.ui.drawers;
+        let panel = &self.ui.drawers;
         if panel.visible && panel.drawer() == drawer {
-            panel.close();
+            self.close_drawer();
             return;
         }
         // Showing another tab would leave the game.
@@ -125,7 +131,8 @@ impl App {
     pub(super) fn open_settings(&mut self, section: Option<SettingsSection>) {
         let (_, name) = self.game_mode().live();
         self.ui.set_input_map_name(name);
-        self.ui.settings_open(&self.config);
+        self.ui
+            .settings_open(&self.config, self.browser.page_values());
         if let Some(section) = section {
             self.ui.settings.set_section(section);
         }
@@ -142,7 +149,7 @@ impl App {
     pub(super) fn drawer_action(&mut self, action: &DrawerAction, out: &mut Vec<AppCommand>) {
         match action {
             DrawerAction::Toggle(drawer) => self.toggle_drawer(*drawer),
-            DrawerAction::Close => self.ui.drawers.close(),
+            DrawerAction::Close => self.close_drawer(),
             DrawerAction::Activate => self.drawer_activate(out),
             // Rows with a value step; the rest act on A alone.
             DrawerAction::Adjust(dx) => match self.ui.drawers.row() {
@@ -223,14 +230,6 @@ impl App {
             Entry::NewTab => {
                 self.ui.drawers.close();
                 self.new_tab();
-            }
-            Entry::Quick(field) if self.ui.drawers.wants_reopen(row, &self.config) => {
-                self.ui.drawers.close();
-                // A reload reads the font size; a JS preset needs a fresh runtime.
-                match Settings::fields()[field].label {
-                    settings::PAGE_FONT_SIZE => self.browser.reload_for_font_size(),
-                    _ => self.reopen_page(),
-                }
             }
             Entry::Quick(field) => self.step_quick(field, 1, out),
             Entry::InputMap => {
