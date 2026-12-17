@@ -2,7 +2,9 @@
 //! shown, and Quick Tabs, the open tabs. A drawer lists tables of rows; a row
 //! with nothing to do over what is shown drops out, and so does a section left
 //! empty. Quick Access holds every section's rows in one list and shows one
-//! section at a time. Quick rows are [`crate::overlay::settings`] rows flagged
+//! section at a time. Each drawer ends in its foot: actions on the whole
+//! drawer, side by side on one line under whichever section is shown, after
+//! every section's rows. Quick rows are [`crate::overlay::settings`] rows flagged
 //! `quick`, applied as they step. [`crate::app`] drives the drawers and
 //! [`crate::ui`] renders them.
 
@@ -26,6 +28,14 @@ impl Drawer {
         match self {
             Drawer::QuickAccess => "Quick Access",
             Drawer::QuickTabs => "Quick Tabs",
+        }
+    }
+
+    /// Its foot's rows, left to right.
+    fn foot(self) -> &'static [Entry] {
+        match self {
+            Drawer::QuickAccess => &[Entry::Settings, Entry::Quit],
+            Drawer::QuickTabs => &[Entry::AllTabs, Entry::NewTab],
         }
     }
 }
@@ -133,7 +143,7 @@ pub enum AccessSection {
     Bookmark,
     /// How Home shows its bookmarks.
     Home,
-    /// The Hub's sections, Settings and the way out of retsurf.
+    /// The Hub's sections.
     More,
 }
 
@@ -265,15 +275,9 @@ const ACCESS_MORE: Layout = &[&[
     Slot::Row(Entry::List(Section::Bookmarks)),
     Slot::Row(Entry::List(Section::History)),
     Slot::Row(Entry::List(Section::Downloads)),
-    Slot::Row(Entry::Settings),
-    Slot::Row(Entry::Quit),
 ]];
 
-const QUICK_TABS: Layout = &[
-    &[Slot::Row(Entry::Run(Action::Address))],
-    &[Slot::Tabs],
-    &[Slot::Row(Entry::AllTabs), Slot::Row(Entry::NewTab)],
-];
+const QUICK_TABS: Layout = &[&[Slot::Row(Entry::Run(Action::Address))], &[Slot::Tabs]];
 
 /// A bookmark's options; the moves show only where the order is the manual one.
 const OPTIONS: &[Slot] = &[
@@ -337,6 +341,7 @@ impl Entry {
     /// What A does on the row, unarmed.
     fn press(self) -> Press {
         match self {
+            Entry::Settings => Press::Settings,
             _ if self.opens() => Press::Open,
             Entry::Quick(i) if matches!(Settings::fields()[i].kind, Kind::Bool { .. }) => {
                 Press::Toggle
@@ -348,6 +353,7 @@ impl Entry {
             Entry::Tab(_) => Press::Show,
             Entry::NewTab => Press::NewTab,
             Entry::AllTabs => Press::AllTabs,
+            Entry::Quit => Press::Quit,
             _ => Press::Select,
         }
     }
@@ -407,6 +413,10 @@ pub enum Press {
     NewTab,
     /// Shows every open tab; the row shows no label to say so.
     AllTabs,
+    /// Opens the settings; the row shows no label to say so.
+    Settings,
+    /// Closes retsurf; the row shows no label to say so.
+    Quit,
 }
 
 impl Press {
@@ -421,6 +431,8 @@ impl Press {
             Press::Show => "switch",
             Press::NewTab => "new tab",
             Press::AllTabs => "all tabs",
+            Press::Settings => "settings",
+            Press::Quit => "quit",
         }
     }
 }
@@ -619,7 +631,7 @@ pub struct Drawers {
     rows: Vec<Row>,
     /// How many rows at the list's top stay put while the rest scroll.
     pinned: usize,
-    /// How many rows at the list's foot stay put while the rest scroll.
+    /// How many rows the foot holds.
     foot: usize,
     /// The sections in the section bar's order, each with where its rows
     /// start; none on a drawer without them.
@@ -709,17 +721,14 @@ impl Drawers {
                 }
             }
         }
-        // Quick Tabs keeps its first run, the address, in reach above its tabs
-        // and its last, the new tab, below them.
+        // Quick Tabs keeps its first run, the address, in reach above its tabs.
         let runs = match drawer {
             Drawer::QuickTabs => listings.first().map(|(_, groups)| groups.as_slice()),
             Drawer::QuickAccess => None,
         };
         let pinned = runs.and_then(<[_]>::first).map_or(0, Vec::len);
-        let foot = runs.and_then(<[_]>::last).map_or(0, Vec::len);
-        self.lay_out(drawer, over, listings);
+        self.lay_out(drawer, over, opening.launched, listings);
         self.pinned = pinned;
-        self.foot = foot;
         self.global = site.map(|site| site.global.clone());
         self.set_overrides(site.map_or(0, |site| site.overrides));
         let launched = site.filter(|_| opening.launched).map(|site| site.name);
@@ -753,9 +762,10 @@ impl Drawers {
         self.refresh(config);
     }
 
-    /// Show `listings` as `drawer` over `over`, a section without rows dropping
-    /// out, on the section last shown there; no values yet.
-    fn lay_out(&mut self, drawer: Drawer, over: Over, listings: Vec<Listing>) {
+    /// Show `listings` as `drawer` over `over`, a bookmark `launched` or not,
+    /// then its foot; a section without rows drops out. Opens on the section
+    /// last shown there; no values yet.
+    fn lay_out(&mut self, drawer: Drawer, over: Over, launched: bool, listings: Vec<Listing>) {
         let mut rows = Vec::new();
         let mut sections = Vec::new();
         for (section, groups) in listings {
@@ -764,6 +774,16 @@ impl Drawers {
             if let Some(section) = section.filter(|_| rows.len() > start) {
                 sections.push((section, start));
             }
+        }
+        let foot = rows.len();
+        let entries = drawer.foot().iter().copied();
+        rows.extend(
+            entries
+                .filter(|entry| entry.applies(over, launched))
+                .map(Row::new),
+        );
+        if let Some(row) = rows.get_mut(foot) {
+            row.rule_above = foot > 0;
         }
         self.visible = true;
         self.saved = false;
@@ -774,9 +794,9 @@ impl Drawers {
         self.selected = 0;
         self.global = None;
         self.shown_tab = None;
+        self.foot = rows.len() - foot;
         self.rows = rows;
         self.pinned = 0;
-        self.foot = 0;
         self.sections = sections;
         self.section = 0;
         let last = *self.last_section();
@@ -801,6 +821,7 @@ impl Drawers {
         self.lay_out(
             Drawer::QuickAccess,
             Over::Home,
+            launched.is_some(),
             options.into_iter().chain(listings).collect(),
         );
         // The tile's rows are what the drawer opened for.
@@ -976,13 +997,15 @@ impl Drawers {
     /// way round. The foot's rows share a line, entered on its last: the main
     /// action sits at the trailing edge.
     pub fn move_sel(&mut self, dy: i32) {
-        let list = self.list();
-        let foot = list.end - self.foot;
-        let lines = list.len() - self.foot.saturating_sub(1);
-        let line = self.selected.min(foot) - list.start;
+        let (list, foot) = (self.list(), self.foot());
+        let lines = list.len() + usize::from(!foot.is_empty());
+        let line = match foot.contains(&self.selected) {
+            true => list.len(),
+            false => self.selected - list.start,
+        };
         let to = crate::data::list::wrap(line, dy, lines);
-        self.selected = match self.foot > 0 && to + 1 == lines {
-            true => list.end - 1,
+        self.selected = match to == list.len() {
+            true => foot.end - 1,
             false => list.start + to,
         };
     }
@@ -990,20 +1013,23 @@ impl Drawers {
     /// Move the highlight `dx` rows along the foot's line, past either end to
     /// the other; returns whether it was on that line.
     pub fn move_across(&mut self, dx: i32) -> bool {
-        let foot = self.list().end - self.foot;
-        if self.selected < foot {
+        let foot = self.foot();
+        if !foot.contains(&self.selected) {
             return false;
         }
-        self.selected = foot + crate::data::list::wrap(self.selected - foot, dx, self.foot);
+        self.selected =
+            foot.start + crate::data::list::wrap(self.selected - foot.start, dx, foot.len());
         true
     }
 
-    /// The rows the list shows: the shown section's, else all of them.
+    /// The rows the list shows: the shown section's, else all of them; never
+    /// the foot's.
     pub fn list(&self) -> std::ops::Range<usize> {
+        let end = self.foot().start;
         let start = |at: usize| self.sections.get(at).map(|&(_, start)| start);
         match start(self.section) {
-            Some(from) => from..start(self.section + 1).unwrap_or(self.rows.len()),
-            None => 0..self.rows.len(),
+            Some(from) => from..start(self.section + 1).unwrap_or(end),
+            None => 0..end,
         }
     }
 
@@ -1062,7 +1088,11 @@ impl Drawers {
     /// Highlight row `index`, showing its section.
     pub fn select(&mut self, index: usize) {
         if index < self.rows.len() && index != self.selected {
-            let section = self.sections.iter().rposition(|&(_, from)| from <= index);
+            // The foot shows under every section.
+            let section = match self.foot().contains(&index) {
+                true => None,
+                false => self.sections.iter().rposition(|&(_, from)| from <= index),
+            };
             if let Some(at) = section.filter(|&at| at != self.section) {
                 self.show_section(at);
                 self.remember_section();
@@ -1076,15 +1106,15 @@ impl Drawers {
         self.pinned
     }
 
-    /// How many rows at the list's foot stay put while the rest scroll.
-    pub fn foot(&self) -> usize {
-        self.foot
+    /// The foot's rows, which stay put under the list.
+    pub fn foot(&self) -> std::ops::Range<usize> {
+        self.rows.len() - self.foot..self.rows.len()
     }
 
     /// Whether row `index` is in the part of the list that scrolls.
     pub fn scrolls(&self, index: usize) -> bool {
         let list = self.list();
-        (list.start + self.pinned..list.end - self.foot).contains(&index)
+        (list.start + self.pinned..list.end).contains(&index)
     }
 
     pub fn selected(&self) -> usize {
@@ -1186,24 +1216,25 @@ mod tests {
         let mut panel = open(TabMode::Game);
         assert_eq!(panel.row(), Entry::Reload);
         assert_eq!(panel.label(1), "On-screen keyboard");
-        panel.move_sel(-1);
+        // The foot's line comes between the section's last row and its first.
+        panel.move_sel(-2);
         assert_eq!(panel.row(), Entry::Run(Action::Bookmark));
-        panel.move_sel(1);
+        panel.move_sel(2);
         assert_eq!(panel.row(), Entry::Reload);
         let mut panel = open(TabMode::Page);
         assert_eq!(panel.row(), Entry::Run(Action::Home));
-        panel.move_sel(-1);
+        panel.move_sel(-2);
         assert_eq!(panel.row(), Entry::Run(Action::Bookmark));
     }
 
-    /// Over a page: what acts on it, what sets it, Game Mode and the rest of
-    /// retsurf; over a game the page's settings drop out and More keeps what
-    /// leaves the game where it is. No rule parts a section.
+    /// Over a page: what acts on it, what sets it, Game Mode and the Hub's
+    /// lists; over a game the page's settings and the lists drop out. No rule
+    /// parts a section, only the foot.
     #[test]
     fn each_section_lists_its_rows() {
         let shown = |mode: TabMode| {
             let mut panel = open(mode);
-            assert!(rules_of(&panel).is_empty(), "{mode:?}");
+            assert_eq!(rules_of(&panel), [panel.foot().start], "{mode:?}");
             let sections: Vec<AccessSection> = panel.sections().collect();
             let mut lists = Vec::new();
             for section in sections {
@@ -1248,14 +1279,7 @@ mod tests {
                 ),
                 (
                     AccessSection::More,
-                    rows(&[
-                        "Tabs",
-                        "Bookmarks",
-                        "History",
-                        "Downloads",
-                        "Settings",
-                        "Quit"
-                    ])
+                    rows(&["Tabs", "Bookmarks", "History", "Downloads"])
                 ),
             ]
         );
@@ -1277,7 +1301,6 @@ mod tests {
                         "Input map"
                     ])
                 ),
-                (AccessSection::More, rows(&["Settings", "Quit"])),
             ]
         );
     }
@@ -1300,7 +1323,7 @@ mod tests {
         assert_eq!(panel.row(), Entry::Run(Action::Reader));
         panel.switch_section(1);
         assert_eq!(panel.row(), Entry::Enter);
-        panel.move_sel(-1);
+        panel.move_sel(-2);
         assert_eq!(panel.row(), Entry::InputMap);
         panel.open(&game, &config);
         assert_eq!(panel.section(), Some(AccessSection::Page));
@@ -1322,7 +1345,7 @@ mod tests {
         );
         panel.switch_section(1);
         assert_eq!(panel.section(), None);
-        assert_eq!(panel.list(), 0..panel.rows().len());
+        assert_eq!(panel.list(), 0..panel.foot().start);
         // Over Home a tile's rows come first whatever was shown last.
         panel.open_home(None, None, &config);
         assert_eq!(panel.section(), Some(AccessSection::Home));
@@ -1658,7 +1681,7 @@ mod tests {
             AccessSection::More,
         ];
         assert_eq!(panel.sections().collect::<Vec<_>>(), sections);
-        assert!(rules_of(&panel).is_empty());
+        assert_eq!(rules_of(&panel), [panel.foot().start]);
         panel.open_home(None, None, &AppConfig::default());
         assert_eq!(panel.sections().collect::<Vec<_>>(), sections[1..]);
     }
@@ -1802,7 +1825,7 @@ mod tests {
             &AppConfig::default(),
         );
         assert_eq!(listed(&panel), (0..tabs.len()).collect::<Vec<_>>());
-        assert_eq!((panel.pinned(), panel.foot()), (1, 2));
+        assert_eq!((panel.pinned(), panel.foot().len()), (1, 2));
         assert_eq!(entries_of(&panel).last(), Some(&Entry::NewTab));
         assert!(!panel.scrolls(entries_of(&panel).len() - 1));
         assert_eq!(panel.row(), Entry::Tab(shown));
@@ -1839,11 +1862,47 @@ mod tests {
         );
         assert!(!entries_of(&panel).contains(&address));
         assert_eq!(listed(&panel), (0..tabs.len()).collect::<Vec<_>>());
-        assert_eq!((panel.pinned(), panel.foot(), panel.label(0)), (0, 2, "A"));
         assert_eq!(
-            (open(TabMode::Page).pinned(), open(TabMode::Page).foot()),
-            (0, 0)
+            (panel.pinned(), panel.foot().len(), panel.label(0)),
+            (0, 2, "A")
         );
+    }
+
+    /// Quick Access ends in Settings and Quit under every section, on one line
+    /// as Quick Tabs' foot: a step past either end enters it on Quit,
+    /// Left/Right cross it, and focusing it keeps the section shown.
+    #[test]
+    fn quick_access_keeps_its_foot_under_every_section() {
+        let foot = |panel: &Drawers| -> Vec<Entry> {
+            panel.foot().map(|at| panel.rows()[at].entry).collect()
+        };
+        let mut panel = Drawers::new();
+        panel.open_home(Some(tile(true, false)), None, &AppConfig::default());
+        assert_eq!(foot(&panel), [Entry::Settings, Entry::Quit]);
+        for mode in [TabMode::Page, TabMode::Game] {
+            let mut panel = open(mode);
+            assert_eq!(foot(&panel), [Entry::Settings, Entry::Quit], "{mode:?}");
+            assert_eq!(panel.pinned(), 0);
+            for section in panel.sections().collect::<Vec<_>>() {
+                panel.set_section(section);
+                assert!(panel.list().all(|at| !panel.foot().contains(&at)));
+            }
+        }
+        let mut panel = open(TabMode::Page);
+        panel.set_section(AccessSection::View);
+        panel.move_sel(-1);
+        assert_eq!((panel.row(), panel.press().verb()), (Entry::Quit, "quit"));
+        assert!(panel.move_across(1));
+        assert_eq!(
+            (panel.row(), panel.press().verb()),
+            (Entry::Settings, "settings")
+        );
+        assert_eq!(panel.section(), Some(AccessSection::View));
+        assert!(!panel.scrolls(panel.selected()));
+        panel.move_sel(1);
+        assert_eq!(panel.row(), Entry::Run(Action::Reader));
+        panel.select(panel.foot().end - 1);
+        assert_eq!(panel.section(), Some(AccessSection::View));
     }
 
     /// What the footer says A does follows the focused row and its state.

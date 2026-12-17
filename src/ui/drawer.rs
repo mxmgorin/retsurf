@@ -126,13 +126,13 @@ pub(in crate::ui) fn add_drawer(
                         foreground_color: true,
                         ..egui::style::ScrollStyle::thin()
                     };
-                    let foot = range.end - panel.foot()..range.end;
+                    let foot = panel.foot();
                     // The foot's rows share one line, with the row gap over it.
                     let foot_h = match panel.rows().get(foot.start).filter(|_| !foot.is_empty()) {
                         None => 0.0,
                         Some(row) => ROW_GAP + runs_h(std::slice::from_ref(row)),
                     };
-                    let list_h = runs_h(&list[..list.len() - foot.len()]) + foot_h;
+                    let list_h = runs_h(list) + foot_h;
                     // Last frame's height: the footer is laid out after the list.
                     let footer_h = match button_hints {
                         true => ui
@@ -164,7 +164,7 @@ pub(in crate::ui) fn add_drawer(
                         .auto_shrink([false; 2])
                         .max_height(scroll_h.max(0.0))
                         .show(ui, |ui| {
-                            add_rows(ui, row_w, pinned.end..foot.start, panel, view, commands)
+                            add_rows(ui, row_w, pinned.end..range.end, panel, view, commands)
                         });
                     if !foot.is_empty() && panel.rows()[foot.start].rule_above {
                         panel::divider(ui, row_w);

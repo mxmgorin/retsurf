@@ -199,9 +199,8 @@ impl App {
             self.close_tab_at(index);
             self.open_drawer(Drawer::QuickTabs);
             let panel = &mut self.ui.drawers;
-            let tabs_end = panel.list().end - panel.foot();
             // The last tab closed, the one above it takes its place.
-            panel.select(at.min(tabs_end.saturating_sub(1)));
+            panel.select(at.min(panel.list().end.saturating_sub(1)));
             return;
         }
         let Some(global) = self.global_config().filter(|_| own) else {
