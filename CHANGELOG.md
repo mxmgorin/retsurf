@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Tabs and the Hub's tab list: New tab is a + button pinned under the tabs
 - Quick Tabs: beside +, the tab count opens the Hub's tab list; Left / Right move between the two
 - Quick Access: Settings and Quit are buttons under every section, as + is in Quick Tabs; Left / Right move between the two
+- Quick Access sections: Page is Tab, View is Page, More is Hub
 - The Hub's lists and tab grid wrap: Up from the top reaches the bottom row
 - History and Downloads: Clear all and Clear finished sit centred under the list
 - Page theme, Font size, User agent, Ad blocker and JS preset apply on a reload: a changed row wears ↻ in Quick Access and Settings, and closing either asks to reload, Later leaving them for the page's next load

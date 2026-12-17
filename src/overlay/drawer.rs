@@ -133,10 +133,10 @@ impl Modes {
 /// A section of Quick Access: the rows its list shows.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AccessSection {
-    /// What acts on the page, and the way out of a launched bookmark.
+    /// What acts on the shown tab, and the way out of a launched bookmark.
+    Tab,
+    /// How the page shows and loads; not over a game.
     Page,
-    /// How the page shows; not over a game.
-    View,
     /// The way in or out of Game Mode, then what sets the mode.
     Game,
     /// A Home tile's options.
@@ -144,40 +144,40 @@ pub enum AccessSection {
     /// How Home shows its bookmarks.
     Home,
     /// The Hub's sections.
-    More,
+    Hub,
 }
 
 /// Quick Access's sections over a tab, in the section bar's order.
 const OVER_TAB: &[AccessSection] = &[
+    AccessSection::Tab,
     AccessSection::Page,
-    AccessSection::View,
     AccessSection::Game,
-    AccessSection::More,
+    AccessSection::Hub,
 ];
 
 /// Its sections over Home, in the section bar's order, after a focused tile's.
-const OVER_HOME: &[AccessSection] = &[AccessSection::Home, AccessSection::More];
+const OVER_HOME: &[AccessSection] = &[AccessSection::Home, AccessSection::Hub];
 
 impl AccessSection {
     pub fn label(self) -> &'static str {
         match self {
+            AccessSection::Tab => "Tab",
             AccessSection::Page => "Page",
-            AccessSection::View => "View",
             AccessSection::Game => "Game",
             AccessSection::Bookmark => "Bookmark",
             AccessSection::Home => "Home",
-            AccessSection::More => "More",
+            AccessSection::Hub => "Hub",
         }
     }
 
     fn layout(self) -> Layout {
         match self {
+            AccessSection::Tab => ACCESS_TAB,
             AccessSection::Page => ACCESS_PAGE,
-            AccessSection::View => ACCESS_VIEW,
             AccessSection::Game => ACCESS_GAME,
             AccessSection::Bookmark => &[OPTIONS],
             AccessSection::Home => ACCESS_HOME,
-            AccessSection::More => ACCESS_MORE,
+            AccessSection::Hub => ACCESS_HUB,
         }
     }
 }
@@ -236,7 +236,7 @@ enum Slot {
 /// A drawer's table: runs of slots, a rule drawn between one and the next.
 type Layout = &'static [&'static [Slot]];
 
-const ACCESS_PAGE: Layout = &[&[
+const ACCESS_TAB: Layout = &[&[
     Slot::Row(Entry::Run(Action::Home)),
     Slot::Row(Entry::Back),
     Slot::Row(Entry::Forward),
@@ -246,7 +246,7 @@ const ACCESS_PAGE: Layout = &[&[
     Slot::Row(Entry::Leave),
 ]];
 
-const ACCESS_VIEW: Layout = &[&[
+const ACCESS_PAGE: Layout = &[&[
     Slot::Row(Entry::Run(Action::Reader)),
     Slot::Quick("Page theme"),
     Slot::Quick("Zoom"),
@@ -270,7 +270,7 @@ const ACCESS_GAME: Layout = &[&[
 
 const ACCESS_HOME: Layout = &[&[Slot::QuickRows(Modes::Home), Slot::Row(Entry::Leave)]];
 
-const ACCESS_MORE: Layout = &[&[
+const ACCESS_HUB: Layout = &[&[
     Slot::Row(Entry::List(Section::Tabs)),
     Slot::Row(Entry::List(Section::Bookmarks)),
     Slot::Row(Entry::List(Section::History)),
@@ -673,8 +673,8 @@ impl Drawers {
             sections: Vec::new(),
             section: 0,
             over: Over::Home,
-            page_section: AccessSection::Page,
-            game_section: AccessSection::Page,
+            page_section: AccessSection::Tab,
+            game_section: AccessSection::Tab,
             home_section: AccessSection::Home,
             global: None,
             selected: 0,
@@ -709,7 +709,7 @@ impl Drawers {
             let settings = listings
                 .iter_mut()
                 .filter(|(_, groups)| groups.iter().any(|group| !group.is_empty()))
-                .find(|(section, _)| *section != Some(AccessSection::Page))
+                .find(|(section, _)| *section != Some(AccessSection::Tab))
                 .and_then(|(_, groups)| groups.last_mut());
             if let Some(settings) = settings {
                 // Over a game stepping it would rerun the tab, a second way out.
@@ -1252,11 +1252,11 @@ mod tests {
             shown(TabMode::Page),
             [
                 (
-                    AccessSection::Page,
+                    AccessSection::Tab,
                     rows(&["Home", "Back", "Forward", "Reload", "Bookmark"])
                 ),
                 (
-                    AccessSection::View,
+                    AccessSection::Page,
                     rows(&[
                         "Reader view",
                         "Page theme",
@@ -1278,7 +1278,7 @@ mod tests {
                     ])
                 ),
                 (
-                    AccessSection::More,
+                    AccessSection::Hub,
                     rows(&["Tabs", "Bookmarks", "History", "Downloads"])
                 ),
             ]
@@ -1287,7 +1287,7 @@ mod tests {
             shown(TabMode::Game),
             [
                 (
-                    AccessSection::Page,
+                    AccessSection::Tab,
                     rows(&["Reload", "On-screen keyboard", "Bookmark"])
                 ),
                 (
@@ -1315,26 +1315,26 @@ mod tests {
         let game = Opening::bare(Drawer::QuickAccess, Over::Tab(TabMode::Game));
         let mut panel = Drawers::new();
         panel.open(&page, &config);
-        assert_eq!(panel.section(), Some(AccessSection::Page));
+        assert_eq!(panel.section(), Some(AccessSection::Tab));
         panel.switch_section(-1);
-        assert_eq!(panel.section(), Some(AccessSection::More));
+        assert_eq!(panel.section(), Some(AccessSection::Hub));
         panel.switch_section(2);
-        assert_eq!(panel.section(), Some(AccessSection::View));
+        assert_eq!(panel.section(), Some(AccessSection::Page));
         assert_eq!(panel.row(), Entry::Run(Action::Reader));
         panel.switch_section(1);
         assert_eq!(panel.row(), Entry::Enter);
         panel.move_sel(-2);
         assert_eq!(panel.row(), Entry::InputMap);
         panel.open(&game, &config);
-        assert_eq!(panel.section(), Some(AccessSection::Page));
+        assert_eq!(panel.section(), Some(AccessSection::Tab));
         panel.set_section(AccessSection::Game);
         assert_eq!(panel.row(), Entry::Exit);
-        panel.set_section(AccessSection::Page);
+        panel.set_section(AccessSection::Tab);
         panel.open(&page, &config);
         assert_eq!(panel.section(), Some(AccessSection::Game));
         assert_eq!(panel.row(), Entry::Enter);
         panel.open(&game, &config);
-        assert_eq!(panel.section(), Some(AccessSection::Page));
+        assert_eq!(panel.section(), Some(AccessSection::Tab));
         // Focusing a row elsewhere shows its section.
         panel.select_entry(Entry::InputMap);
         assert_eq!(panel.section(), Some(AccessSection::Game));
@@ -1349,11 +1349,11 @@ mod tests {
         // Over Home a tile's rows come first whatever was shown last.
         panel.open_home(None, None, &config);
         assert_eq!(panel.section(), Some(AccessSection::Home));
-        panel.set_section(AccessSection::More);
+        panel.set_section(AccessSection::Hub);
         panel.open_home(Some(tile(true, false)), None, &config);
         assert_eq!(panel.section(), Some(AccessSection::Bookmark));
         panel.open_home(None, None, &config);
-        assert_eq!(panel.section(), Some(AccessSection::More));
+        assert_eq!(panel.section(), Some(AccessSection::Hub));
     }
 
     #[test]
@@ -1397,7 +1397,7 @@ mod tests {
     }
 
     /// Home has no page to act on: its section is its own settings, and
-    /// More goes everywhere a page's does.
+    /// Hub goes everywhere a page's does.
     #[test]
     fn home_lists_its_quick_rows_and_retsurfs() {
         let mut panel = Drawers::new();
@@ -1406,9 +1406,9 @@ mod tests {
         assert!(home.iter().all(|row| matches!(row, Entry::Quick(_))));
         assert!(home.iter().any(|row| row.label() == "Sort"));
         assert!(!home.iter().any(|row| row.label() == "Page theme"));
-        panel.set_section(AccessSection::More);
+        panel.set_section(AccessSection::Hub);
         let mut page = open(TabMode::Page);
-        page.set_section(AccessSection::More);
+        page.set_section(AccessSection::Hub);
         assert_eq!(listed(&panel), listed(&page));
         assert_eq!(
             entries(Drawer::QuickTabs, Over::Home, false),
@@ -1436,7 +1436,7 @@ mod tests {
     }
 
     #[test]
-    fn a_launched_bookmark_ends_the_page_section_in_its_way_out() {
+    fn a_launched_bookmark_ends_the_tab_section_in_its_way_out() {
         let game = entries(Drawer::QuickAccess, Over::Tab(TabMode::Game), true);
         assert!(game.contains(&Entry::Leave) && !game.contains(&Entry::Exit));
         let mut app = Drawers::new();
@@ -1447,7 +1447,7 @@ mod tests {
             },
             &AppConfig::default(),
         );
-        assert_eq!(app.section(), Some(AccessSection::Page));
+        assert_eq!(app.section(), Some(AccessSection::Tab));
         assert_eq!(listed(&app).last(), Some(&Entry::Leave.label()));
         let quick_tabs = entries(Drawer::QuickTabs, Over::Tab(TabMode::Page), true);
         assert!(!quick_tabs.contains(&Entry::Leave));
@@ -1521,7 +1521,7 @@ mod tests {
     fn a_site_keeps_the_tabs_rows_in_place() {
         let config = AppConfig::default();
         let tabs = [
-            (TabMode::Page, false, AccessSection::View),
+            (TabMode::Page, false, AccessSection::Page),
             (TabMode::Game, true, AccessSection::Game),
         ];
         for (mode, launched, settings) in tabs {
@@ -1667,7 +1667,7 @@ mod tests {
     }
 
     /// Over Home a focused tile's rows are a section of their own, shown
-    /// first, before Home's and More; without a tile it drops out.
+    /// first, before Home's and Hub; without a tile it drops out.
     #[test]
     fn a_tile_leads_quick_access_over_home() {
         let mut panel = Drawers::new();
@@ -1678,7 +1678,7 @@ mod tests {
         let sections = [
             AccessSection::Bookmark,
             AccessSection::Home,
-            AccessSection::More,
+            AccessSection::Hub,
         ];
         assert_eq!(panel.sections().collect::<Vec<_>>(), sections);
         assert_eq!(rules_of(&panel), [panel.foot().start]);
@@ -1889,7 +1889,7 @@ mod tests {
             }
         }
         let mut panel = open(TabMode::Page);
-        panel.set_section(AccessSection::View);
+        panel.set_section(AccessSection::Page);
         panel.move_sel(-1);
         assert_eq!((panel.row(), panel.press().verb()), (Entry::Quit, "quit"));
         assert!(panel.move_across(1));
@@ -1897,12 +1897,12 @@ mod tests {
             (panel.row(), panel.press().verb()),
             (Entry::Settings, "settings")
         );
-        assert_eq!(panel.section(), Some(AccessSection::View));
+        assert_eq!(panel.section(), Some(AccessSection::Page));
         assert!(!panel.scrolls(panel.selected()));
         panel.move_sel(1);
         assert_eq!(panel.row(), Entry::Run(Action::Reader));
         panel.select(panel.foot().end - 1);
-        assert_eq!(panel.section(), Some(AccessSection::View));
+        assert_eq!(panel.section(), Some(AccessSection::Page));
     }
 
     /// What the footer says A does follows the focused row and its state.
@@ -1973,11 +1973,11 @@ mod tests {
     #[test]
     fn every_named_slot_names_a_quick_row() {
         let layouts = [
+            ACCESS_TAB,
             ACCESS_PAGE,
-            ACCESS_VIEW,
             ACCESS_GAME,
             ACCESS_HOME,
-            ACCESS_MORE,
+            ACCESS_HUB,
             QUICK_TABS,
         ];
         for slot in layouts

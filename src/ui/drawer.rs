@@ -413,12 +413,12 @@ const NO_ICON: &str = bold::DOT;
 /// A Quick Access section's icon.
 fn section_glyph(section: AccessSection) -> &'static str {
     match section {
-        AccessSection::Page => bold::COMPASS,
-        AccessSection::View => bold::SLIDERS_HORIZONTAL,
+        AccessSection::Tab => bold::BROWSER,
+        AccessSection::Page => bold::SLIDERS_HORIZONTAL,
         AccessSection::Game => bold::GAME_CONTROLLER,
         AccessSection::Bookmark => bold::BOOKMARK_SIMPLE,
         AccessSection::Home => bold::HOUSE,
-        AccessSection::More => bold::DOTS_THREE,
+        AccessSection::Hub => bold::LIST_BULLETS,
     }
 }
 

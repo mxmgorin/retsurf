@@ -273,7 +273,7 @@ scaling = "fit"
 ```
 
 An app or a game opens without the toolbar and keeps it hidden through its own links;
-Quick Access's Page section ends in **Close** and the bookmark's name, back to Home. A bookmark
+Quick Access's Tab section ends in **Close** and the bookmark's name, back to Home. A bookmark
 made in Game Mode is a game.
 
 ### Site settings
@@ -297,10 +297,10 @@ While they apply, Quick Access shows these rows:
 
 | Row | Section | Effect |
 |---|---|---|
-| **Launch as** | View | site, app or game; the open page switches at once |
-| **Reader view** | View | the site's articles open in reader view, the open page included |
-| these settings | View, Game | a change here or in Settings is written to the bookmark, not to `config.toml`; a dot marks the site's own value, X sets it back to the global one |
-| **Reset site settings** | View; over a game, Game | drops the overrides and turns Reader view off; names how many, shown only when there are some |
+| **Launch as** | Page | site, app or game; the open page switches at once |
+| **Reader view** | Page | the site's articles open in reader view, the open page included |
+| these settings | Page, Game | a change here or in Settings is written to the bookmark, not to `config.toml`; a dot marks the site's own value, X sets it back to the global one |
+| **Reset site settings** | Page; over a game, Game | drops the overrides and turns Reader view off; names how many, shown only when there are some |
 
 On Home L1 / R1 step the filter and Y steps the sort; both are
 saved to `[home.bookmarks]`.
