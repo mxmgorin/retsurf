@@ -126,9 +126,6 @@ struct Draft {
     /// close — so `bindings.toml` is only rewritten when the controls actually
     /// changed (a config-only edit leaves the file, and its comments, alone).
     bindings_orig: Store,
-    /// The action row awaiting its confirming second press, as a
-    /// [`fields::FIELDS`] index. Any move or section change disarms it.
-    armed: Option<usize>,
     /// The binding list's rows and its pending capture (see [`controls`]).
     controls: Controls<Action>,
     /// Why the last binding edit was refused; cleared by the next one.
@@ -150,7 +147,6 @@ impl Draft {
     /// Jump straight to a section, focusing its first row.
     fn set_section(&mut self, section: SettingsSection) {
         self.section = section;
-        self.armed = None;
         self.bindings_open = false;
         self.engines = None;
         if section == SettingsSection::About {
@@ -224,7 +220,6 @@ impl Settings {
             bindings_open: false,
             bindings_orig: bindings.clone(),
             bindings,
-            armed: None,
             controls: Controls::new(GROUPS, SURFACES, RESET_ROWS),
             controls_note: None,
             engines: None,
@@ -350,9 +345,6 @@ impl Settings {
         let Some(draft) = self.draft_mut() else {
             return;
         };
-        if draft.armed != Some(i) {
-            draft.armed = None;
-        }
         if draft.bindings_open {
             draft.controls.set_cursor(i);
         } else if let Some(engines) = &mut draft.engines {
@@ -387,7 +379,6 @@ impl Settings {
         let Some(draft) = self.draft_mut() else {
             return;
         };
-        draft.armed = None;
         if draft.is_info_section() {
             // About: a flat list (update rows, then links), all selectable.
             let at = match draft.selected {
@@ -464,25 +455,19 @@ impl Settings {
         }
     }
 
-    /// A on the focused row: `Some` when it is an action row pressed a second
-    /// time, or once for a task that needs no confirm. An arming press returns
-    /// `None`, and [`Self::adjust`], which the caller falls through to, is a no-op.
-    pub fn confirm_action(&mut self) -> Option<Task> {
-        let draft = self.draft_mut()?;
+    /// The task of the focused row, when it is an action row.
+    pub fn selected_task(&self) -> Option<Task> {
+        let draft = self.draft()?;
         let Sel::Field(i) = draft.selected else {
             return None;
         };
         if !draft.is_field_section() {
             return None;
         }
-        let Kind::Action { task } = &fields::FIELDS[i].kind else {
-            return None;
-        };
-        if !task.needs_confirm() || draft.armed.replace(i) == Some(i) {
-            draft.armed = None;
-            return Some(*task);
+        match fields::FIELDS[i].kind {
+            Kind::Action { task } => Some(task),
+            _ => None,
         }
-        None
     }
 
     /// Config and bindings back to their defaults ([`Task::RestoreDefaults`]).
@@ -518,10 +503,7 @@ impl Settings {
         let Some(draft) = self.draft() else {
             return String::new();
         };
-        match &fields::FIELDS[i].kind {
-            Kind::Action { .. } if draft.armed == Some(i) => "press again to confirm".to_string(),
-            kind => value_of(kind, &draft.config),
-        }
+        value_of(&fields::FIELDS[i].kind, &draft.config)
     }
 }
 
@@ -529,6 +511,7 @@ impl Settings {
 mod tests {
     use super::*;
     use crate::config::Channel;
+    use crate::overlay::confirm::Ask;
 
     /// An About-tab check runs while the overlay is open, so an edit from the same
     /// visit must be readable before close — and gone after it.
@@ -570,18 +553,15 @@ mod tests {
         row_of(Task::ClearData)
     }
 
-    /// One press must never wipe anything: it only arms the row.
+    /// A wiping task asks first; one that wipes nothing runs at once.
     #[test]
-    fn an_action_runs_on_the_second_press() {
+    fn only_a_wiping_task_asks() {
         let mut settings = Settings::new();
         settings.open(&AppConfig::default());
         settings.set_selected(clear_row());
-
-        assert_eq!(settings.confirm_action(), None);
-        assert_eq!(settings.value_str(clear_row()), "press again to confirm");
-        assert_eq!(settings.confirm_action(), Some(Task::ClearData));
-        // Run, so the row is disarmed again.
-        assert_eq!(settings.confirm_action(), None);
+        assert_eq!(settings.selected_task(), Some(Task::ClearData));
+        assert_eq!(Task::ClearData.ask(), Some(Ask::ClearData));
+        assert_eq!(Task::Logs.ask(), None);
     }
 
     /// The restore row hands back its task on the second press, and applying it
@@ -605,8 +585,7 @@ mod tests {
         settings.set_selected(row);
 
         assert_eq!(settings.value_str(row), "Restore");
-        assert_eq!(settings.confirm_action(), None);
-        assert_eq!(settings.confirm_action(), Some(Task::RestoreDefaults));
+        assert_eq!(settings.selected_task(), Some(Task::RestoreDefaults));
         settings.restore_defaults();
 
         let defaults = AppConfig::default();
@@ -667,19 +646,5 @@ mod tests {
         settings.adopt_input_map("wasd");
         let (config, _) = settings.close().expect("it was open");
         assert_eq!(config.game_mode.input_map, "wasd");
-    }
-
-    /// Moving off the armed row cancels it — otherwise a stray A elsewhere in
-    /// the section would come back to wipe.
-    #[test]
-    fn moving_off_an_armed_action_disarms_it() {
-        let mut settings = Settings::new();
-        settings.open(&AppConfig::default());
-        settings.set_selected(clear_row());
-        settings.confirm_action();
-
-        settings.move_sel(-1, 0);
-        settings.set_selected(clear_row());
-        assert_eq!(settings.confirm_action(), None);
     }
 }

@@ -5,7 +5,7 @@
 //! maps gamepad / keyboard / mouse input to section switches, selection moves,
 //! open, delete, and clear; [`crate::ui`] renders it.
 
-use super::clear_row::ClearRow;
+use super::confirm::Ask;
 use crate::browser::HOME_URL;
 use crate::config::{DownloadsConfig, HistoryConfig};
 use crate::data::bookmarks::Bookmarks;
@@ -64,8 +64,6 @@ pub struct Hub {
     /// Columns the Tabs section is laid out in, recorded by the renderer each
     /// frame; one for a list.
     tab_cols: usize,
-    /// History's and Downloads' clear row; one at a time is shown.
-    clear_row: ClearRow,
 }
 
 impl Hub {
@@ -83,7 +81,6 @@ impl Hub {
             tabs: ListCursor::with_action(),
             tab_count: 0,
             tab_cols: 1,
-            clear_row: ClearRow::default(),
         }
     }
 
@@ -96,7 +93,6 @@ impl Hub {
         self.downloads.reset();
         self.tabs.select(active_tab, tab_count);
         self.tab_count = tab_count;
-        self.clear_row.disarm();
     }
 
     pub fn close(&mut self) {
@@ -128,24 +124,20 @@ impl Hub {
     pub fn switch_section(&mut self, delta: i32) {
         let i = crate::data::list::step(self.section.index(), delta, Section::ALL.len());
         self.section = Section::ALL[i];
-        self.clear_row.disarm();
     }
 
     /// Jump straight to a section.
     pub fn set_section(&mut self, section: Section) {
         self.section = section;
-        self.clear_row.disarm();
     }
 
-    /// History's and Downloads' clear row.
-    pub fn clear_row(&self) -> &ClearRow {
-        &self.clear_row
-    }
-
-    /// Activate the clear row: the first press arms, the second clears.
-    pub fn clear_or_arm(&mut self) {
-        if self.clear_row.press() {
-            self.clear();
+    /// What the shown section's clear row asks before clearing; `None` with
+    /// nothing to clear.
+    pub fn clear_ask(&self) -> Option<Ask> {
+        match self.section {
+            Section::History => (!self.history.entries().is_empty()).then_some(Ask::ClearHistory),
+            Section::Downloads => self.downloads.has_finished().then_some(Ask::ClearDownloads),
+            Section::Tabs | Section::Bookmarks => None,
         }
     }
 
@@ -153,7 +145,6 @@ impl Hub {
     /// section, and down a list's rows.
     pub fn nav(&mut self, dx: i32, dy: i32) {
         if self.section == Section::Tabs && self.tab_cols > 1 {
-            self.clear_row.disarm();
             let at = tab_grid_step(self.tab_selected(), dx, dy, self.tab_cols, self.tab_count);
             self.tabs.select(at, self.tab_count);
         } else if dx != 0 {
@@ -176,7 +167,6 @@ impl Hub {
 
     /// Move the active section's selection by `dy` rows.
     pub fn move_sel(&mut self, dy: i32) {
-        self.clear_row.disarm();
         match self.section {
             Section::Bookmarks => self.bookmarks.move_sel(dy),
             Section::History => self.history.move_sel(dy),
@@ -188,7 +178,6 @@ impl Hub {
     /// Put the active section's highlight on row `index`, counted as
     /// [`Self::move_sel`] does.
     pub fn select(&mut self, index: usize) {
-        self.clear_row.disarm();
         match self.section {
             Section::Bookmarks => self.bookmarks.select(index),
             Section::History => self.history.select(index),
@@ -261,10 +250,10 @@ impl Hub {
         }
     }
 
-    /// Clear the active section's list: all history entries, or all finished
-    /// downloads (active ones stay). Goes through [`Self::clear_or_arm`].
-    fn clear(&mut self) {
-        match self.section {
+    /// Clear `section`'s list: all history entries, or all finished downloads
+    /// (active ones stay).
+    pub fn clear(&mut self, section: Section) {
+        match section {
             Section::History => {
                 self.history.clear();
                 page_icons::prune(&self.icon_hosts(false));

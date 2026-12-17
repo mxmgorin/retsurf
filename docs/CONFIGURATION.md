@@ -306,7 +306,7 @@ On Home L1 / R1 step the filter and Y steps the sort; both are
 saved to `[home.bookmarks]`.
 
 The id is the file name and never changes. A file that does not parse is skipped. Removing
-a bookmark that has tags or other settings takes a second press.
+a bookmark that has tags or other settings asks first.
 
 ## JS engine presets
 

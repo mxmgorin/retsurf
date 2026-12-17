@@ -7,6 +7,7 @@
 //! [`ScreenInput`] goes to the screen with focus, one module per screen.
 
 mod analog;
+mod confirm;
 mod drawer;
 mod home;
 mod hub;
@@ -131,6 +132,7 @@ impl App {
         match focus {
             Focus::Osk => self.route_osk(input, out),
             Focus::Prompt => self.route_prompt(input, out),
+            Focus::Confirm => self.route_confirm(input, out),
             Focus::Intro => self.route_intro(input, out),
             Focus::UpdateNotice => self.route_update_notice(input, out),
             Focus::Hub => self.route_hub(input, out),

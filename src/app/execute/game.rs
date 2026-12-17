@@ -10,6 +10,7 @@ use crate::event::game::GameMode;
 use crate::event::game::input_map::{
     Dir, KEY_PREFIX, KeyMods, LAYER_PREFIX, PAD_PREFIX, RawTarget, Side,
 };
+use crate::overlay::confirm::Ask;
 use crate::overlay::drawer::{Drawer, Entry, Opening, OptionsRow, Over, SiteHead, TabRow};
 use crate::overlay::game::input_maps::{MapAction, MapRow, NEW_MAP_NAME, NameFor, Press};
 use crate::overlay::game::map_edit::{
@@ -244,37 +245,23 @@ impl App {
                 self.ui.osk(OskCommand::Show, &self.browser, out);
             }
             // Direct, not queued: the mode's command filter drops the browser's.
-            Entry::Run(Action::Bookmark) => {
-                let bookmarks = &self.ui.hub.bookmarks;
-                let guarded = self
-                    .current_bookmark()
-                    .filter(|&at| bookmarks.all()[at].has_settings());
-                match guarded {
-                    // A removal that loses settings arms the row, so the second press lands here.
-                    Some(at) => {
-                        if self.ui.drawers.confirm(row) {
-                            self.ui.drawers.close();
-                            self.drop_bookmark(at);
-                        }
-                    }
-                    None => {
-                        self.ui.drawers.close();
-                        self.toggle_current_bookmark();
-                    }
+            Entry::Run(Action::Bookmark) => match self.current_bookmark() {
+                Some(at) => self.remove_bookmark(at),
+                None => {
+                    self.ui.drawers.close();
+                    self.toggle_current_bookmark();
                 }
-            }
+            },
             // As its gesture would, once the panel is out of the way.
             Entry::Run(action) => {
                 self.ui.drawers.close();
                 out.extend(action.command(true));
             }
-            // Direct, not queued: the mode's command filter drops browser commands.
+            Entry::Reload if self.browser.in_game_mode() => self.ui.confirm.open(Ask::ReloadGame),
             Entry::Reload => {
-                if !self.browser.in_game_mode() || self.ui.drawers.confirm(Entry::Reload) {
-                    self.ui.drawers.close();
-                    self.browser
-                        .execute_command(&BrowserCommand::Reload, &self.config);
-                }
+                self.ui.drawers.close();
+                self.browser
+                    .execute_command(&BrowserCommand::Reload, &self.config);
             }
             Entry::Back => {
                 self.ui.drawers.close();
@@ -289,11 +276,7 @@ impl App {
                 self.open_hub();
                 self.ui.hub.set_section(section);
             }
-            Entry::Quit => {
-                if self.ui.drawers.confirm(Entry::Quit) {
-                    out.push(AppCommand::Shutdown);
-                }
-            }
+            Entry::Quit => self.ui.confirm.open(Ask::Quit),
             Entry::Settings => {
                 self.ui.drawers.close();
                 let section = self
@@ -309,9 +292,8 @@ impl App {
             Entry::Exit => self.leave_game_mode(out),
             Entry::Leave => self.exit_launch(out),
             Entry::ResetSite => {
-                if self.ui.drawers.confirm(Entry::ResetSite) {
-                    self.reset_site(out);
-                    self.refresh_access();
+                if let Some(name) = self.site_name() {
+                    self.ui.confirm.open(Ask::ResetSite { name });
                 }
             }
             Entry::Options(row) => self.options_row(row, out),

@@ -21,7 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Tabs lists the tabs in the order they were opened and opens on the shown one
 - Quick Tabs and the Hub's tab list: New tab is a + button pinned under the tabs
 - The Hub's lists and tab grid wrap: Up from the top reaches the bottom row
-- History and Downloads: Clear all and Clear finished sit centred under the list and read "Press again to clear" after the first press
+- History and Downloads: Clear all and Clear finished sit centred under the list
+- What cannot be undone asks in a popup, A pressing the lit button, Left / Right moving it and B cancelling: Clear all, Clear finished, Quit, Reset site settings, Reload over a game, removing a bookmark with tags or settings, Clear browsing data and Restore all defaults
 
 ### Removed
 

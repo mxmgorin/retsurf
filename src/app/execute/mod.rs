@@ -13,17 +13,18 @@ use super::{
     App, AppCommand, HomeAction, HubAction, InputCommand, PromptAction, SettingsAction,
     UpdateNoticeAction,
 };
+use crate::app::command::ConfirmAction;
 use crate::browser::BrowserCommand;
 use crate::config::{AppConfig, HomeBookmarksConfig};
 use crate::data::bookmarks::{Filter, Launch};
+use crate::overlay::confirm::Ask;
 use crate::overlay::hub::Section;
 use crate::overlay::osk::OskCommand;
 use crate::overlay::settings::{Door, Task};
 use crate::overlay::update_notice::Choice;
-use crate::ui::{Focus, Toast};
+use crate::ui::{Focus, Toast, bookmark_label};
 use crate::update::UpdateState;
 use egui_phosphor::bold;
-use std::time::Instant;
 
 impl App {
     pub(super) fn execute_command(&mut self, command: &AppCommand, out: &mut Vec<AppCommand>) {
@@ -74,6 +75,7 @@ impl App {
                     self.ui.prompt.activate();
                 }
             },
+            AppCommand::Confirm(action) => self.confirm_action(*action, out),
             AppCommand::Settings(action) => self.settings_action(action, out),
             AppCommand::UpdateNotice(action) => self.update_notice_action(action, out),
             AppCommand::Intro(action) => self.intro_action(action, out),
@@ -111,7 +113,7 @@ impl App {
             HubAction::Select(index) => self.ui.hub.select(*index),
             HubAction::OpenSelected => self.hub_open_selected(out),
             HubAction::RemoveSelected => self.delete_hub_selection(),
-            HubAction::Clear => self.ui.hub.clear_or_arm(),
+            HubAction::Clear => self.ask_clear(),
             HubAction::OpenUrl(url) => self.open_url(url.clone(), out),
             HubAction::OpenDownload(at) => self.open_download(*at, out),
             HubAction::OpenBookmark(at) => self.open_bookmark(*at, out),
@@ -124,6 +126,49 @@ impl App {
             HubAction::OpenTab(index) => self.open_tab_at(*index),
             HubAction::CloseTab(index) => self.close_tab_at(*index),
             HubAction::NewTab => self.new_tab(),
+        }
+    }
+
+    /// Ask before clearing the shown Hub section, when it has anything to clear.
+    fn ask_clear(&mut self) {
+        if let Some(ask) = self.ui.hub.clear_ask() {
+            self.ui.confirm.open(ask);
+        }
+    }
+
+    /// Answer the confirmation popup: an accepted question runs what it asks.
+    fn confirm_action(&mut self, action: ConfirmAction, out: &mut Vec<AppCommand>) {
+        let Some(ask) = self.ui.confirm.close() else {
+            return;
+        };
+        if action == ConfirmAction::Accept {
+            self.run_confirmed(ask, out);
+        }
+    }
+
+    /// Do what an accepted `ask` asked.
+    fn run_confirmed(&mut self, ask: Ask, out: &mut Vec<AppCommand>) {
+        match ask {
+            Ask::ClearHistory => self.ui.hub.clear(Section::History),
+            Ask::ClearDownloads => self.ui.hub.clear(Section::Downloads),
+            Ask::Quit => out.push(AppCommand::Shutdown),
+            // Direct, not queued: the mode's command filter drops browser commands.
+            Ask::ReloadGame => {
+                self.ui.drawers.close();
+                self.browser
+                    .execute_command(&BrowserCommand::Reload, &self.config);
+            }
+            Ask::ResetSite { .. } => {
+                self.reset_site(out);
+                self.refresh_access();
+            }
+            Ask::RemoveBookmark { id, .. } => {
+                if let Some(at) = self.ui.hub.bookmarks.position(&id) {
+                    self.drop_bookmark(at);
+                }
+            }
+            Ask::ClearData => self.run_task(Task::ClearData),
+            Ask::RestoreDefaults => self.run_task(Task::RestoreDefaults),
         }
     }
 
@@ -217,29 +262,24 @@ impl App {
             .toast(Toast::new(bold::BOOKMARK_SIMPLE, "Bookmark added"));
     }
 
-    /// Remove the bookmark at `index`. One with settings or tags takes a second
-    /// ask while the first one's toast shows.
-    fn remove_bookmark(&mut self, index: usize) {
+    /// Remove the bookmark at `index`; one with more than its address asks
+    /// first.
+    pub(super) fn remove_bookmark(&mut self, index: usize) {
         let Some(bookmark) = self.ui.hub.bookmarks.all().get(index) else {
             return;
         };
-        let confirmed = self
-            .bookmark_remove_armed
-            .take()
-            .is_some_and(|(id, at)| id == bookmark.id && at.elapsed() < crate::ui::TOAST);
-        if bookmark.has_settings() && !confirmed {
-            self.bookmark_remove_armed = Some((bookmark.id.clone(), Instant::now()));
-            self.ui.toast(Toast::new(
-                bold::BOOKMARK_SIMPLE,
-                "Press again to remove it and its settings",
-            ));
+        if bookmark.has_settings() {
+            let id = bookmark.id.clone();
+            let name = bookmark_label(bookmark);
+            self.ui.confirm.open(Ask::RemoveBookmark { id, name });
             return;
         }
         self.drop_bookmark(index);
     }
 
-    /// Remove the bookmark at `index` at once.
+    /// Remove the bookmark at `index` at once, closing a drawer that showed it.
     fn drop_bookmark(&mut self, index: usize) {
+        self.ui.drawers.close();
         self.ui.hub.bookmarks.remove(index);
         self.ui
             .toast(Toast::new(bold::BOOKMARK_SIMPLE, "Bookmark removed"));
@@ -255,8 +295,7 @@ impl App {
                 None => self.new_tab(),
             }
         } else if self.ui.hub.clear_selected() {
-            // The section's clear row (index 0): arms, then wipes; stays open.
-            self.ui.hub.clear_or_arm();
+            self.ask_clear();
         } else if let Some(at) = self
             .ui
             .hub
@@ -400,21 +439,29 @@ impl App {
             if door == Door::InputMaps {
                 self.open_input_maps();
             }
-        } else if let Some(task) = self.ui.settings.confirm_action() {
-            match task {
-                Task::ClearData => self.clear_browsing_data(),
-                Task::RestoreDefaults => self.restore_defaults(),
-                Task::Logs => {
-                    if let Err(e) = crate::logging::reveal() {
-                        log::warn!("could not show the logs: {e}");
-                        self.ui.toast(Toast::warn("Could not open the logs"));
-                    }
-                }
+        } else if let Some(task) = self.ui.settings.selected_task() {
+            match task.ask() {
+                Some(ask) => self.ui.confirm.open(ask),
+                None => self.run_task(task),
             }
         } else if self.ui.settings.selected_is_text() {
             self.ui.osk(OskCommand::Show, &self.browser, out);
         } else {
             self.ui.settings.adjust(1);
+        }
+    }
+
+    /// Run a Settings action row's task.
+    fn run_task(&mut self, task: Task) {
+        match task {
+            Task::ClearData => self.clear_browsing_data(),
+            Task::RestoreDefaults => self.restore_defaults(),
+            Task::Logs => {
+                if let Err(e) = crate::logging::reveal() {
+                    log::warn!("could not show the logs: {e}");
+                    self.ui.toast(Toast::warn("Could not open the logs"));
+                }
+            }
         }
     }
 

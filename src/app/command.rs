@@ -41,6 +41,8 @@ pub enum AppCommand {
     /// An action on the modal page-prompt overlay (select pickers and JS
     /// dialogs — see [`crate::overlay::prompt`]).
     Prompt(PromptAction),
+    /// An answer to the confirmation popup (see [`crate::overlay::confirm`]).
+    Confirm(ConfirmAction),
     /// An action on the settings overlay (see [`crate::overlay::settings`]).
     Settings(SettingsAction),
     /// A change to Home's view.
@@ -59,6 +61,7 @@ impl AppCommand {
             | AppCommand::Resize
             | AppCommand::Input(_)
             | AppCommand::Prompt(_)
+            | AppCommand::Confirm(_)
             | AppCommand::UpdateNotice(_)
             | AppCommand::Intro(_)
             | AppCommand::Drawer(_)
@@ -86,6 +89,7 @@ impl AppCommand {
             | AppCommand::Prompt(_) => true,
             AppCommand::Browser(_)
             | AppCommand::Hub(_)
+            | AppCommand::Confirm(_)
             | AppCommand::UpdateNotice(_)
             | AppCommand::Intro(_)
             | AppCommand::ToggleBookmark
@@ -238,6 +242,15 @@ pub enum PromptAction {
     Cancel,
     /// Focus and activate slot `index`.
     ClickSlot(usize),
+}
+
+/// Answers to the confirmation popup.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ConfirmAction {
+    /// Do what it asks.
+    Accept,
+    /// Leave it.
+    Dismiss,
 }
 
 /// Actions on the startup update notice (see [`crate::overlay::update_notice`]).

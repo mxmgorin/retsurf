@@ -21,6 +21,8 @@ pub enum Focus {
     Osk,
     /// A modal page prompt (select picker / JS dialog) with no keyboard over it.
     Prompt,
+    /// The confirmation popup, over whatever opened it.
+    Confirm,
     /// The intro's cards, up until finished or skipped.
     Intro,
     /// The startup notice of a newer build.
@@ -52,6 +54,7 @@ impl Focus {
             Focus::Drawer | Focus::GameInputMaps | Focus::GameMapEdit => true,
             Focus::Osk
             | Focus::Prompt
+            | Focus::Confirm
             | Focus::Intro
             | Focus::UpdateNotice
             | Focus::Hub
@@ -67,6 +70,7 @@ impl Focus {
     pub fn takes_over(self) -> bool {
         match self {
             Focus::Settings
+            | Focus::Confirm
             | Focus::Intro
             | Focus::UpdateNotice
             | Focus::Drawer
@@ -88,6 +92,7 @@ impl Focus {
             Focus::Settings | Focus::Intro => true,
             Focus::Osk
             | Focus::Prompt
+            | Focus::Confirm
             | Focus::UpdateNotice
             | Focus::Hub
             | Focus::Drawer
@@ -133,6 +138,8 @@ impl AppUi {
     fn focus_below_osk(&self) -> Focus {
         if self.prompt.visible() {
             Focus::Prompt
+        } else if self.confirm.visible() {
+            Focus::Confirm
         } else if self.intro.visible() {
             Focus::Intro
         } else if self.update_notice.visible() {

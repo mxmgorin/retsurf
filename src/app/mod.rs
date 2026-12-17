@@ -52,9 +52,6 @@ pub struct App {
     keyboard: keyboard::Keyboard,
     /// The page a site last sent in a download's place, and when it opened.
     last_download_page: Option<(String, Instant)>,
-    /// A bookmark with settings asked to be removed, by id, and when: a second
-    /// ask while its toast shows removes it.
-    bookmark_remove_armed: Option<(String, Instant)>,
     /// The config changed by a press and not yet written: the flush writes
     /// it, so a run of presses costs one write.
     config_dirty: bool,
@@ -167,7 +164,6 @@ impl App {
             sticks: router::Sticks::new(),
             keyboard: keyboard::Keyboard::new(),
             last_download_page: None,
-            bookmark_remove_armed: None,
             config_dirty: false,
             theme_problems,
             site: site_overrides::SiteOverrides::default(),

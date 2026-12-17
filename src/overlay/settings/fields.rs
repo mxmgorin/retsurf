@@ -12,6 +12,7 @@ use crate::config::{
     PadLayout, PageIconMode, PageTheme, Scaling, SelectionMode, ShaderResolution, StickRole,
     TabCap, TabLayout, TextureFilter, TextureLimit, ToolbarPosition, bounds, js_preset,
 };
+use crate::overlay::confirm::Ask;
 use crate::overlay::drawer::Modes;
 use crate::platform::render::shaders;
 use crate::ui::theme;
@@ -26,8 +27,8 @@ pub enum Kind {
         get: fn(&AppConfig) -> bool,
         set: fn(&mut AppConfig, bool),
     },
-    /// A row that runs something instead of holding a value: the first A arms
-    /// it, the second runs it (see [`super::Settings::confirm_action`]).
+    /// A row that runs something instead of holding a value; a task that wipes
+    /// asks first (see [`Task::ask`]).
     Action { task: Task },
     /// A row that opens another screen.
     Door { door: Door },
@@ -206,7 +207,7 @@ pub enum Task {
 }
 
 impl Task {
-    /// The verb shown as the row's value — what the confirmed press will do.
+    /// The verb shown as the row's value — what the press will do.
     pub fn verb(self) -> &'static str {
         match self {
             Task::ClearData => "Clear",
@@ -216,11 +217,13 @@ impl Task {
         }
     }
 
-    /// Whether the task destroys something and so waits for a second press.
-    pub fn needs_confirm(self) -> bool {
+    /// What the confirmation popup asks before a task that destroys something;
+    /// `None` for one that runs at once.
+    pub fn ask(self) -> Option<Ask> {
         match self {
-            Task::ClearData | Task::RestoreDefaults => true,
-            Task::Logs => false,
+            Task::ClearData => Some(Ask::ClearData),
+            Task::RestoreDefaults => Some(Ask::RestoreDefaults),
+            Task::Logs => None,
         }
     }
 }

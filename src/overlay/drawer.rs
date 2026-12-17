@@ -321,20 +321,6 @@ impl Entry {
         }
     }
 
-    /// What the row shows once armed, for a row that acts on a second press
-    /// (see [`Drawers::confirm`]); `None` for a row that acts at once.
-    pub fn confirm_hint(self) -> Option<&'static str> {
-        match self {
-            Entry::Quit => Some("press again to quit"),
-            Entry::Reload => Some("press again to reload"),
-            Entry::ResetSite => Some("press again to reset"),
-            Entry::Run(Action::Bookmark) | Entry::Options(OptionsRow::Remove) => {
-                Some("press again to remove")
-            }
-            _ => None,
-        }
-    }
-
     /// Whether A opens a screen of the row's own.
     pub fn opens(self) -> bool {
         matches!(self, Entry::InputMap | Entry::List(_) | Entry::Settings)
@@ -420,8 +406,6 @@ pub enum Press {
     NewTab,
     /// Reopens the page under the value the row shows.
     Reopen,
-    /// Acts on a row pressed once already.
-    Confirm,
 }
 
 impl Press {
@@ -436,7 +420,6 @@ impl Press {
             Press::Show => "switch",
             Press::NewTab => "new tab",
             Press::Reopen => "reopen",
-            Press::Confirm => "confirm",
         }
     }
 }
@@ -657,8 +640,6 @@ pub struct Drawers {
     /// The global values a site's own stand in for, while one applies.
     global: Option<AppConfig>,
     selected: usize,
-    /// A two-press row pressed once; any move disarms it.
-    armed: Option<Entry>,
     /// The bookmark the options rows are open on.
     bookmark: Option<OptionsBookmark>,
     /// The tab on screen, while Quick Tabs lists it.
@@ -688,7 +669,6 @@ impl Drawers {
             home_section: AccessSection::Home,
             global: None,
             selected: 0,
-            armed: None,
             bookmark: None,
             shown_tab: None,
             page_js: None,
@@ -799,7 +779,6 @@ impl Drawers {
         self.page_font_size = None;
         self.reopen = None;
         self.selected = 0;
-        self.armed = None;
         self.global = None;
         self.shown_tab = None;
         self.rows = rows;
@@ -1014,7 +993,6 @@ impl Drawers {
         let list = self.list();
         self.selected =
             list.start + crate::data::list::wrap(self.selected - list.start, dy, list.len());
-        self.armed = None;
     }
 
     /// The rows the list shows: the shown section's, else all of them.
@@ -1059,7 +1037,6 @@ impl Drawers {
     fn show_section(&mut self, at: usize) {
         self.section = at;
         self.selected = self.sections[at].1;
-        self.armed = None;
     }
 
     /// Open on the shown section next time over the same kind of view: a page,
@@ -1088,7 +1065,6 @@ impl Drawers {
                 self.remember_section();
             }
             self.selected = index;
-            self.armed = None;
         }
     }
 
@@ -1106,14 +1082,6 @@ impl Drawers {
     pub fn scrolls(&self, index: usize) -> bool {
         let list = self.list();
         (list.start + self.pinned..list.end - self.foot).contains(&index)
-    }
-
-    /// A on a two-press row: arms it, or disarms it and returns `true` when
-    /// it already was.
-    pub fn confirm(&mut self, row: Entry) -> bool {
-        let confirmed = self.armed == Some(row);
-        self.armed = (!confirmed).then_some(row);
-        confirmed
     }
 
     pub fn selected(&self) -> usize {
@@ -1135,12 +1103,6 @@ impl Drawers {
         let Some(row) = self.rows.get(index) else {
             return "";
         };
-        if let Some(hint) = (self.armed == Some(row.entry))
-            .then(|| row.entry.confirm_hint())
-            .flatten()
-        {
-            return hint;
-        }
         self.typed(row.entry).unwrap_or(&row.value)
     }
 
@@ -1170,7 +1132,6 @@ impl Drawers {
     pub fn press(&self) -> Press {
         let row = self.row();
         match row {
-            _ if self.armed == Some(row) && row.confirm_hint().is_some() => Press::Confirm,
             _ if self.reopen == Some(self.selected) => Press::Reopen,
             _ => row.press(),
         }
@@ -1344,11 +1305,9 @@ mod tests {
         assert_eq!(panel.row(), Entry::InputMap);
         panel.open(&game, &config);
         assert_eq!(panel.section(), Some(AccessSection::Page));
-        assert!(!panel.confirm(Entry::Reload));
         panel.set_section(AccessSection::Game);
         assert_eq!(panel.row(), Entry::Exit);
         panel.set_section(AccessSection::Page);
-        assert!(!panel.confirm(Entry::Reload));
         panel.open(&page, &config);
         assert_eq!(panel.section(), Some(AccessSection::Game));
         assert_eq!(panel.row(), Entry::Enter);
@@ -1728,20 +1687,6 @@ mod tests {
         assert_eq!(panel.bookmark_id(), None);
     }
 
-    #[test]
-    fn quitting_takes_a_second_press() {
-        let mut panel = open(TabMode::Page);
-        panel.set_section(AccessSection::More);
-        panel.move_sel(-1);
-        assert_eq!(panel.row(), Entry::Quit);
-        assert!(!panel.confirm(Entry::Quit));
-        assert_eq!(panel.value(panel.selected()), "press again to quit");
-        panel.move_sel(-1);
-        panel.move_sel(1);
-        assert!(!panel.confirm(Entry::Quit));
-        assert!(panel.confirm(Entry::Quit));
-    }
-
     /// A config bool shows as a switch, a choice keeps its text.
     #[test]
     fn on_off_rows_carry_a_flag_and_choices_do_not() {
@@ -1772,33 +1717,6 @@ mod tests {
         assert!(!stepper("Ad blocker"));
         assert!(!stepper("Reader view"));
         assert!(!stepper("Reload"));
-    }
-
-    /// Reload arms like Quit, and arming one row never confirms another.
-    #[test]
-    fn reloading_takes_a_second_press_of_its_own() {
-        let mut panel = open(TabMode::Game);
-        assert_eq!(panel.row(), Entry::Reload);
-        assert!(!panel.confirm(Entry::Reload));
-        assert_eq!(panel.value(panel.selected()), "press again to reload");
-        assert!(!panel.confirm(Entry::Quit));
-        assert!(!panel.confirm(Entry::Reload));
-        assert!(panel.confirm(Entry::Reload));
-        // A row that stays up once confirmed drops its hint.
-        assert_eq!(panel.value(panel.selected()), "");
-        assert!(!panel.confirm(Entry::Reload));
-    }
-
-    /// Regression: removing the page's bookmark closed the panel before its
-    /// second press.
-    #[test]
-    fn the_bookmark_row_arms_its_removal() {
-        let mut panel = open(TabMode::Page);
-        let row = Entry::Run(Action::Bookmark);
-        panel.select_entry(row);
-        assert!(!panel.confirm(row));
-        assert_eq!(panel.value(panel.selected()), "press again to remove");
-        assert!(panel.confirm(row));
     }
 
     /// [`crate::event::bindings::REQUIRED`] counts on Quick Access to reach
@@ -1952,8 +1870,6 @@ mod tests {
         assert_eq!(press_on(&mut panel, "JS preset"), Press::Reopen);
         assert_eq!(press_on(&mut panel, "Input map"), Press::Open);
         assert_eq!(press_on(&mut panel, "Reload"), Press::Select);
-        panel.confirm(Entry::Reload);
-        assert_eq!(panel.press(), Press::Confirm);
     }
 
     /// Opening fills the rows whose values it names.

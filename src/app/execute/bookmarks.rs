@@ -398,13 +398,7 @@ impl App {
             }
             OptionsRow::MoveLeft => self.move_bookmark(at, -1),
             OptionsRow::MoveRight => self.move_bookmark(at, 1),
-            OptionsRow::Remove => {
-                if bookmark.has_settings() && !self.ui.drawers.confirm(Entry::Options(row)) {
-                    return;
-                }
-                self.ui.drawers.close();
-                self.drop_bookmark(at);
-            }
+            OptionsRow::Remove => self.remove_bookmark(at),
         }
     }
 

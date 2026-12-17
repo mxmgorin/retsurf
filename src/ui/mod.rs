@@ -5,6 +5,7 @@
 mod brand;
 mod chrome;
 mod clear_row;
+mod confirm;
 mod cursor;
 mod download_chip;
 mod drawer;
@@ -37,7 +38,7 @@ pub use self::brand::splash::add_splash;
 pub use self::game::mode::game_mode_hint;
 pub use self::labels::bookmark_label;
 pub use self::overlays::Focus;
-pub use self::toast::{NOTICE, TOAST, Toast, browser_toast};
+pub use self::toast::{NOTICE, Toast, browser_toast};
 
 use crate::{
     app::command::AppCommand,
@@ -48,6 +49,7 @@ use crate::{
     },
     data::bookmarks::{self, Filter, Launch},
     data::session::TabInfo,
+    overlay::confirm::Confirm,
     overlay::drawer::{Drawer, Drawers},
     overlay::game::input_maps::InputMaps,
     overlay::game::map_edit::MapEdit,
@@ -397,6 +399,8 @@ pub struct AppUi {
     pub hints: Hints,
     /// Modal page prompts: queued `<select>` pickers and JS dialogs.
     pub prompt: Prompt,
+    /// The confirmation popup's question, while one is up.
+    pub confirm: Confirm,
     /// Per-axis direction the cursor is edge-scrolling, `(0, 0)` when not.
     edge_scroll: (i8, i8),
     /// `[interface] button_hints`: what the buttons do, named at the foot of the overlays.
@@ -490,6 +494,7 @@ impl AppUi {
             about_icon: settings::about_icon(),
             hints: Hints::new(controls.hint_codes),
             prompt: Prompt::new(),
+            confirm: Confirm::default(),
             edge_scroll: (0, 0),
             button_hints: interface.button_hints,
             pad_layout: controls.pad_layout,
@@ -1179,6 +1184,12 @@ impl AppUi {
                 if self.intro.visible() {
                     drop_egui_focus(ctx);
                     intro::add_intro(ctx, &self.intro, self.pad_layout, commands);
+                }
+
+                if self.confirm.visible() {
+                    drop_egui_focus(ctx);
+                    let caps = self.button_hints.then_some(face);
+                    confirm::add_confirm(ctx, &self.confirm, caps, commands);
                 }
 
                 self.transients_built.cursor = false;

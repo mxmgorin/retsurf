@@ -295,7 +295,7 @@ fn clear_row(
     commands: &mut Vec<AppCommand>,
 ) {
     let selected = hub.clear_selected();
-    let button = clear_button(hub.clear_row(), label, selected, enabled);
+    let button = clear_button(label, selected, enabled);
     if foot_row(ui, width, button, selected, len, commands).clicked() {
         commands.push(AppCommand::Hub(HubAction::Clear));
     }
@@ -412,7 +412,6 @@ fn row_verbs(hub: &Hub, tabs: &[TabInfo]) -> RowVerbs {
         true => "unbookmark",
         false => "bookmark",
     };
-    let clear = || hub.clear_row().verb();
     match hub.section() {
         Section::Tabs => match hub.selected_tab().and_then(|i| tabs.get(i)) {
             Some(tab) => {
@@ -434,13 +433,13 @@ fn row_verbs(hub: &Hub, tabs: &[TabInfo]) -> RowVerbs {
                 None => [None, None, y],
             }
         }
-        Section::History if hub.clear_selected() => [Some(clear()), None, None],
+        Section::History if hub.clear_selected() => [Some("clear"), None, None],
         Section::History => match hub.selected_url() {
             Some(url) => [Some("open"), Some("remove"), Some(bookmark(&url))],
             None => [None; 3],
         },
         Section::Downloads if hub.clear_selected() => {
-            let a = hub.downloads.has_finished().then(clear);
+            let a = hub.downloads.has_finished().then_some("clear");
             [a, None, None]
         }
         Section::Downloads => match hub.downloads.selected_entry() {

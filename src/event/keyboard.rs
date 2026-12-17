@@ -55,7 +55,7 @@ pub fn on_key(
     // The intro mutes the same.
     if matches!(
         ui.focus(),
-        Focus::Prompt | Focus::Intro | Focus::UpdateNotice
+        Focus::Prompt | Focus::Confirm | Focus::Intro | Focus::UpdateNotice
     ) {
         if key.pressed {
             match key.kc {
@@ -429,6 +429,7 @@ mod tests {
         let overlays = [
             Focus::Osk,
             Focus::Prompt,
+            Focus::Confirm,
             Focus::Intro,
             Focus::UpdateNotice,
             Focus::Hub,
