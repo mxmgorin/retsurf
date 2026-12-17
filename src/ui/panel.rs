@@ -292,14 +292,27 @@ pub(super) fn marked_row(
     add_row_button(ui, width, button, mark).response
 }
 
-/// The button of a row that acts on its whole list rather than standing for an
-/// item in it: `glyph`, then `label` unless empty, centred in `tone`'s colour.
-pub(super) fn action_button(
+/// `button` with no frame at all unless `selected`: a pointer that selects what
+/// it moves onto would make a hover frame a second highlight.
+pub(super) fn unframed_unless(button: egui::Button<'_>, selected: bool) -> egui::Button<'_> {
+    match selected {
+        true => button,
+        false => button
+            .fill(egui::Color32::TRANSPARENT)
+            .stroke(egui::Stroke::NONE),
+    }
+}
+
+/// A button `width` wide that acts on its whole list rather than standing for
+/// an item in it: `glyph`, then `label` unless empty, centred in `tone`'s colour.
+pub(super) fn add_action(
+    ui: &mut egui::Ui,
+    width: f32,
     selected: bool,
     glyph: &str,
     label: &str,
     tone: Tone,
-) -> egui::Button<'static> {
+) -> egui::Response {
     let glyph = egui::RichText::new(glyph)
         .color(ink(selected, tone_color(tone)))
         .size(text_size(ROW_FONT));
@@ -308,9 +321,28 @@ pub(super) fn action_button(
         atoms.push_right(label_text(label, tone, selected).atom_shrink(true));
     }
     // No grow atom: egui centres the atoms.
-    egui::Button::selectable(selected, atoms)
+    let button = egui::Button::selectable(selected, atoms)
         .corner_radius(corner(ROW_RADIUS))
-        .truncate()
+        .truncate();
+    ui.add_sized([width, ROW_H], unframed_unless(button, selected))
+}
+
+/// Lay `count` actions side by side in equal shares of `width`, `add` drawing
+/// the `i`th into the share it is given.
+pub(super) fn action_bar(
+    ui: &mut egui::Ui,
+    width: f32,
+    count: usize,
+    mut add: impl FnMut(&mut egui::Ui, usize, f32),
+) {
+    let gaps = count.saturating_sub(1) as f32 * ROW_GAP;
+    let share = (width - gaps) / count.max(1) as f32;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = ROW_GAP;
+        for i in 0..count {
+            add(ui, i, share);
+        }
+    });
 }
 
 /// The share of a [`stepper_row`]'s width its stepper takes: each side a

@@ -2,14 +2,14 @@
 //! the section bar with the close action, and the four section lists
 //! (Tabs / Bookmarks / History / Downloads).
 
-use super::clear_row::clear_button;
+use super::clear_row::add_clear;
 use super::download_chip::Chip;
 use super::favicon::PageIcons;
 use super::keys;
 use super::labels;
 use super::mark::Mark;
 use super::panel::{
-    self, ROW_GAP, ROW_H, ROW_RADIUS, SIDES, Tone, center_selected, section_scroll,
+    self, ROW_GAP, ROW_H, ROW_RADIUS, SIDES, Tone, center_selected, section_scroll, unframed_unless,
 };
 use super::tab_thumbs::TabThumbs;
 use super::theme::{self, ROW_FONT, palette, text_size};
@@ -82,17 +82,6 @@ fn action_slot(row: egui::Rect, index: usize) -> egui::Rect {
 /// `row` short of its `count` trailing actions.
 fn actions_start(row: egui::Rect, count: usize) -> egui::Rect {
     row.with_max_x(row.right() - ROW_GAP - count as f32 * SLOT)
-}
-
-/// `button` with no frame at all unless `selected`: the pointer selects the row
-/// it moves onto, so a hover frame would be a second highlight.
-fn unframed_unless(button: egui::Button<'_>, selected: bool) -> egui::Button<'_> {
-    match selected {
-        true => button,
-        false => button
-            .fill(egui::Color32::TRANSPARENT)
-            .stroke(egui::Stroke::NONE),
-    }
 }
 
 /// Ask for row `index` to be highlighted when the pointer moved onto `area`,
@@ -270,20 +259,6 @@ fn join_around_ellipsis(chars: &[char], keep: usize) -> String {
     out
 }
 
-/// A section's action row, `button`, pinned under its list at selection `index`.
-fn foot_row(
-    ui: &mut egui::Ui,
-    width: f32,
-    button: egui::Button<'_>,
-    selected: bool,
-    index: usize,
-    commands: &mut Vec<AppCommand>,
-) -> egui::Response {
-    let resp = ui.add_sized([width, ROW_H], unframed_unless(button, selected));
-    follow_pointer(&resp, &resp, selected, index, commands);
-    resp
-}
-
 /// The clear row of History / Downloads, labelled `label`, pinned under the
 /// list's `len` entries; muted unless `enabled`.
 fn clear_row(
@@ -295,8 +270,9 @@ fn clear_row(
     commands: &mut Vec<AppCommand>,
 ) {
     let selected = hub.clear_selected();
-    let button = clear_button(label, selected, enabled);
-    if foot_row(ui, width, button, selected, len, commands).clicked() {
+    let resp = add_clear(ui, width, label, selected, enabled);
+    follow_pointer(&resp, &resp, selected, len, commands);
+    if resp.clicked() {
         commands.push(AppCommand::Hub(HubAction::Clear));
     }
 }
@@ -372,8 +348,8 @@ fn new_tab_row(
     index: usize,
     commands: &mut Vec<AppCommand>,
 ) {
-    let button = panel::action_button(selected, NEW_TAB_ICON, "", Tone::Plain);
-    let resp = foot_row(ui, width, button, selected, index, commands);
+    let resp = panel::add_action(ui, width, selected, NEW_TAB_ICON, "", Tone::Plain);
+    follow_pointer(&resp, &resp, selected, index, commands);
     if resp.on_hover_text(NEW_TAB).clicked() {
         commands.push(AppCommand::Hub(HubAction::NewTab));
     }

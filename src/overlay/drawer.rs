@@ -964,13 +964,26 @@ impl Drawers {
         self.drawer
     }
 
-    /// Move the highlight by `dy` rows along the list, past either end to the
+    /// Move the highlight by `dy` lines along the list, past either end to the
     /// other: the drawers are short enough that the far row is nearer the other
-    /// way round.
+    /// way round. The foot's rows share a line, entered on its first.
     pub fn move_sel(&mut self, dy: i32) {
         let list = self.list();
-        self.selected =
-            list.start + crate::data::list::wrap(self.selected - list.start, dy, list.len());
+        let foot = list.end - self.foot;
+        let lines = list.len() - self.foot.saturating_sub(1);
+        let line = self.selected.min(foot) - list.start;
+        self.selected = list.start + crate::data::list::wrap(line, dy, lines);
+    }
+
+    /// Move the highlight `dx` rows along the foot's line, past either end to
+    /// the other; returns whether it was on that line.
+    pub fn move_across(&mut self, dx: i32) -> bool {
+        let foot = self.list().end - self.foot;
+        if self.selected < foot {
+            return false;
+        }
+        self.selected = foot + crate::data::list::wrap(self.selected - foot, dx, self.foot);
+        true
     }
 
     /// The rows the list shows: the shown section's, else all of them.

@@ -4,12 +4,18 @@ use super::panel::{self, Tone};
 use egui_phosphor::bold;
 use egui_sdl2::egui;
 
-/// The button of a clear row: the trash glyph and `label`, centred; muted
+/// A clear row `width` wide: the trash glyph and `label`, centred; muted
 /// unless `enabled`.
-pub(super) fn clear_button(label: &str, selected: bool, enabled: bool) -> egui::Button<'static> {
+pub(super) fn add_clear(
+    ui: &mut egui::Ui,
+    width: f32,
+    label: &str,
+    selected: bool,
+    enabled: bool,
+) -> egui::Response {
     let tone = match enabled {
         true => Tone::Danger,
         false => Tone::Muted,
     };
-    panel::action_button(selected, bold::TRASH, label, tone)
+    panel::add_action(ui, width, selected, bold::TRASH, label, tone)
 }

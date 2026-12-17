@@ -125,7 +125,13 @@ pub(in crate::ui) fn add_drawer(
                         foreground_color: true,
                         ..egui::style::ScrollStyle::thin()
                     };
-                    let list_h = runs_h(list);
+                    let foot = range.end - panel.foot()..range.end;
+                    // The foot's rows share one line, with the row gap over it.
+                    let foot_h = match panel.rows().get(foot.start).filter(|_| !foot.is_empty()) {
+                        None => 0.0,
+                        Some(row) => ROW_GAP + runs_h(std::slice::from_ref(row)),
+                    };
+                    let list_h = runs_h(&list[..list.len() - foot.len()]) + foot_h;
                     // Last frame's height: the footer is laid out after the list.
                     let footer_h = match button_hints {
                         true => ui
@@ -146,17 +152,11 @@ pub(in crate::ui) fn add_drawer(
                         false => width,
                     };
                     let pinned = range.start..range.start + panel.pinned();
-                    let foot = range.end - panel.foot()..range.end;
                     add_rows(ui, row_w, pinned.clone(), panel, view, commands);
                     let parted = list.get(pinned.len()).filter(|_| !pinned.is_empty());
                     if parted.is_some_and(|row| row.rule_above) {
                         panel::divider(ui, row_w);
                     }
-                    // The foot's rows with the row gap over them.
-                    let foot_h = match foot.is_empty() {
-                        true => 0.0,
-                        false => ROW_GAP + runs_h(&panel.rows()[foot.clone()]),
-                    };
                     let scroll_h = room - (ui.cursor().top() - list_top) - below - foot_h;
                     // The area auto-sizes, so the list scrolls only under a set bound.
                     egui::ScrollArea::vertical()
@@ -168,7 +168,7 @@ pub(in crate::ui) fn add_drawer(
                     if !foot.is_empty() && panel.rows()[foot.start].rule_above {
                         panel::divider(ui, row_w);
                     }
-                    add_rows(ui, row_w, foot, panel, view, commands);
+                    add_foot(ui, row_w, foot, panel, commands);
                     if button_hints {
                         let h = add_footer(ui, width, panel, face);
                         if (h - footer_h).abs() > EPSILON {
@@ -232,17 +232,9 @@ fn add_rows(
             rest,
             dot: panel.own(index),
         };
-        let (resp, step) = match entry {
-            // Its glyph alone: the footer names it.
-            Entry::NewTab => {
-                let button = panel::action_button(selected, glyph(entry), "", tone);
-                let resp = ui.add_sized([width, ROW_H], button);
-                (resp.on_hover_text(label), None)
-            }
-            _ if selected && panel.stepper(index) => {
-                panel::stepper_row(ui, width, selected, lead, value, tone)
-            }
-            _ => (
+        let (resp, step) = match selected && panel.stepper(index) {
+            true => panel::stepper_row(ui, width, selected, lead, value, tone),
+            false => (
                 panel::marked_row(ui, width, selected, lead, trail, tone),
                 None,
             ),
@@ -266,6 +258,27 @@ fn add_rows(
             commands.push(AppCommand::Drawer(DrawerAction::Click(index)));
         }
     }
+}
+
+/// The foot's rows side by side, each an action of the whole drawer: its glyph
+/// alone, the footer naming it.
+fn add_foot(
+    ui: &mut egui::Ui,
+    width: f32,
+    range: std::ops::Range<usize>,
+    panel: &Drawers,
+    commands: &mut Vec<AppCommand>,
+) {
+    let first = range.start;
+    panel::action_bar(ui, width, range.len(), |ui, i, share| {
+        let index = first + i;
+        let entry = panel.rows()[index].entry;
+        let selected = index == panel.selected();
+        let resp = panel::add_action(ui, share, selected, glyph(entry), "", tone(entry));
+        if resp.on_hover_text(panel.label(index)).clicked() {
+            commands.push(AppCommand::Drawer(DrawerAction::Click(index)));
+        }
+    });
 }
 
 /// A tab row's close action in the room the row keeps at its trailing end: a

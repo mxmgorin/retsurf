@@ -16,7 +16,7 @@ impl App {
             ScreenInput::Nav(dx, dy) => {
                 if dy != 0 {
                     self.ui.drawers.move_sel(dy);
-                } else if dx != 0 {
+                } else if dx != 0 && !self.ui.drawers.move_across(dx) {
                     out.push(AppCommand::Drawer(DrawerAction::Adjust(dx)));
                 }
             }
