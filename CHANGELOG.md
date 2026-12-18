@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Access sections: Page is Tab, View is Page, More is Hub
 - Quick Access: the Game section shows only in Game Mode; Enter and Exit game mode sit in the Tab section, JS preset in the Page section over a page
 - The Hub's lists and tab grid wrap: Up from the top reaches the bottom row
+- The Hub's sections wrap: past the last section the first one shows
 - History and Downloads: Clear all and Clear finished sit centred under the list
 - Page theme, Font size, User agent, Ad blocker and JS preset apply on a reload: a changed row wears ↻ in Quick Access and Settings, and closing either asks to reload, Later leaving them for the page's next load
 - What cannot be undone asks in a popup, A pressing the lit button, Left / Right moving it and B cancelling: Clear all, Clear finished, Quit, Reset site settings, Reload over a game, removing a bookmark with tags or settings, Clear browsing data and Restore all defaults

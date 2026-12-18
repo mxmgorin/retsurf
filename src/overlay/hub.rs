@@ -120,9 +120,9 @@ impl Hub {
         &mut self.history
     }
 
-    /// Switch the active section by `delta` (clamped to the ends, no wrap).
+    /// Switch the active section by `delta`, past either end to the other.
     pub fn switch_section(&mut self, delta: i32) {
-        let i = crate::data::list::step(self.section.index(), delta, Section::ALL.len());
+        let i = crate::data::list::wrap(self.section.index(), delta, Section::ALL.len());
         self.section = Section::ALL[i];
     }
 
