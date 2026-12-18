@@ -17,6 +17,7 @@ mod hub;
 mod intro;
 mod keys;
 mod labels;
+mod list_rows;
 mod mark;
 mod memory;
 mod modal;

@@ -12,6 +12,7 @@ use crate::ui::download_chip::Chip;
 use crate::ui::favicon::PageIcons;
 use crate::ui::hub;
 use crate::ui::keys::{self, BUTTON_HINT_FONT};
+use crate::ui::list_rows;
 use crate::ui::mark::Mark;
 use crate::ui::panel::{
     self, ActionIcon, DIVIDER_H, EPSILON, Lead, ROW_GAP, ROW_H, ROW_RADIUS, RowIcon, Tone, Trail,
@@ -328,7 +329,7 @@ fn row_icon<'a>(entry: Entry, panel: &Drawers, view: &DrawerView<'a>) -> RowIcon
     let site = |at: usize| {
         tabs.get(at)
             .filter(|tab| tab.url != HOME_URL)
-            .and_then(|tab| hub::site_icon(icons, &tab.url))
+            .and_then(|tab| list_rows::site_icon(icons, &tab.url))
             .map(RowIcon::Image)
     };
     let icon = match entry {
