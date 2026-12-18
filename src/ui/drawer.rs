@@ -6,7 +6,9 @@ use crate::browser::HOME_URL;
 use crate::config::FaceLabels;
 use crate::data::session::TabInfo;
 use crate::event::bindings::Action;
-use crate::overlay::drawer::{AccessSection, Drawer, Drawers, Entry, OptionsRow, Row};
+use crate::overlay::drawer::{
+    AccessSection, Drawer, DrawerSection, Drawers, Entry, OptionsRow, Row, space_label,
+};
 use crate::overlay::settings::Settings;
 use crate::ui::download_chip::Chip;
 use crate::ui::favicon::PageIcons;
@@ -15,8 +17,8 @@ use crate::ui::keys::{self, BUTTON_HINT_FONT};
 use crate::ui::list_rows;
 use crate::ui::mark::Mark;
 use crate::ui::panel::{
-    self, ActionIcon, DIVIDER_H, EPSILON, Lead, ROW_GAP, ROW_H, ROW_RADIUS, RowIcon, Tone, Trail,
-    center_selected,
+    self, ActionIcon, BarItem, DIVIDER_H, EPSILON, Lead, ROW_GAP, ROW_H, ROW_RADIUS, RowIcon, Tone,
+    Trail, center_selected,
 };
 use crate::ui::theme::{self, ROW_FONT, palette, text_size};
 use egui_phosphor::{bold, fill};
@@ -110,20 +112,9 @@ pub(in crate::ui) fn add_drawer(
                 ui.set_width(width);
                 ui.set_min_height(screen.height() - margin.y);
                 ui.spacing_mut().item_spacing.y = ROW_GAP;
-                if let Some(shown) = panel.section() {
-                    let sections: Vec<AccessSection> = panel.sections().collect();
-                    let clicked = panel::section_bar(
-                        ui,
-                        panel::BarRoom::Spread(egui::Rangef::new(left, left + outer)),
-                        &sections,
-                        shown,
-                        AccessSection::label,
-                        section_glyph,
-                        |_| None,
-                    );
-                    if let Some(section) = clicked {
-                        commands.push(AppCommand::Drawer(DrawerAction::Section(section)));
-                    }
+                if panel.shown_section().is_some() {
+                    let room = panel::BarRoom::Spread(egui::Rangef::new(left, left + outer));
+                    add_section_bar(ui, room, panel, commands);
                     panel::divider(ui, width);
                 }
                 let list_top = ui.cursor().top();
@@ -207,6 +198,10 @@ fn add_rows(
     let first = range.start;
     let rows = panel.rows().iter().enumerate();
     for (index, row) in rows.take(range.end).skip(first) {
+        // The section bar's `+` stands for it.
+        if row.entry == Entry::NewSpace {
+            continue;
+        }
         if row.rule_above && index > first {
             panel::divider(ui, width);
         }
@@ -269,6 +264,48 @@ fn add_rows(
             commands.push(AppCommand::Drawer(DrawerAction::Adjust(dx)));
         } else if resp.clicked() {
             commands.push(AppCommand::Drawer(DrawerAction::Click(index)));
+        }
+    }
+}
+
+/// The drawer's section bar: Quick Access's sections, or Quick Tabs' spaces
+/// by number and the `+` that makes the next.
+fn add_section_bar(
+    ui: &mut egui::Ui,
+    room: panel::BarRoom,
+    panel: &Drawers,
+    commands: &mut Vec<AppCommand>,
+) {
+    let sections: Vec<DrawerSection> = panel.bar().collect();
+    let labels: Vec<String> = sections
+        .iter()
+        .map(|&section| match section {
+            DrawerSection::Access(section) => section.label().to_string(),
+            DrawerSection::Space(number) => space_label(number),
+            DrawerSection::NewSpace => String::new(),
+        })
+        .collect();
+    let items: Vec<BarItem> = sections
+        .iter()
+        .zip(&labels)
+        .map(|(&section, label)| BarItem {
+            label,
+            icon: match section {
+                DrawerSection::Access(section) => Some(section_glyph(section)),
+                DrawerSection::Space(_) => None,
+                DrawerSection::NewSpace => Some(hub::NEW_TAB_ICON),
+            },
+            mark: None,
+        })
+        .collect();
+    let shown = panel.shown_section();
+    let active = sections.iter().position(|&section| Some(section) == shown);
+    let clicked = panel::section_bar_of(ui, room, &items, active.unwrap_or(0));
+    if let Some(at) = clicked {
+        commands.push(AppCommand::Drawer(DrawerAction::Section(sections[at])));
+        // Its section shows nothing more to click.
+        if sections[at] == DrawerSection::NewSpace {
+            commands.push(AppCommand::Drawer(DrawerAction::Activate));
         }
     }
 }
@@ -384,8 +421,12 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) 
     if let Some(verb) = panel.x_verb() {
         hints.push((&x, verb));
     }
-    if panel.section().is_some() {
-        hints.push((&keys::SHOULDERS, "section"));
+    match panel.shown_section() {
+        Some(DrawerSection::Access(_)) => hints.push((&keys::SHOULDERS, "section")),
+        Some(DrawerSection::Space(_) | DrawerSection::NewSpace) => {
+            hints.push((&keys::SHOULDERS, "space"))
+        }
+        None => {}
     }
     hints.push((&b, "back"));
     ui.scope(|ui| {
@@ -475,7 +516,7 @@ fn glyph(entry: Entry) -> &'static str {
         Entry::Options(OptionsRow::MoveRight) => bold::ARROW_RIGHT,
         Entry::Options(OptionsRow::Remove) => bold::TRASH,
         Entry::Tab(_) => bold::BROWSER,
-        Entry::NewTab => hub::NEW_TAB_ICON,
+        Entry::NewTab | Entry::NewSpace => hub::NEW_TAB_ICON,
         Entry::AllTabs => bold::BROWSERS,
         Entry::Quick(field) => match Settings::fields()[field].quick_label() {
             "Scaling" => bold::FRAME_CORNERS,

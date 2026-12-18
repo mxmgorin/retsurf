@@ -2,7 +2,9 @@
 //! a saved session. All tabs share one rendering context, so exactly one is
 //! shown at a time.
 
-use super::tab_order::{cap_victim, focus_after_close, insert_at, step_in_space};
+use super::tab_order::{
+    cap_victim, focus_after_close, insert_at, nth_space, space_numbers, step_in_space,
+};
 use super::{AppBrowser, SpaceId, Tab, pages::home};
 use crate::data::session::TabInfo;
 use ::url::Url;
@@ -24,6 +26,7 @@ impl AppBrowser {
     /// A snapshot of the open tabs for the Hub's Tabs section.
     pub fn tabs(&self) -> Vec<TabInfo> {
         let active = self.inner.active.get();
+        let numbers = space_numbers(&self.inner.spaces());
         self.inner
             .tabs
             .borrow()
@@ -44,6 +47,7 @@ impl AppBrowser {
                     url: tab.state.page_url.clone(),
                     active: i == active,
                     launched: tab.state.launched.is_some(),
+                    space: numbers[i],
                     favicon: tab.favicon.clone(),
                     thumbnail: tab.thumbnail.clone(),
                 }
@@ -103,6 +107,19 @@ impl AppBrowser {
             return;
         };
         let space = self.inner.current_space();
+        self.inner.adopt_tab(Tab::loading(webview, url, space));
+        self.trim_tabs();
+    }
+
+    /// Open a new tab at `url` at the end of the space numbered `space`, or of
+    /// a new space after the last with `None`, and show it.
+    pub fn open_tab_in(&mut self, url: &str, space: Option<usize>) {
+        let Some(webview) = self.build_tab(url) else {
+            return;
+        };
+        let spaces = self.inner.spaces();
+        let space = space.and_then(|number| nth_space(&spaces, number));
+        let space = space.unwrap_or_else(|| self.inner.new_space());
         self.inner.adopt_tab(Tab::loading(webview, url, space));
         self.trim_tabs();
     }

@@ -29,6 +29,26 @@ pub(super) fn run_of<S: PartialEq>(spaces: &[S], at: usize) -> Range<usize> {
     start..end
 }
 
+/// Each tab's space number: the place of its space among them, from 0.
+pub(super) fn space_numbers<S: PartialEq>(spaces: &[S]) -> Vec<usize> {
+    let mut number = 0;
+    (0..spaces.len())
+        .map(|at| {
+            if at > 0 && spaces[at] != spaces[at - 1] {
+                number += 1;
+            }
+            number
+        })
+        .collect()
+}
+
+/// The space numbered `number`, if there is one.
+pub(super) fn nth_space<S: PartialEq + Copy>(spaces: &[S], number: usize) -> Option<S> {
+    let numbers = space_numbers(spaces);
+    let at = numbers.iter().position(|&n| n == number)?;
+    Some(spaces[at])
+}
+
 /// The tab to show once the one at `closed` goes: the most recently shown or
 /// opened of the rest of its space, else of the space to its left, else of the
 /// one to its right; the nearest on a tie, right before left. An index into
@@ -90,6 +110,14 @@ mod tests {
         assert_eq!(run_of(&spaces, 0), 0..2);
         assert_eq!(run_of(&spaces, 3), 2..5);
         assert_eq!(run_of(&spaces, 5), 5..6);
+    }
+
+    #[test]
+    fn spaces_number_by_their_order() {
+        let spaces = [7, 7, 3, 9, 9];
+        assert_eq!(space_numbers(&spaces), [0, 0, 1, 2, 2]);
+        assert_eq!(nth_space(&spaces, 1), Some(3));
+        assert_eq!(nth_space(&spaces, 3), None);
     }
 
     #[test]

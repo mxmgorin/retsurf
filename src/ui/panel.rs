@@ -807,7 +807,10 @@ pub(super) fn section_bar_of(
         BarRoom::Spread(stretch) => stretch.span(),
     };
     let fits = wanted <= width;
-    let labelled = |at: usize| fits || at == active || !items[at].has_glyph();
+    let labelled = |at: usize| {
+        let item = &items[at];
+        !item.label.is_empty() && (fits || at == active || !item.has_glyph())
+    };
     let text = |text: String, active: bool| {
         egui::RichText::new(text)
             .color(ink(active, palette().text))

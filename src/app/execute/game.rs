@@ -11,7 +11,9 @@ use crate::event::game::input_map::{
     Dir, KEY_PREFIX, KeyMods, LAYER_PREFIX, PAD_PREFIX, RawTarget, Side,
 };
 use crate::overlay::confirm::Ask;
-use crate::overlay::drawer::{Drawer, Entry, Opening, OptionsRow, Over, SiteHead, TabRow};
+use crate::overlay::drawer::{
+    Drawer, DrawerSection, Entry, Opening, OptionsRow, Over, SiteHead, TabRow,
+};
 use crate::overlay::game::input_maps::{MapAction, MapRow, NEW_MAP_NAME, NameFor, Press};
 use crate::overlay::game::map_edit::{
     self, CaptureFor, DIRECTIONS, Device, EditPress, Kind, LayerName, LayerRow, Modifier,
@@ -103,6 +105,7 @@ impl App {
             .map(|(index, tab)| TabRow {
                 index,
                 title: &tab.title,
+                space: tab.space,
             })
             .collect();
         let opening = Opening {
@@ -173,7 +176,7 @@ impl App {
                 Entry::Options(row) => self.step_options_row(row, *dx, out),
                 _ => {}
             },
-            DrawerAction::Section(section) => self.ui.drawers.set_section(*section),
+            DrawerAction::Section(section) => self.ui.drawers.show(*section),
             DrawerAction::Click(index) => {
                 let panel = &mut self.ui.drawers;
                 let activate = panel.selected() == *index || !panel.stepper(*index);
@@ -239,9 +242,15 @@ impl App {
                 self.ui.drawers.close();
                 self.open_tab_at(index);
             }
-            Entry::NewTab => {
+            // In the space shown, or on `+` in a space of its own.
+            Entry::NewTab | Entry::NewSpace => {
+                let space = match (row, self.ui.drawers.shown_section()) {
+                    (Entry::NewTab, Some(DrawerSection::Space(number))) => Some(number),
+                    _ => None,
+                };
                 self.ui.drawers.close();
-                self.new_tab();
+                let home = self.config.home.page.clone();
+                self.browser.open_tab_in(&home, space);
             }
             Entry::Quick(field) => self.step_quick(field, 1, out),
             Entry::InputMap => {

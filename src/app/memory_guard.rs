@@ -223,6 +223,7 @@ mod tests {
                 url: url.to_string(),
                 active: false,
                 launched: false,
+                space: 0,
                 favicon: None,
                 thumbnail: None,
             })

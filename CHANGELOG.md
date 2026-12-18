@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Spaces: numbered sets of tabs. Quick Tabs shows one space at a time, L1 / R1 stepping them; + past the last opens a tab in a new space
 - Log file on desktop: `retsurf.log` in the data directory, with the run before in `retsurf.prev.log`; Settings > System > Diagnostics > Logs opens their folder
 - Settings > System > Diagnostics > Log level (`[debug] log_level`)
 - `RETSURF_LOG_FILE=-` writes no log file

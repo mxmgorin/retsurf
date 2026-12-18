@@ -30,6 +30,8 @@ pub struct TabInfo {
     pub active: bool,
     /// Whether it runs a bookmark as an app or a game.
     pub launched: bool,
+    /// Its space's number, counted from 0 in their order.
+    pub space: usize,
     pub favicon: Option<crate::browser::Favicon>,
     /// Its page as last painted, kept for the tab grid.
     pub thumbnail: Option<crate::browser::Thumbnail>,
@@ -194,6 +196,7 @@ mod tests {
             url: url.to_string(),
             active,
             launched: false,
+            space: 0,
             favicon: None,
             thumbnail: None,
         }

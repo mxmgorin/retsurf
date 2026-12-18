@@ -233,6 +233,8 @@ pub enum Entry {
     NewTab,
     /// Show every open tab in the Hub.
     AllTabs,
+    /// Open a tab in a new space past the last; the section bar's `+` shows it.
+    NewSpace,
 }
 
 /// A table row: an entry, a `quick` settings row by its quick label, the
@@ -335,6 +337,7 @@ impl Entry {
             Entry::Options(OptionsRow::Remove) => "Remove",
             Entry::Tab(_) => "Tab",
             Entry::NewTab => "New tab",
+            Entry::NewSpace => "New space",
             Entry::AllTabs => "All tabs",
         }
     }
@@ -370,6 +373,7 @@ impl Entry {
             Entry::Tab(_) => Press::Show,
             Entry::NewTab => Press::NewTab,
             Entry::AllTabs => Press::AllTabs,
+            Entry::NewSpace => Press::NewSpace,
             Entry::Quit => Press::Quit,
             _ => Press::Select,
         }
@@ -428,6 +432,8 @@ pub enum Press {
     Show,
     /// Opens a tab; the row shows no label to say so.
     NewTab,
+    /// Opens a tab in a space of its own; the row shows no label to say so.
+    NewSpace,
     /// Shows every open tab; the row shows no label to say so.
     AllTabs,
     /// Opens the settings; the row shows no label to say so.
@@ -447,6 +453,7 @@ impl Press {
             Press::Type => "type",
             Press::Show => "switch",
             Press::NewTab => "new tab",
+            Press::NewSpace => "new space",
             Press::AllTabs => "all tabs",
             Press::Settings => "settings",
             Press::Quit => "quit",
@@ -454,14 +461,45 @@ impl Press {
     }
 }
 
+/// A section of a drawer: one of Quick Access's, or one of Quick Tabs'
+/// spaces and the `+` past them that a new tab opens a space in.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum DrawerSection {
+    Access(AccessSection),
+    /// A space by its number, counted from 0.
+    Space(usize),
+    NewSpace,
+}
+
+/// A space's name: its number, counted from 1.
+pub fn space_label(number: usize) -> String {
+    (number + 1).to_string()
+}
+
 /// A section's runs of entries; no section on a drawer without them.
-type Listing = (Option<AccessSection>, Vec<Vec<Entry>>);
+type Listing = (Option<DrawerSection>, Vec<Vec<Entry>>);
 
 /// What `drawer` lists `over` a tab or Home, a bookmark `launched` or not,
-/// with `tabs` as Quick Tabs' open tabs.
-fn listings(drawer: Drawer, over: Over, launched: bool, tabs: &[usize]) -> Vec<Listing> {
+/// with `tabs` as Quick Tabs' open tabs, a section per space.
+fn listings(drawer: Drawer, over: Over, launched: bool, tabs: &[TabRow]) -> Vec<Listing> {
     match drawer {
-        Drawer::QuickTabs => vec![(None, groups(QUICK_TABS, over, launched, tabs))],
+        Drawer::QuickTabs => {
+            let spaces = tabs
+                .iter()
+                .map(|tab| tab.space)
+                .max()
+                .map_or(0, |last| last + 1);
+            let space = |number: usize| {
+                let tabs: Vec<usize> = (tabs.iter())
+                    .filter(|tab| tab.space == number)
+                    .map(|tab| tab.index)
+                    .collect();
+                let section = Some(DrawerSection::Space(number));
+                (section, groups(QUICK_TABS, over, launched, &tabs))
+            };
+            let new_space = (Some(DrawerSection::NewSpace), vec![vec![Entry::NewSpace]]);
+            (0..spaces).map(space).chain([new_space]).collect()
+        }
         Drawer::QuickAccess => {
             let sections = match over {
                 Over::Home => OVER_HOME,
@@ -470,7 +508,10 @@ fn listings(drawer: Drawer, over: Over, launched: bool, tabs: &[usize]) -> Vec<L
             };
             sections
                 .iter()
-                .map(|&section| (Some(section), groups(section.layout(), over, launched, &[])))
+                .map(|&section| {
+                    let groups = groups(section.layout(), over, launched, &[]);
+                    (Some(DrawerSection::Access(section)), groups)
+                })
                 .collect()
         }
     }
@@ -619,6 +660,8 @@ pub struct Opening<'a> {
 pub struct TabRow<'a> {
     pub index: usize,
     pub title: &'a str,
+    /// Its space's number, counted from 0.
+    pub space: usize,
 }
 
 #[cfg(test)]
@@ -653,7 +696,7 @@ pub struct Drawers {
     foot: usize,
     /// The sections in the section bar's order, each with where its rows
     /// start; none on a drawer without them.
-    sections: Vec<(AccessSection, usize)>,
+    sections: Vec<(DrawerSection, usize)>,
     /// The shown section's place in `sections`.
     section: usize,
     /// What the drawer is up over, whose last section is kept apart.
@@ -708,8 +751,7 @@ impl Drawers {
     pub fn open(&mut self, opening: &Opening, config: &AppConfig) {
         let (drawer, over) = (opening.drawer, opening.over);
         let address = Entry::Run(Action::Address);
-        let tabs: Vec<usize> = opening.tabs.iter().map(|tab| tab.index).collect();
-        let mut listings = listings(drawer, over, opening.launched, &tabs);
+        let mut listings = listings(drawer, over, opening.launched, opening.tabs);
         let site = opening
             .site
             .filter(|_| drawer == Drawer::QuickAccess && over != Over::Home);
@@ -727,7 +769,7 @@ impl Drawers {
             let settings = listings
                 .iter_mut()
                 .filter(|(_, groups)| groups.iter().any(|group| !group.is_empty()))
-                .find(|(section, _)| *section != Some(AccessSection::Tab))
+                .find(|(section, _)| *section != Some(DrawerSection::Access(AccessSection::Tab)))
                 .and_then(|(_, groups)| groups.last_mut());
             if let Some(settings) = settings {
                 // Over a game stepping it would rerun the tab, a second way out.
@@ -809,8 +851,8 @@ impl Drawers {
         self.rows = rows;
         self.sections = sections;
         self.section = 0;
-        let last = *self.last_section();
-        let at = self.sections().position(|section| section == last);
+        let last = DrawerSection::Access(*self.last_section());
+        let at = self.bar().position(|section| section == last);
         if let Some(at) = at {
             self.show_section(at);
         }
@@ -825,7 +867,10 @@ impl Drawers {
     ) {
         let options = tile.as_ref().map(|tile| {
             let rows = options_rows(tile.manual, tile.game);
-            (Some(AccessSection::Bookmark), vec![rows])
+            (
+                Some(DrawerSection::Access(AccessSection::Bookmark)),
+                vec![rows],
+            )
         });
         let listings = listings(Drawer::QuickAccess, Over::Home, launched.is_some(), &[]);
         self.lay_out(
@@ -851,7 +896,10 @@ impl Drawers {
     /// Show Quick Access on `tile`'s options alone.
     pub fn open_options(&mut self, tile: HomeTile, config: &AppConfig) {
         let rows = options_rows(tile.manual, tile.game);
-        let listing = (Some(AccessSection::Bookmark), vec![rows]);
+        let listing = (
+            Some(DrawerSection::Access(AccessSection::Bookmark)),
+            vec![rows],
+        );
         self.lay_out(Drawer::QuickAccess, Over::Home, false, vec![listing]);
         self.refresh(config);
         self.bookmark = Some(OptionsBookmark {
@@ -1060,13 +1108,21 @@ impl Drawers {
     }
 
     /// The shown section, on a drawer with sections.
-    pub fn section(&self) -> Option<AccessSection> {
+    pub fn shown_section(&self) -> Option<DrawerSection> {
         self.sections.get(self.section).map(|&(section, _)| section)
     }
 
     /// The drawer's sections, in the section bar's order.
-    pub fn sections(&self) -> impl Iterator<Item = AccessSection> + '_ {
+    pub fn bar(&self) -> impl Iterator<Item = DrawerSection> + '_ {
         self.sections.iter().map(|&(section, _)| section)
+    }
+
+    /// The shown section of Quick Access.
+    pub fn section(&self) -> Option<AccessSection> {
+        match self.shown_section()? {
+            DrawerSection::Access(section) => Some(section),
+            DrawerSection::Space(_) | DrawerSection::NewSpace => None,
+        }
     }
 
     /// Show the section `delta` places along the section bar, past either end
@@ -1080,8 +1136,8 @@ impl Drawers {
     }
 
     /// Show `section`, when the drawer has it.
-    pub fn set_section(&mut self, section: AccessSection) {
-        let at = self.sections().position(|shown| shown == section);
+    pub fn show(&mut self, section: DrawerSection) {
+        let at = self.bar().position(|shown| shown == section);
         if let Some(at) = at.filter(|&at| at != self.section) {
             self.show_section(at);
             self.remember_section();
@@ -1186,9 +1242,12 @@ impl Drawers {
         self.rows[self.selected].entry
     }
 
-    /// What A does on the focused row.
+    /// What A does on the focused row; a new tab on the `+` space makes one.
     pub fn press(&self) -> Press {
-        self.row().press()
+        match (self.row(), self.shown_section()) {
+            (Entry::NewTab, Some(DrawerSection::NewSpace)) => Press::NewSpace,
+            (row, _) => row.press(),
+        }
     }
 }
 
@@ -1231,6 +1290,15 @@ mod tests {
             .collect()
     }
 
+    /// Quick Access's sections in `panel`'s bar.
+    fn sections_of(panel: &Drawers) -> Vec<AccessSection> {
+        let access = |section| match section {
+            DrawerSection::Access(section) => Some(section),
+            DrawerSection::Space(_) | DrawerSection::NewSpace => None,
+        };
+        panel.bar().filter_map(access).collect()
+    }
+
     /// The labels of the shown section's rows.
     fn listed(panel: &Drawers) -> Vec<&str> {
         panel.list().map(|at| panel.label(at)).collect()
@@ -1260,10 +1328,10 @@ mod tests {
         let shown = |mode: TabMode| {
             let mut panel = open(mode);
             assert_eq!(rules_of(&panel), [panel.foot().start], "{mode:?}");
-            let sections: Vec<AccessSection> = panel.sections().collect();
+            let sections: Vec<AccessSection> = sections_of(&panel);
             let mut lists = Vec::new();
             for section in sections {
-                panel.set_section(section);
+                panel.show(DrawerSection::Access(section));
                 // Shown only where the page draws through shaders.
                 let rows = listed(&panel)
                     .into_iter()
@@ -1346,9 +1414,9 @@ mod tests {
         assert_eq!(panel.label(panel.selected()), settings::JS_PRESET);
         panel.open(&game, &config);
         assert_eq!(panel.section(), Some(AccessSection::Tab));
-        panel.set_section(AccessSection::Game);
+        panel.show(DrawerSection::Access(AccessSection::Game));
         assert_eq!(panel.label(panel.selected()), "Scaling");
-        panel.set_section(AccessSection::Tab);
+        panel.show(DrawerSection::Access(AccessSection::Tab));
         panel.open(&page, &config);
         assert_eq!(panel.section(), Some(AccessSection::Page));
         assert_eq!(panel.row(), Entry::Run(Action::Reader));
@@ -1368,7 +1436,7 @@ mod tests {
         // Over Home a tile's rows come first whatever was shown last.
         panel.open_home(None, None, &config);
         assert_eq!(panel.section(), Some(AccessSection::Home));
-        panel.set_section(AccessSection::Hub);
+        panel.show(DrawerSection::Access(AccessSection::Hub));
         panel.open_home(Some(tile(true, false)), None, &config);
         assert_eq!(panel.section(), Some(AccessSection::Bookmark));
         panel.open_home(None, None, &config);
@@ -1397,7 +1465,11 @@ mod tests {
         let tabs = |row: &Entry| {
             matches!(
                 row,
-                Entry::Tab(_) | Entry::NewTab | Entry::AllTabs | Entry::Run(Action::Address)
+                Entry::Tab(_)
+                    | Entry::NewTab
+                    | Entry::NewSpace
+                    | Entry::AllTabs
+                    | Entry::Run(Action::Address)
             )
         };
         assert!(quick_tabs.iter().all(tabs));
@@ -1426,9 +1498,9 @@ mod tests {
         assert!(home.iter().all(|row| matches!(row, Entry::Quick(_))));
         assert!(home.iter().any(|row| row.label() == "Sort"));
         assert!(!home.iter().any(|row| row.label() == "Page theme"));
-        panel.set_section(AccessSection::Hub);
+        panel.show(DrawerSection::Access(AccessSection::Hub));
         let mut page = open(TabMode::Page);
-        page.set_section(AccessSection::Hub);
+        page.show(DrawerSection::Access(AccessSection::Hub));
         assert_eq!(listed(&panel), listed(&page));
         assert_eq!(
             entries(Drawer::QuickTabs, Over::Home, false),
@@ -1555,8 +1627,8 @@ mod tests {
                 &config,
             );
             let plain = entries_of(&panel);
-            let sections: Vec<AccessSection> = panel.sections().collect();
-            panel.set_section(settings);
+            let sections: Vec<AccessSection> = sections_of(&panel);
+            panel.show(DrawerSection::Access(settings));
             let end = panel.list().end;
             assert_eq!(panel.bookmark_id(), None);
             panel.open(
@@ -1578,7 +1650,7 @@ mod tests {
             want.push(Entry::ResetSite);
             want.extend(plain[end..].iter().map(site_reader));
             assert_eq!(entries_of(&panel), want);
-            assert_eq!(panel.sections().collect::<Vec<_>>(), sections);
+            assert_eq!(sections_of(&panel), sections);
             assert_eq!(panel.bookmark_id(), Some("itch"));
         }
     }
@@ -1700,10 +1772,10 @@ mod tests {
             AccessSection::Home,
             AccessSection::Hub,
         ];
-        assert_eq!(panel.sections().collect::<Vec<_>>(), sections);
+        assert_eq!(sections_of(&panel), sections);
         assert_eq!(rules_of(&panel), [panel.foot().start]);
         panel.open_home(None, None, &AppConfig::default());
-        assert_eq!(panel.sections().collect::<Vec<_>>(), sections[1..]);
+        assert_eq!(sections_of(&panel), sections[1..]);
     }
 
     /// Over the bookmarks Quick Access shows a bookmark's options alone.
@@ -1711,7 +1783,7 @@ mod tests {
     fn the_options_open_alone() {
         let mut panel = Drawers::new();
         panel.open_options(tile(false, false), &AppConfig::default());
-        let sections: Vec<AccessSection> = panel.sections().collect();
+        let sections: Vec<AccessSection> = sections_of(&panel);
         assert_eq!(sections, [AccessSection::Bookmark]);
         let listed: Vec<Entry> = panel.list().map(|at| panel.rows()[at].entry).collect();
         assert_eq!(listed, options_rows(false, false));
@@ -1803,10 +1875,12 @@ mod tests {
             TabRow {
                 index: 0,
                 title: "A",
+                space: 0,
             },
             TabRow {
                 index: 1,
                 title: "B",
+                space: 0,
             },
         ];
         let quick_tabs = Opening {
@@ -1834,7 +1908,11 @@ mod tests {
         let tabs: Vec<TabRow> = titles
             .iter()
             .enumerate()
-            .map(|(index, &title)| TabRow { index, title })
+            .map(|(index, &title)| TabRow {
+                index,
+                title,
+                space: 0,
+            })
             .collect();
         let quick_tabs = |over, launched| Opening {
             address: "https://example.com/a",
@@ -1917,13 +1995,13 @@ mod tests {
             let mut panel = open(mode);
             assert_eq!(foot(&panel), [Entry::Settings, Entry::Quit], "{mode:?}");
             assert_eq!(panel.head().len(), 0);
-            for section in panel.sections().collect::<Vec<_>>() {
-                panel.set_section(section);
+            for section in sections_of(&panel) {
+                panel.show(DrawerSection::Access(section));
                 assert!(panel.list().all(|at| !panel.foot().contains(&at)));
             }
         }
         let mut panel = open(TabMode::Page);
-        panel.set_section(AccessSection::Page);
+        panel.show(DrawerSection::Access(AccessSection::Page));
         panel.move_sel(-1);
         assert_eq!((panel.row(), panel.press().verb()), (Entry::Quit, "quit"));
         assert!(panel.move_across(1));
@@ -1937,6 +2015,48 @@ mod tests {
         assert_eq!(panel.row(), Entry::Run(Action::Reader));
         panel.select(panel.foot().end - 1);
         assert_eq!(panel.section(), Some(AccessSection::Page));
+    }
+
+    /// Quick Tabs shows a space at a time, opening on the shown tab's, with a
+    /// `+` past the last where a new tab makes a space; L1/R1 step them round.
+    #[test]
+    fn quick_tabs_show_a_space_at_a_time() {
+        let tabs: Vec<TabRow> = [(0, "A", 0), (1, "B", 0), (2, "C", 1)]
+            .iter()
+            .map(|&(index, title, space)| TabRow {
+                index,
+                title,
+                space,
+            })
+            .collect();
+        let mut panel = Drawers::new();
+        let opening = Opening {
+            tabs: &tabs,
+            shown_tab: Some(2),
+            ..Opening::bare(Drawer::QuickTabs, Over::Tab(TabMode::Page))
+        };
+        panel.open(&opening, &AppConfig::default());
+        let bar: Vec<DrawerSection> = panel.bar().collect();
+        let spaces = [DrawerSection::Space(0), DrawerSection::Space(1)];
+        assert_eq!(bar, [spaces[0], spaces[1], DrawerSection::NewSpace]);
+        let listed = |panel: &Drawers| -> Vec<Entry> {
+            panel.list().map(|at| panel.rows()[at].entry).collect()
+        };
+        assert_eq!(panel.shown_section(), Some(spaces[1]));
+        assert_eq!(
+            (panel.row(), listed(&panel)),
+            (Entry::Tab(2), vec![Entry::Tab(2)])
+        );
+        panel.switch_section(1);
+        assert_eq!(panel.shown_section(), Some(DrawerSection::NewSpace));
+        assert_eq!(listed(&panel), [Entry::NewSpace]);
+        assert_eq!(
+            (panel.row(), panel.press().verb()),
+            (Entry::NewSpace, "new space")
+        );
+        panel.switch_section(1);
+        assert_eq!(listed(&panel), [Entry::Tab(0), Entry::Tab(1)]);
+        assert_eq!((panel.row(), panel.press()), (Entry::Tab(0), Press::Show));
     }
 
     /// What the footer says A does follows the focused row and its state.

@@ -5,7 +5,7 @@
 
 use crate::browser::BrowserCommand;
 use crate::data::bookmarks::Filter;
-use crate::overlay::drawer::{AccessSection, Drawer};
+use crate::overlay::drawer::{Drawer, DrawerSection};
 use crate::overlay::hub::Section;
 use crate::overlay::osk::{OskCommand, PadInput};
 use crate::overlay::settings::SettingsSection;
@@ -145,8 +145,8 @@ pub enum DrawerAction {
     Click(usize),
     /// Left/Right on the focused row: step its value.
     Adjust(i32),
-    /// Show a section of Quick Access.
-    Section(AccessSection),
+    /// Show a section of the drawer.
+    Section(DrawerSection),
     /// X on the focused row: take away what it holds, a site's own value or
     /// an open tab.
     Remove,
