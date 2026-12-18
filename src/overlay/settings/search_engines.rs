@@ -135,9 +135,9 @@ impl Engines {
         }
     }
 
-    /// Move the highlight by `dy`, clamped to the level's ends.
+    /// Move the highlight by `dy`, past either end of the level to the other.
     pub(super) fn move_sel(&mut self, dy: i32, browser: &BrowserConfig) {
-        let to = crate::data::list::step(self.cursor(), dy, self.len(browser));
+        let to = crate::data::list::wrap(self.cursor(), dy, self.len(browser));
         self.set_cursor(to);
     }
 

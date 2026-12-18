@@ -365,18 +365,18 @@ impl Settings {
         draft.set_section(section);
     }
 
-    /// Switch the active section by `delta` (clamped, no wrap).
+    /// Switch the active section by `delta`, past either end to the other.
     pub fn switch_section(&mut self, delta: i32) {
         let Some(draft) = self.draft_mut() else {
             return;
         };
-        let i = crate::data::list::step(draft.section.index(), delta, SettingsSection::ALL.len());
+        let i = crate::data::list::wrap(draft.section.index(), delta, SettingsSection::ALL.len());
         draft.set_section(SettingsSection::ALL[i]);
     }
 
-    /// Move the focus by `dy` rows within the active section (clamped, no wrap),
-    /// skipping the binding list's non-selectable headers. `update_rows` is the
-    /// About section's live update-block row count (ignored in other sections).
+    /// Move the focus by `dy` rows within the active section, past either end to
+    /// the other, skipping the binding list's non-selectable headers. `update_rows`
+    /// is the About section's live update-block row count (ignored in other sections).
     pub fn move_sel(&mut self, dy: i32, update_rows: usize) {
         let Some(draft) = self.draft_mut() else {
             return;
@@ -387,7 +387,7 @@ impl Settings {
                 Sel::About(i) => i,
                 Sel::Field(_) => 0,
             };
-            let to = crate::data::list::step(at, dy, about_row_count(update_rows));
+            let to = crate::data::list::wrap(at, dy, about_row_count(update_rows));
             draft.selected = Sel::About(to);
             return;
         }
@@ -406,7 +406,7 @@ impl Settings {
         let Some(pos) = rows.iter().position(|&g| g == cur) else {
             return;
         };
-        let np = crate::data::list::step(pos, dy, rows.len());
+        let np = crate::data::list::wrap(pos, dy, rows.len());
         draft.selected = Sel::Field(rows[np]);
     }
 
@@ -657,6 +657,25 @@ mod tests {
         settings.open_door();
         settings.switch_section(1);
         assert!(!settings.bindings_open());
+    }
+
+    /// Sections and rows step past either end to the other.
+    #[test]
+    fn sections_and_rows_wrap() {
+        let mut settings = Settings::new();
+        settings.open(&AppConfig::default());
+        let all = SettingsSection::ALL;
+        let (first, last) = (all[0], all[all.len() - 1]);
+        settings.set_section(first);
+        settings.switch_section(-1);
+        assert!(settings.section() == last);
+        settings.switch_section(1);
+        assert!(settings.section() == first);
+        let top = settings.selected();
+        settings.move_sel(-1, 0);
+        assert_ne!(settings.selected(), top);
+        settings.move_sel(1, 0);
+        assert_eq!(settings.selected(), top);
     }
 
     /// A map chosen on the input-map screens meanwhile survives the close.

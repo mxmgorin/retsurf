@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Access: the Game section shows only in Game Mode; Enter and Exit game mode sit in the Tab section, JS preset in the Page section over a page
 - The Hub's lists and tab grid wrap: Up from the top reaches the bottom row
 - The Hub's sections wrap: past the last section the first one shows
+- Settings: sections and rows wrap, as in the Hub and Quick Access
 - Bookmarks are a screen of their own, out of the Hub, opened from Quick Access's Hub section: its sections are the filters, Y opens a bookmark's options, X removes it
 - Home: X removes the focused bookmark and Y opens its options, as in Bookmarks; Quick Access's Sort row steps the sort
 - History and Downloads: Clear all and Clear finished sit centred under the list
