@@ -724,9 +724,24 @@ const SECTION_GAP: f32 = 6.0;
 /// stand apart and each is a target a thumb can hit.
 const ICON_SECTION_W: f32 = 40.0;
 
-/// The top section bar: a button per section (icon and label, or just the icon
-/// on an inactive one where not all fit in `room`), its icon painted where
-/// `mark` gives one. Returns the clicked one.
+/// One button of a [`section_bar_of`].
+pub(super) struct BarItem<'a> {
+    pub label: &'a str,
+    /// Its glyph; an item without one keeps its label where the bar is short of
+    /// room.
+    pub icon: Option<&'static str>,
+    /// Painted in place of the glyph.
+    pub mark: Option<Mark>,
+}
+
+impl BarItem<'_> {
+    fn has_glyph(&self) -> bool {
+        self.icon.is_some() || self.mark.is_some()
+    }
+}
+
+/// [`section_bar_of`] over `sections`, each named by `label` and shown by
+/// `icon`, or by the `mark` painted in its place. Returns the clicked one.
 pub(super) fn section_bar<T: Copy + PartialEq>(
     ui: &mut egui::Ui,
     room: BarRoom,
@@ -736,9 +751,36 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
     icon: fn(T) -> &'static str,
     mark: impl Fn(T) -> Option<Mark>,
 ) -> Option<T> {
+    let items: Vec<BarItem> = sections
+        .iter()
+        .map(|&section| BarItem {
+            label: label(section),
+            icon: Some(icon(section)),
+            mark: mark(section),
+        })
+        .collect();
+    let active = sections.iter().position(|&section| section == active);
+    section_bar_of(ui, room, &items, active.unwrap_or(0)).map(|at| sections[at])
+}
+
+/// The scroll a [`section_bar_of`] too long for its room runs in.
+const BAR_SALT: &str = "section_bar";
+
+/// The top section bar: a button per item (icon and label, or just the icon on
+/// an inactive one where not all fit in `room`), scrolled to keep the `active`
+/// one in view where even that runs past `room`. Returns the clicked item's index.
+pub(super) fn section_bar_of(
+    ui: &mut egui::Ui,
+    room: BarRoom,
+    items: &[BarItem],
+    active: usize,
+) -> Option<usize> {
     let mut clicked = None;
     // Split off its icon, so a painted one keeps the glyph's spacing.
-    let spaced = |section: T| format!("  {}", label(section));
+    let spaced = |item: &BarItem| match item.has_glyph() {
+        true => format!("  {}", item.label),
+        false => item.label.to_string(),
+    };
     let font = egui::FontId::proportional(text_size(ROW_FONT));
     let padding = ui.spacing().button_padding.x;
     let text_w = |text: String| {
@@ -746,14 +788,15 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
             .size()
             .x
     };
-    let icon_ws: Vec<f32> = sections
+    let icon_ws: Vec<f32> = items
         .iter()
-        .map(|&section| match mark(section) {
-            Some(mark) => mark.size(ROW_FONT).x,
-            None => text_w(icon(section).to_string()),
+        .map(|item| match (item.mark, item.icon) {
+            (Some(mark), _) => mark.size(ROW_FONT).x,
+            (None, Some(icon)) => text_w(icon.to_string()),
+            (None, None) => 0.0,
         })
         .collect();
-    let label_ws: Vec<f32> = sections.iter().map(|&s| text_w(spaced(s))).collect();
+    let label_ws: Vec<f32> = items.iter().map(|item| text_w(spaced(item))).collect();
     let wanted: f32 = icon_ws
         .iter()
         .zip(&label_ws)
@@ -764,41 +807,46 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
         BarRoom::Spread(stretch) => stretch.span(),
     };
     let fits = wanted <= width;
-    let labelled = |section: T| fits || section == active;
+    let labelled = |at: usize| fits || at == active || !items[at].has_glyph();
     let text = |text: String, active: bool| {
         egui::RichText::new(text)
             .color(ink(active, palette().text))
             .size(text_size(ROW_FONT))
     };
+    let shown = ui.make_persistent_id((BAR_SALT, "active"));
+    let moved = ui.ctx().data(|d| d.get_temp::<usize>(shown)) != Some(active);
+    if moved {
+        ui.ctx().data_mut(|d| d.insert_temp(shown, active));
+    }
     let mut add_tab = |ui: &mut egui::Ui, at: usize, min_w: f32| {
-        let section = sections[at];
-        let mark = mark(section);
-        let mut atoms = egui::Atoms::new(match mark {
-            Some(mark) => egui::Atom::custom(mark_id(), mark.size(ROW_FONT)),
-            None => text(icon(section).to_string(), section == active).into(),
-        });
-        if labelled(section) {
-            atoms.push_right(text(spaced(section), section == active));
+        let item = &items[at];
+        let on = at == active;
+        let mut atoms = egui::Atoms::default();
+        match (item.mark, item.icon) {
+            (Some(mark), _) => atoms.push_right(egui::Atom::custom(mark_id(), mark.size(ROW_FONT))),
+            (None, Some(icon)) => atoms.push_right(text(icon.to_string(), on)),
+            (None, None) => {}
         }
-        let tab = egui::Button::selectable(section == active, atoms)
+        if labelled(at) {
+            atoms.push_right(text(spaced(item), on));
+        }
+        let tab = egui::Button::selectable(on, atoms)
             .corner_radius(corner(ROW_RADIUS))
             .min_size(egui::vec2(min_w, SECTION_H))
             .gap(0.0)
             .atom_ui(ui);
-        if let (Some(mark), Some(rect)) = (mark, tab.rect(mark_id())) {
-            mark.paint(
-                ui.painter(),
-                rect,
-                ROW_FONT,
-                ink(section == active, palette().text),
-            );
+        if let (Some(mark), Some(rect)) = (item.mark, tab.rect(mark_id())) {
+            mark.paint(ui.painter(), rect, ROW_FONT, ink(on, palette().text));
+        }
+        if on && moved {
+            tab.response.scroll_to_me(None);
         }
         if tab.response.clicked() {
-            clicked = Some(section);
+            clicked = Some(at);
         }
     };
-    let content = |at: usize, section: T| {
-        let label = if labelled(section) { label_ws[at] } else { 0.0 };
+    let content = |at: usize| {
+        let label = if labelled(at) { label_ws[at] } else { 0.0 };
         icon_ws[at] + label
     };
     // Each button's span along the bar, from its start.
@@ -806,15 +854,15 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
         BarRoom::Left(_) => {
             let mut x = 0.0;
             let mut spans = Vec::new();
-            for (at, &section) in sections.iter().enumerate() {
-                let least = match (fits, section == active) {
+            for (at, item) in items.iter().enumerate() {
+                let least = match (fits || !item.has_glyph(), at == active) {
                     (true, _) => 0.0,
                     // As much room either side of the active label as of
                     // the icons beside it.
                     (false, true) => ICON_SECTION_W + label_ws[at],
                     (false, false) => ICON_SECTION_W,
                 };
-                let w = least.max(content(at, section) + 2.0 * padding);
+                let w = least.max(content(at) + 2.0 * padding);
                 spans.push(egui::Rangef::new(x, x + w));
                 // The gap turns the flush button row into a segmented control.
                 x += w + SECTION_GAP;
@@ -822,28 +870,22 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
             spans
         }
         BarRoom::Spread(_) => {
-            let shown: Vec<f32> = sections
-                .iter()
-                .enumerate()
-                .map(|(at, &section)| {
-                    let frame = if section == active {
-                        2.0 * padding
-                    } else {
-                        0.0
-                    };
-                    content(at, section) + frame
+            let shown: Vec<f32> = (0..items.len())
+                .map(|at| {
+                    let frame = if at == active { 2.0 * padding } else { 0.0 };
+                    content(at) + frame
                 })
                 .collect();
-            let ends = (sections.len() + 1) as f32;
+            let ends = (items.len() + 1) as f32;
             let gap = ((width - shown.iter().sum::<f32>()) / ends).max(0.0);
             let mut x = gap;
             let mut spans = Vec::new();
-            for (at, &section) in sections.iter().enumerate() {
+            for (at, w) in shown.iter().enumerate() {
                 // A frameless one reaches halfway to its neighbours: a target
                 // for the thumb.
-                let reach = if section == active { 0.0 } else { gap / 2.0 };
-                spans.push(egui::Rangef::new(x - reach, x + shown[at] + reach));
-                x += shown[at] + gap;
+                let reach = if at == active { 0.0 } else { gap / 2.0 };
+                spans.push(egui::Rangef::new(x - reach, x + w + reach));
+                x += w + gap;
             }
             spans
         }
@@ -853,21 +895,46 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
         BarRoom::Spread(_) => ui.available_width(),
     };
     let bar_h = SECTION_H.max(ui.spacing().interact_size.y);
-    let (bar, _) = ui.allocate_exact_size(egui::vec2(bar_w, bar_h), egui::Sense::hover());
-    // A button lays its content out to its ui's alignment: centred here.
-    let centred = egui::Layout::top_down(egui::Align::Center).with_main_align(egui::Align::Center);
-    let origin = match room {
-        BarRoom::Left(_) => bar.left(),
-        BarRoom::Spread(stretch) => stretch.min,
+    let mut add_bar = |ui: &mut egui::Ui| {
+        let (bar, _) = ui.allocate_exact_size(egui::vec2(bar_w, bar_h), egui::Sense::hover());
+        // A button lays its content out to its ui's alignment: centred here.
+        let centred =
+            egui::Layout::top_down(egui::Align::Center).with_main_align(egui::Align::Center);
+        let origin = match room {
+            BarRoom::Left(_) => bar.left(),
+            BarRoom::Spread(stretch) => stretch.min,
+        };
+        for (at, span) in spans.iter().enumerate() {
+            let x = origin + span.min..=origin + span.max;
+            let rect = egui::Rect::from_x_y_ranges(x, bar.y_range());
+            let child = egui::UiBuilder::new()
+                .id_salt(at)
+                .max_rect(rect)
+                .layout(centred);
+            add_tab(&mut ui.new_child(child), at, rect.width());
+        }
     };
-    for (at, span) in spans.into_iter().enumerate() {
-        let x = origin + span.min..=origin + span.max;
-        let rect = egui::Rect::from_x_y_ranges(x, bar.y_range());
-        let child = egui::UiBuilder::new()
-            .id_salt(at)
-            .max_rect(rect)
-            .layout(centred);
-        add_tab(&mut ui.new_child(child), at, rect.width());
+    match room {
+        BarRoom::Left(width) if bar_w > width => {
+            let drawn = scroll_offset(ui, BAR_SALT);
+            let scroll = egui::ScrollArea::horizontal()
+                .id_salt(BAR_SALT)
+                .max_width(width)
+                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                .show(ui, |ui| add_bar(ui));
+            settle(ui, drawn, &scroll);
+            let view = scroll.inner_rect;
+            let fill = palette().panel;
+            if scrolls_on(&scroll, egui::Direction::RightToLeft) {
+                let band = view.with_max_x(view.left() + FADE);
+                fade_into(ui.painter(), band, egui::Direction::RightToLeft, fill);
+            }
+            if scrolls_on(&scroll, egui::Direction::LeftToRight) {
+                let band = view.with_min_x(view.right() - FADE);
+                fade_into(ui.painter(), band, egui::Direction::LeftToRight, fill);
+            }
+        }
+        _ => add_bar(ui),
     }
     clicked
 }
@@ -1020,13 +1087,23 @@ pub(super) fn scrolls_on<R>(
 /// Dissolve `band` into the page along `dir`: clear where it starts, solid
 /// where it ends, so clipped content fades instead of being cut.
 pub(super) fn fade(painter: &egui::Painter, band: egui::Rect, dir: egui::Direction) {
+    fade_into(painter, band, dir, palette().background);
+}
+
+/// [`fade`] into `fill` in place of the page's background.
+pub(super) fn fade_into(
+    painter: &egui::Painter,
+    band: egui::Rect,
+    dir: egui::Direction,
+    fill: egui::Color32,
+) {
     let clear = egui::Color32::TRANSPARENT;
     // Corners in mesh order: left-top, right-top, right-bottom, left-bottom.
     let colors = match dir {
-        egui::Direction::TopDown => [clear, clear, palette().background, palette().background],
-        egui::Direction::BottomUp => [palette().background, palette().background, clear, clear],
-        egui::Direction::LeftToRight => [clear, palette().background, palette().background, clear],
-        egui::Direction::RightToLeft => [palette().background, clear, clear, palette().background],
+        egui::Direction::TopDown => [clear, clear, fill, fill],
+        egui::Direction::BottomUp => [fill, fill, clear, clear],
+        egui::Direction::LeftToRight => [clear, fill, fill, clear],
+        egui::Direction::RightToLeft => [fill, clear, clear, fill],
     };
     let corners = [
         band.left_top(),
