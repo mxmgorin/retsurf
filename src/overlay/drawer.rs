@@ -242,8 +242,8 @@ const ACCESS_TAB: Layout = &[&[
     Slot::Row(Entry::Back),
     Slot::Row(Entry::Forward),
     Slot::Row(Entry::Reload),
-    Slot::Row(Entry::Osk),
     Slot::Row(Entry::Run(Action::Bookmark)),
+    Slot::Row(Entry::Osk),
     Slot::Row(Entry::Enter),
     Slot::Row(Entry::Exit),
     Slot::Row(Entry::Leave),
@@ -1218,7 +1218,7 @@ mod tests {
     fn the_highlight_starts_on_the_first_row_and_wraps_in_its_section() {
         let mut panel = open(TabMode::Game);
         assert_eq!(panel.row(), Entry::Reload);
-        assert_eq!(panel.label(1), "On-screen keyboard");
+        assert_eq!(panel.label(1), "Bookmark");
         // The foot's line comes between the section's last row and its first.
         panel.move_sel(-2);
         assert_eq!(panel.row(), Entry::Exit);
@@ -1288,7 +1288,7 @@ mod tests {
             [
                 (
                     AccessSection::Tab,
-                    rows(&["Reload", "On-screen keyboard", "Bookmark", "Exit game mode"])
+                    rows(&["Reload", "Bookmark", "On-screen keyboard", "Exit game mode"])
                 ),
                 (
                     AccessSection::Game,
