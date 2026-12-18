@@ -188,12 +188,18 @@ impl Default for BrowserState {
     }
 }
 
+/// A space's stable id: its tabs keep it while spaces before them come and go.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct SpaceId(u32);
+
 /// One open tab: its WebView plus the toolbar state (URL text, load status) for
 /// that tab. All tabs share the single rendering context; only the active one is
 /// shown (see [`AppBrowser::switch_to`]).
 struct Tab {
     webview: WebView,
     state: BrowserState,
+    /// The space it is in; a space's tabs sit side by side.
+    space: SpaceId,
     /// Images allowed on this tab under the per-page cap. Cleared on top-level
     /// navigations; per tab so a background load can't spend the visible
     /// page's budget.
@@ -216,11 +222,12 @@ struct Tab {
 }
 
 impl Tab {
-    /// A tab around a webview that was built already fetching `url`.
-    fn loading(webview: WebView, url: &str) -> Self {
+    /// A tab in `space` around a webview that was built already fetching `url`.
+    fn loading(webview: WebView, url: &str, space: SpaceId) -> Self {
         Self {
             webview,
             state: BrowserState::loading(),
+            space,
             page_images: RefCell::default(),
             favicon: None,
             shown: Cell::new(0),
@@ -249,6 +256,8 @@ struct AppBrowserInner {
     active: Cell<usize>,
     /// How many times a tab was shown or opened, which stamps the latest.
     shows: Cell<u64>,
+    /// How many spaces were made, which numbers the next.
+    spaces_made: Cell<u32>,
     event_sender: UserEventSender,
     servo: servo::Servo,
     rendering_ctx: Rc<dyn RenderingContext>,
@@ -424,6 +433,7 @@ impl AppBrowserInner {
             tabs: RefCell::new(vec![]),
             active: Cell::new(0),
             shows: Cell::new(0),
+            spaces_made: Cell::new(0),
             servo,
             rendering_ctx,
             repaint_pending: Cell::new(false),
@@ -533,6 +543,7 @@ impl AppBrowserInner {
         }
     }
 
+    /// Show `tab`, put at the end of its space.
     fn adopt_tab(&self, tab: Tab) {
         self.capture_active();
         if let Some(cur) = self.active_webview() {
@@ -542,8 +553,10 @@ impl AppBrowserInner {
         tab.webview.show();
         tab.webview.set_focused(true);
         let mut tabs = self.tabs.borrow_mut();
-        tabs.push(tab);
-        self.activate(&tabs, tabs.len() - 1);
+        let spaces: Vec<SpaceId> = tabs.iter().map(|tab| tab.space).collect();
+        let at = tab_order::insert_at(&spaces, &tab.space);
+        tabs.insert(at, tab);
+        self.activate(&tabs, at);
         drop(tabs);
         self.repaint_pending.set(true);
     }
@@ -558,6 +571,30 @@ impl AppBrowserInner {
         if changed {
             tab.painted.set(false);
         }
+    }
+
+    /// A space of its own, for tabs to join.
+    fn new_space(&self) -> SpaceId {
+        let made = self.spaces_made.get();
+        self.spaces_made.set(made + 1);
+        SpaceId(made)
+    }
+
+    /// The shown tab's space, or a new one with no tab open.
+    fn current_space(&self) -> SpaceId {
+        let tabs = self.tabs.borrow();
+        match tabs.get(self.active.get()) {
+            Some(tab) => tab.space,
+            None => {
+                drop(tabs);
+                self.new_space()
+            }
+        }
+    }
+
+    /// The space of each tab, in their order.
+    fn spaces(&self) -> Vec<SpaceId> {
+        self.tabs.borrow().iter().map(|tab| tab.space).collect()
     }
 
     /// Mark `tab` as the latest shown or opened.

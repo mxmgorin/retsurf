@@ -2,8 +2,8 @@
 //! a saved session. All tabs share one rendering context, so exactly one is
 //! shown at a time.
 
-use super::tab_order::{cap_victim, focus_after_close};
-use super::{AppBrowser, Tab, pages::home};
+use super::tab_order::{cap_victim, focus_after_close, insert_at, step_in_space};
+use super::{AppBrowser, SpaceId, Tab, pages::home};
 use crate::data::session::TabInfo;
 use ::url::Url;
 
@@ -102,7 +102,8 @@ impl AppBrowser {
         let Some(webview) = self.build_tab(url) else {
             return;
         };
-        self.inner.adopt_tab(Tab::loading(webview, url));
+        let space = self.inner.current_space();
+        self.inner.adopt_tab(Tab::loading(webview, url, space));
         self.trim_tabs();
     }
 
@@ -123,9 +124,11 @@ impl AppBrowser {
         let Some(webview) = self.build_tab(url) else {
             return;
         };
-        let tab = Tab::loading(webview, url);
+        let tab = Tab::loading(webview, url, self.inner.current_space());
         self.inner.stamp(&tab);
-        self.inner.tabs.borrow_mut().push(tab);
+        // At the end of the shown tab's space, so after it: the shown index holds.
+        let at = insert_at(&self.inner.spaces(), &tab.space);
+        self.inner.tabs.borrow_mut().insert(at, tab);
         self.trim_tabs();
     }
 
@@ -215,11 +218,12 @@ impl AppBrowser {
         let shown = shown_index(&kept, active);
         log::info!("session: restoring {} tabs, showing {shown}", built.len());
 
+        let space = self.inner.new_space();
         let mut tabs = self.inner.tabs.borrow_mut();
         tabs.extend(
             built
                 .into_iter()
-                .map(|(webview, url)| Tab::loading(webview, url)),
+                .map(|(webview, url)| Tab::loading(webview, url, space)),
         );
         tabs[shown].webview.show();
         tabs[shown].webview.set_focused(true);
@@ -257,16 +261,14 @@ impl AppBrowser {
         self.inner.repaint_pending.set(true);
     }
 
-    /// Switch the active tab by `delta` positions, wrapping around (e.g. -1 for the
-    /// previous tab, +1 for the next). No-op with fewer than two tabs.
+    /// Switch the active tab by `delta` positions within its space, wrapping
+    /// around (e.g. -1 for the previous tab, +1 for the next). No-op alone in it.
     pub fn cycle_tab(&self, delta: i32) {
-        let count = self.tab_count();
-        if count <= 1 {
+        let spaces = self.inner.spaces();
+        if spaces.is_empty() {
             return;
         }
-        let active = self.inner.active.get() as i32;
-        let next = (active + delta).rem_euclid(count as i32) as usize;
-        self.switch_to(next);
+        self.switch_to(step_in_space(&spaces, self.inner.active.get(), delta));
     }
 
     /// Close the tab at `index`. Closing the last one leaves a fresh tab at
@@ -287,8 +289,9 @@ impl AppBrowser {
             log::warn!("failed to parse the home page `{home}`");
             return;
         };
+        let space = self.inner.current_space();
         self.inner.tabs.borrow_mut().clear();
-        self.inner.adopt_tab(Tab::loading(webview, home));
+        self.inner.adopt_tab(Tab::loading(webview, home, space));
     }
 
     /// Drop the tab at `index`, keeping at least one open.
@@ -300,11 +303,13 @@ impl AppBrowser {
         let active = self.inner.active.get();
         let was_active = index == active;
         let stamps: Vec<u64> = tabs.iter().map(|tab| tab.shown.get()).collect();
+        let spaces: Vec<SpaceId> = tabs.iter().map(|tab| tab.space).collect();
         // Removing the WebView drops it, which closes it in Servo (see `Drop`).
         tabs.remove(index);
 
         let new_active = if was_active {
-            focus_after_close(&stamps, index).expect("another tab is left: the last one stays")
+            focus_after_close(&stamps, &spaces, index)
+                .expect("another tab is left: the last one stays")
         } else if index < active {
             active - 1
         } else {

@@ -304,16 +304,16 @@ impl servo::WebViewDelegate for AppBrowserInner {
 
         // A game's popup stays in the game, and a launched bookmark's in the
         // bookmark; a reader view is the opener's own.
-        let (mode, launched) = match self.tab_index(parent_webview.id()) {
+        let (mode, launched, space) = match self.tab_index(parent_webview.id()) {
             Some(i) => {
-                let parent = &self.tabs.borrow()[i].state;
-                let mode = match parent.mode {
+                let parent = &self.tabs.borrow()[i];
+                let mode = match parent.state.mode {
                     TabMode::Game => TabMode::Game,
                     TabMode::Page | TabMode::Reader => TabMode::Page,
                 };
-                (mode, parent.launched.clone())
+                (mode, parent.state.launched.clone(), parent.space)
             }
-            None => (TabMode::Page, None),
+            None => (TabMode::Page, None, self.current_space()),
         };
         // Dropping a `WebView` closes it in Servo, so the tab it replaces goes
         // with it rather than lingering behind the cap.
@@ -327,6 +327,7 @@ impl servo::WebViewDelegate for AppBrowserInner {
                 launched,
                 ..BrowserState::default()
             },
+            space,
             page_images: RefCell::default(),
             favicon: None,
             shown: Cell::default(),
