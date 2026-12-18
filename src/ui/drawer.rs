@@ -135,13 +135,18 @@ pub(in crate::ui) fn add_drawer(
                         foreground_color: true,
                         ..egui::style::ScrollStyle::thin()
                     };
-                    let foot = panel.foot();
+                    let (head, foot) = (panel.head(), panel.foot());
                     // The foot's rows share one line, with the row gap over it.
                     let foot_h = match panel.rows().get(foot.start).filter(|_| !foot.is_empty()) {
                         None => 0.0,
                         Some(row) => ROW_GAP + runs_h(std::slice::from_ref(row)),
                     };
-                    let list_h = runs_h(list) + foot_h;
+                    // A rule parts the head from the list under it.
+                    let head_h = match head.is_empty() {
+                        true => 0.0,
+                        false => runs_h(&panel.rows()[head.clone()]) + ROW_GAP + DIVIDER_H,
+                    };
+                    let list_h = head_h + runs_h(list) + foot_h;
                     // Last frame's height: the footer is laid out after the list.
                     let footer_h = match button_hints {
                         true => ui
@@ -161,10 +166,8 @@ pub(in crate::ui) fn add_drawer(
                         true => width - ui.spacing().scroll.allocated_width(),
                         false => width,
                     };
-                    let pinned = range.start..range.start + panel.pinned();
-                    add_rows(ui, row_w, pinned.clone(), panel, view, commands);
-                    let parted = list.get(pinned.len()).filter(|_| !pinned.is_empty());
-                    if parted.is_some_and(|row| row.rule_above) {
+                    if !head.is_empty() {
+                        add_rows(ui, row_w, head, panel, view, commands);
                         panel::divider(ui, row_w);
                     }
                     let scroll_h = room - (ui.cursor().top() - list_top) - below - foot_h;
@@ -173,7 +176,7 @@ pub(in crate::ui) fn add_drawer(
                         .auto_shrink([false; 2])
                         .max_height(scroll_h.max(0.0))
                         .show(ui, |ui| {
-                            add_rows(ui, row_w, pinned.end..range.end, panel, view, commands)
+                            add_rows(ui, row_w, range.clone(), panel, view, commands)
                         });
                     if !foot.is_empty() && panel.rows()[foot.start].rule_above {
                         panel::divider(ui, row_w);
@@ -255,7 +258,7 @@ fn add_rows(
                 panel::paint_pending_switch(ui, resp.rect, selected);
             }
         }
-        // A pinned row is in view already, outside the list that would scroll to it.
+        // A head row is in view already, outside the list that would scroll to it.
         if selected && panel.scrolls(index) {
             center_selected(&resp);
         }
