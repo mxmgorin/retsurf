@@ -85,9 +85,9 @@ In the tab grid Left / Right move across the cards.
 | Pad | Mouse | Effect |
 | --- | --- | --- |
 | A on a tile | click | open the bookmark |
-| X on a tile | right-click | Quick Access on the bookmark: launch as, reader view, rename, tags, move left / right, remove |
+| X on a tile | Remove in its options | remove the bookmark |
+| Y on a tile | right-click | Quick Access on the bookmark: launch as, reader view, rename, tags, move left / right, remove |
 | L1 / R1 | click a filter | previous / next filter |
-| Y | the Sort row of Quick Access | next sort |
 
 Move left / right shows only in the manual sort. Tags are typed comma-separated. Quick
 Access on Home opens on the focused bookmark's rows; its Home section holds Sort, Layout

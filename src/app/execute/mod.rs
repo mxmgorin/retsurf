@@ -691,13 +691,6 @@ impl App {
                 self.set_home_view(|view| view.filter = next);
             }
             HomeAction::SetFilter(token) => self.set_home_view(|view| view.filter = token.clone()),
-            HomeAction::StepSort(delta) => {
-                let sort = self.config.home.bookmarks.sort.step(*delta);
-                self.set_home_view(|view| view.sort = sort);
-                // Nothing on the page names the order; the drawer and Settings do.
-                let toast = Toast::new(bold::SORT_ASCENDING, format!("Sort: {}", sort.label()));
-                self.ui.toast(toast);
-            }
         }
     }
 

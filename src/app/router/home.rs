@@ -15,11 +15,16 @@ impl App {
             // B on Home goes back like a normal page.
             ScreenInput::Cancel => self.page_back(),
             ScreenInput::ToggleOsk => {
-                // The keyboard or a tile's options take over — leave hint mode.
+                // The keyboard takes over — leave hint mode.
                 self.ui.hints.hide();
-                // On a Home tile X opens its options instead.
-                let tile = self.ui.home.tile();
-                if tile.is_some_and(|tile| self.open_options(tile)) {
+                // On a Home tile X removes its bookmark instead.
+                let at = self
+                    .ui
+                    .home
+                    .tile()
+                    .and_then(|tile| self.ui.home_bookmark_at(tile));
+                if let Some(at) = at {
+                    self.remove_bookmark(at);
                     return;
                 }
                 // X types into the search field, or into the address bar when
@@ -31,8 +36,12 @@ impl App {
                 self.ui.osk(OskCommand::Show, &self.browser, out);
             }
             ScreenInput::Nav(dx, dy) => self.ui.home_move(dx, dy),
-            // Y cycles the grid's sort.
-            ScreenInput::Hints => self.home_action(&HomeAction::StepSort(1), out),
+            // Y opens a tile's options.
+            ScreenInput::Hints => {
+                if let Some(tile) = self.ui.home.tile() {
+                    self.open_options(tile);
+                }
+            }
             // L1/R1 cycle the grid's filter.
             ScreenInput::Shoulder(delta) => self.home_action(&HomeAction::StepFilter(delta), out),
             ScreenInput::Confirm(false) => {}

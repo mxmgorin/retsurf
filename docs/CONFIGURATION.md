@@ -302,7 +302,7 @@ While they apply, Quick Access shows these rows:
 | these settings | Page, Game | a change here or in Settings is written to the bookmark, not to `config.toml`; a dot marks the site's own value, X sets it back to the global one |
 | **Reset site settings** | Page; over a game, Game | drops the overrides and turns Reader view off; names how many, shown only when there are some |
 
-On Home L1 / R1 step the filter and Y steps the sort; both are
+On Home L1 / R1 step the filter and Quick Access's Sort row the sort; both are
 saved to `[home.bookmarks]`.
 
 The id is the file name and never changes. A file that does not parse is skipped. Removing

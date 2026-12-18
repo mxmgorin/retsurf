@@ -715,9 +715,8 @@ impl AppUi {
         self.home_pad = pad;
     }
 
-    /// Home's footer for its focus: what the confirm and options
-    /// buttons do there, then the shoulders over the filter choices and the
-    /// sort; nothing without a pad.
+    /// Home's footer for its focus: what A, X and Y do there, then the shoulders
+    /// over the filter choices; nothing without a pad.
     fn home_footer(&self, list: &HomeList, face: FaceLabels) -> Vec<home::FooterHint> {
         let hint = |caps: &[&'static str], label: &'static str| home::FooterHint {
             caps: caps.to_vec(),
@@ -734,7 +733,8 @@ impl AppUi {
                     Launch::App | Launch::Game => "Launch",
                 };
                 out.push(hint(&[face.a], open));
-                out.push(hint(&[face.x], "Options"));
+                out.push(hint(&[face.x], "Remove"));
+                out.push(hint(&[face.y], "Options"));
             }
             None if self.home.search_focused() => {
                 out.push(hint(&[face.a], "Type"));
@@ -751,7 +751,6 @@ impl AppUi {
         if list.filters.len() > 1 {
             out.push(hint(&keys::SHOULDERS, "Filter"));
         }
-        out.push(hint(&[face.y], "Sort"));
         out
     }
 

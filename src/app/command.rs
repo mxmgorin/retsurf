@@ -124,8 +124,6 @@ pub enum HomeAction {
     StepFilter(i32),
     /// Show the filter of this config token.
     SetFilter(String),
-    /// Order by the sort `delta` places along, wrapping.
-    StepSort(i32),
     /// Open Quick Access on the tile at this index of the grid.
     Options(usize),
     /// Open the tile at this index of the grid.
