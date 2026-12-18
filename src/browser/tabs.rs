@@ -2,7 +2,7 @@
 //! a saved session. All tabs share one rendering context, so exactly one is
 //! shown at a time.
 
-use super::tab_order::focus_after_close;
+use super::tab_order::{cap_victim, focus_after_close};
 use super::{AppBrowser, Tab, pages::home};
 use crate::data::session::TabInfo;
 use ::url::Url;
@@ -130,22 +130,24 @@ impl AppBrowser {
     }
 
     /// Trim to `[performance] max_tabs` after a push (`0` is unlimited): close the
-    /// oldest tabs that aren't in view, so a cap of one replaces instead.
+    /// tabs used longest ago that aren't in view, so a cap of one replaces instead.
     fn trim_tabs(&self) {
         let cap = self.inner.max_tabs.get();
         if cap == 0 {
             return;
         }
         while self.tab_count() > cap {
-            let active = self.inner.active.get();
-            let Some(oldest) = (0..self.tab_count()).find(|i| *i != active) else {
+            let stamps: Vec<u64> = (self.inner.tabs.borrow().iter())
+                .map(|tab| tab.shown.get())
+                .collect();
+            let Some(victim) = cap_victim(&stamps, self.inner.active.get()) else {
                 return;
             };
-            log::info!("tab cap {cap} reached: closing tab {oldest}");
-            self.remove_tab(oldest);
+            log::info!("tab cap {cap} reached: closing tab {victim}");
+            self.remove_tab(victim);
             self.inner
                 .toasts
-                .push(super::BrowserToast::OldestTabClosed { cap });
+                .push(super::BrowserToast::UnusedTabClosed { cap });
         }
     }
 

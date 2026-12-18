@@ -84,8 +84,8 @@ const WEBGL_TEXTURE_UNITS_JS: &str = include_str!("assets/webgl_texture_units.js
 /// Something the browser did on its own that the user should hear about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BrowserToast {
-    /// Opening a tab past the cap closed the oldest one not in view.
-    OldestTabClosed { cap: usize },
+    /// Opening a tab past the cap closed the one used longest ago, not in view.
+    UnusedTabClosed { cap: usize },
     /// A page asked for a new tab at the cap and was refused.
     PopupRefused { cap: usize },
 }

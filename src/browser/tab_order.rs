@@ -15,6 +15,17 @@ pub(super) fn focus_after_close(stamps: &[u64], closed: usize) -> Option<usize> 
     Some(if at > closed { at - 1 } else { at })
 }
 
+/// The tab the cap closes: the one shown or opened longest ago other than
+/// `active`, the first opened on a tie; `None` with no other tab.
+pub(super) fn cap_victim(stamps: &[u64], active: usize) -> Option<usize> {
+    let (at, _) = stamps
+        .iter()
+        .enumerate()
+        .filter(|&(i, _)| i != active)
+        .min_by_key(|&(i, &stamp)| (stamp, i))?;
+    Some(at)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -25,6 +36,14 @@ mod tests {
         assert_eq!(focus_after_close(&[5, 9, 7, 2], 2), Some(1));
         assert_eq!(focus_after_close(&[9, 3], 0), Some(0));
         assert_eq!(focus_after_close(&[4], 0), None);
+    }
+
+    #[test]
+    fn the_cap_closes_the_tab_used_longest_ago() {
+        assert_eq!(cap_victim(&[5, 2, 7], 2), Some(1));
+        assert_eq!(cap_victim(&[1, 8, 3], 0), Some(2));
+        assert_eq!(cap_victim(&[0, 0, 4], 2), Some(0));
+        assert_eq!(cap_victim(&[3], 0), None);
     }
 
     /// Tabs never shown nor stamped fall back to the neighbour, right first.

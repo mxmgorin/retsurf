@@ -122,7 +122,7 @@ auto_show = true           # open when a text field is focused by touch or pad
 memory_profile = "auto"
 # Open tabs at most: "auto" (by the memory profile: 1 on micro, 2 embedded, 3 tight,
 # 6 balanced, 12 generous, unlimited on android and desktop), a number, or 0 = unlimited.
-# Past it the oldest hidden tab closes.
+# Past it the hidden tab used longest ago closes.
 max_tabs = "auto"
 cpu_boost_on_load = false  # full CPU speed while a page loads (needs root)
 swap_tuning = false        # zram + swap sysctls on boards up to 1.5 GB (Linux, root); restart
