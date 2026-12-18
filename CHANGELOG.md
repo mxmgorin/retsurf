@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Panics go to the log; `retsurf-panic.log` and `RETSURF_PANIC_FILE` are gone
 - Settings > System > Diagnostics: Memory overlay and Memory to log are one Memory use row (`[debug] memory_use`); `memory_overlay` and `memory_log` are ignored
 - Quick Tabs lists the tabs in the order they were opened and opens on the shown one
+- Closing the shown tab shows the tab shown before it, not its neighbour
 - Quick Tabs and the Hub's tab list: New tab is a + button pinned under the tabs, labelled in the Hub
 - Quick Tabs: beside +, the tab count opens the Hub's tab list; Left / Right move between the two
 - Quick Access: Settings and Quit are buttons under every section, as + is in Quick Tabs; Left / Right move between the two

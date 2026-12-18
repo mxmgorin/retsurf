@@ -2,6 +2,7 @@
 //! a saved session. All tabs share one rendering context, so exactly one is
 //! shown at a time.
 
+use super::tab_order::focus_after_close;
 use super::{AppBrowser, Tab, pages::home};
 use crate::data::session::TabInfo;
 use ::url::Url;
@@ -122,10 +123,9 @@ impl AppBrowser {
         let Some(webview) = self.build_tab(url) else {
             return;
         };
-        self.inner
-            .tabs
-            .borrow_mut()
-            .push(Tab::loading(webview, url));
+        let tab = Tab::loading(webview, url);
+        self.inner.stamp(&tab);
+        self.inner.tabs.borrow_mut().push(tab);
         self.trim_tabs();
     }
 
@@ -268,8 +268,8 @@ impl AppBrowser {
     }
 
     /// Close the tab at `index`. Closing the last one leaves a fresh tab at
-    /// `home` instead of no tab at all. If the active tab is closed, the next
-    /// tab becomes active and is shown.
+    /// `home` instead of no tab at all. If the active tab is closed, the one
+    /// shown or opened last becomes active and is shown.
     pub fn close_tab(&self, index: usize, home: &str) {
         if self.tab_count() == 1 && index == 0 {
             self.replace_last_tab(home);
@@ -297,11 +297,12 @@ impl AppBrowser {
         }
         let active = self.inner.active.get();
         let was_active = index == active;
+        let stamps: Vec<u64> = tabs.iter().map(|tab| tab.shown.get()).collect();
         // Removing the WebView drops it, which closes it in Servo (see `Drop`).
         tabs.remove(index);
 
         let new_active = if was_active {
-            index.min(tabs.len() - 1)
+            focus_after_close(&stamps, index).expect("another tab is left: the last one stays")
         } else if index < active {
             active - 1
         } else {

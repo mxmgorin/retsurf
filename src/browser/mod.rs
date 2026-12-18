@@ -26,6 +26,7 @@ mod page_theme;
 mod page_values;
 mod pages;
 mod reader;
+mod tab_order;
 mod tabs;
 mod thumbnail;
 mod url;
@@ -200,6 +201,8 @@ struct Tab {
     /// The page's icon, row-sized; dropped on top-level navigations, since
     /// Servo keeps the previous page's until the new one names its own.
     favicon: Option<Favicon>,
+    /// When it was last shown or opened, as a count of both; `0` for neither.
+    shown: Cell<u64>,
     /// Its page as last painted, for the tab grid.
     thumbnail: Option<Thumbnail>,
     /// Whether the rendering context holds a frame of it: painted since it was
@@ -220,6 +223,7 @@ impl Tab {
             state: BrowserState::loading(),
             page_images: RefCell::default(),
             favicon: None,
+            shown: Cell::new(0),
             thumbnail: None,
             painted: Cell::new(false),
             opened_home: url == pages::home::HOME_URL,
@@ -243,6 +247,8 @@ struct AppBrowserInner {
     tabs: RefCell<Vec<Tab>>,
     /// Index of the shown tab in `tabs`.
     active: Cell<usize>,
+    /// How many times a tab was shown or opened, which stamps the latest.
+    shows: Cell<u64>,
     event_sender: UserEventSender,
     servo: servo::Servo,
     rendering_ctx: Rc<dyn RenderingContext>,
@@ -417,6 +423,7 @@ impl AppBrowserInner {
         Self {
             tabs: RefCell::new(vec![]),
             active: Cell::new(0),
+            shows: Cell::new(0),
             servo,
             rendering_ctx,
             repaint_pending: Cell::new(false),
@@ -541,12 +548,23 @@ impl AppBrowserInner {
         self.repaint_pending.set(true);
     }
 
-    /// Make the tab at `index` of `tabs` the shown one.
+    /// Make the tab at `index` of `tabs` the shown one, and the latest shown.
     fn activate(&self, tabs: &[Tab], index: usize) {
         let changed = self.active.replace(index) != index;
-        if let Some(tab) = tabs.get(index).filter(|_| changed) {
+        let Some(tab) = tabs.get(index) else {
+            return;
+        };
+        self.stamp(tab);
+        if changed {
             tab.painted.set(false);
         }
+    }
+
+    /// Mark `tab` as the latest shown or opened.
+    fn stamp(&self, tab: &Tab) {
+        let stamp = self.shows.get() + 1;
+        self.shows.set(stamp);
+        tab.shown.set(stamp);
     }
 
     /// Keep the shown tab's frame as its thumbnail, while thumbnails are on and
