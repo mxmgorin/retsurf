@@ -284,6 +284,21 @@ impl App {
         true
     }
 
+    /// Open Quick Access on the options of the bookmark at `at` alone; the moves
+    /// stay with Home's grid, which holds the order.
+    pub(in crate::app) fn open_bookmark_options(&mut self, at: usize) {
+        let Some(bookmark) = self.ui.hub.bookmarks.all().get(at) else {
+            return;
+        };
+        let tile = HomeTile {
+            id: bookmark.id.clone(),
+            manual: false,
+            game: bookmark.launch == Launch::Game,
+        };
+        self.ui.drawers.open_options(tile, &self.config);
+        self.refresh_options();
+    }
+
     /// Open Quick Access over Home: the rows of the bookmark at
     /// `at`, when one is given, then the page's own, with their values.
     pub(in crate::app) fn open_home_access(&mut self, at: Option<usize>) {

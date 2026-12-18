@@ -18,7 +18,7 @@ use crate::browser::{BrowserCommand, PageValue, PageValues};
 use crate::config::{AppConfig, HomeBookmarksConfig};
 use crate::data::bookmarks::{Filter, Launch};
 use crate::overlay::confirm::Ask;
-use crate::overlay::hub::Section;
+use crate::overlay::hub::{Screen, Section};
 use crate::overlay::osk::OskCommand;
 use crate::overlay::settings::{Door, Task};
 use crate::overlay::update_notice::Choice;
@@ -118,10 +118,11 @@ impl App {
             HubAction::OpenDownload(at) => self.open_download(*at, out),
             HubAction::OpenBookmark(at) => self.open_bookmark(*at, out),
             HubAction::FilterBookmarks(filter) => self.ui.hub.bookmarks.set_filter(filter.clone()),
+            HubAction::BookmarkOptions(at) => self.open_bookmark_options(*at),
             HubAction::ToggleBookmark(url) => self.toggle_bookmark(url),
-            HubAction::RemoveAt(index) => match self.ui.hub.section() {
-                Section::Bookmarks => self.remove_bookmark(*index),
-                _ => self.ui.hub.remove_at(*index),
+            HubAction::RemoveAt(index) => match self.ui.hub.screen() {
+                Screen::Bookmarks => self.remove_bookmark(*index),
+                Screen::Hub => self.ui.hub.remove_at(*index),
             },
             HubAction::OpenTab(index) => self.open_tab_at(*index),
             HubAction::CloseTab(index) => self.close_tab_at(*index),
@@ -314,21 +315,17 @@ impl App {
     /// switches to the tab (or opens a new one on the "+ New tab" row); in the URL
     /// sections it loads the entry. Closes the Hub either way.
     pub(super) fn hub_open_selected(&mut self, out: &mut Vec<AppCommand>) {
-        if self.ui.hub.section() == Section::Tabs {
+        if self.ui.hub.screen() == Screen::Bookmarks {
+            if let Some(at) = self.ui.hub.bookmarks.selected_index() {
+                self.open_bookmark(at, out);
+            }
+        } else if self.ui.hub.section() == Section::Tabs {
             match self.selected_tab_index() {
                 Some(index) => self.open_tab_at(index),
                 None => self.new_tab(),
             }
         } else if self.ui.hub.clear_selected() {
             self.ask_clear();
-        } else if let Some(at) = self
-            .ui
-            .hub
-            .bookmarks
-            .selected_index()
-            .filter(|_| self.ui.hub.section() == Section::Bookmarks)
-        {
-            self.open_bookmark(at, out);
         } else if self.ui.hub.section() == Section::Downloads {
             // A on an active/failed download has nothing to open — keep the Hub
             // up so the user can watch the progress; other sections close.
@@ -345,25 +342,31 @@ impl App {
     /// Delete the highlighted Hub entry (the **X** button / Delete). In Tabs this
     /// closes the tab; in the URL sections it removes the bookmark / history entry.
     pub(super) fn delete_hub_selection(&mut self) {
+        if self.ui.hub.screen() == Screen::Bookmarks {
+            if let Some(index) = self.ui.hub.bookmarks.selected_index() {
+                self.remove_bookmark(index);
+            }
+            return;
+        }
         match self.ui.hub.section() {
             Section::Tabs => {
                 if let Some(index) = self.selected_tab_index() {
                     self.close_tab_at(index);
                 }
             }
-            Section::Bookmarks => {
-                if let Some(index) = self.ui.hub.bookmarks.selected_index() {
-                    self.remove_bookmark(index);
-                }
-            }
             Section::History | Section::Downloads => self.ui.hub.remove_selected(),
         }
     }
 
-    /// The selected entry's second action: bookmark it in History or Tabs, or
-    /// fetch a failed download again.
-    /// In Bookmarks, list by the next filter.
+    /// The selected entry's second action: bookmark it in History or Tabs,
+    /// fetch a failed download again, or open a bookmark's options.
     pub(super) fn hub_y_action(&mut self) {
+        if self.ui.hub.screen() == Screen::Bookmarks {
+            if let Some(at) = self.ui.hub.bookmarks.selected_index() {
+                self.open_bookmark_options(at);
+            }
+            return;
+        }
         match self.ui.hub.section() {
             Section::History => {
                 if let Some(url) = self.ui.hub.selected_url() {
@@ -390,7 +393,6 @@ impl App {
                     self.ui.hub.downloads.remove(at);
                 }
             }
-            Section::Bookmarks => self.ui.hub.bookmarks.next_filter(),
         }
     }
 

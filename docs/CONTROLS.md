@@ -57,7 +57,7 @@ the keys bound to scroll or cursor actions navigate too.
 
 **Actions**: `confirm`, `cancel`, `quick_tabs` (Quick Tabs), `quick_access` (Quick Access, the way
 in and out of Game Mode), `settings`, `osk` (on-screen keyboard), `quit`, `prev` / `next`
-(a section in the Hub, Settings or Quick Access, else history), `home`, `address`, `link_hints`, `nav_up` / `nav_down` / `nav_left` / `nav_right`
+(a section in the Hub, Bookmarks, Settings or Quick Access, else history), `home`, `address`, `link_hints`, `nav_up` / `nav_down` / `nav_left` / `nav_right`
 (a step in the open overlay or on Home, else the key goes to the page), `cursor_up` / `cursor_down` /
 `cursor_left` / `cursor_right` and `scroll_up` / `scroll_down` / `scroll_left` /
 `scroll_right` (move the cursor or scroll the page while held; on the keyboard only by default), `reload`, `reader`,
@@ -67,6 +67,18 @@ in and out of Game Mode), `settings`, `osk` (on-screen keyboard), `quit`, `prev`
 Invalid entries are logged and skipped. An action with nothing bound gets its defaults back
 at startup, so actions added in a later release reach old files; to disable an action, bind
 it to a gesture you never press.
+
+## Hub and Bookmarks
+
+| Pad | Mouse | Effect |
+| --- | --- | --- |
+| A | click | open |
+| X | the cross on the row | remove; close a tab, cancel a download |
+| Y | right-click a bookmark | a bookmark's options; bookmark a tab or a history entry; retry a failed download |
+| L1 / R1 or Left / Right | click a section | previous / next section; in Bookmarks, filter |
+| B | the close button | back |
+
+In the tab grid Left / Right move across the cards.
 
 ## Home
 

@@ -27,10 +27,11 @@ pub enum Focus {
     Intro,
     /// The startup notice of a newer build.
     UpdateNotice,
-    /// The Hub (Tabs / Bookmarks / History / Downloads).
-    Hub,
-    /// A drawer, beside the page or the still-running game.
+    /// A drawer, beside the page or the still-running game, or over the
+    /// bookmarks to set one.
     Drawer,
+    /// The full-screen lists: the Hub or the bookmarks.
+    Hub,
     /// Its map list and one map's rows, opened from it.
     GameInputMaps,
     /// Its map editor, opened from a map.
@@ -144,10 +145,10 @@ impl AppUi {
             Focus::Intro
         } else if self.update_notice.visible() {
             Focus::UpdateNotice
-        } else if self.hub.visible {
-            Focus::Hub
         } else if self.drawers.visible {
             Focus::Drawer
+        } else if self.hub.visible {
+            Focus::Hub
         } else if self.input_maps.visible() {
             Focus::GameInputMaps
         } else if self.map_edit.visible() {
@@ -312,6 +313,14 @@ impl AppUi {
         self.osk.hide();
         self.hints.hide();
         self.hub.open(active_tab, tab_count);
+    }
+
+    /// Open the bookmarks screen, which takes over as the Hub does.
+    #[inline]
+    pub fn bookmarks_open(&mut self) {
+        self.osk.hide();
+        self.hints.hide();
+        self.hub.open_bookmarks();
     }
 
     /// Open the settings overlay, seeding its draft from the live config. Like

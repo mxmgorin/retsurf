@@ -77,7 +77,8 @@ pub fn on_key(
 
     // While the Hub is open it captures the keyboard wholesale — both edges, so
     // no stray release reaches the page either.
-    if ui.hub.visible {
+    // By the focus: a drawer opens over it to set a bookmark.
+    if ui.focus() == Focus::Hub {
         if key.pressed {
             on_hub_key(key, bindings, commands);
         }

@@ -1,7 +1,9 @@
-//! The Hub: a full-screen overlay over the page with Tabs / Bookmarks / History /
-//! Downloads sections, opened from Quick Access's rows and the toolbar's chips.
-//! It owns the overlay state (whether it's shown, which section is active) and the
-//! Bookmarks, History, and Downloads stores. The central router ([`crate::app`])
+//! The full-screen list overlay over the page, on one of its screens: the Hub,
+//! with Tabs / History / Downloads sections, or the bookmarks, a section per
+//! filter; the screens share its controls. Opened from Quick Access's rows and
+//! the toolbar's chips. It owns the overlay state (whether it's shown, which
+//! screen and section are active) and the Bookmarks, History, and Downloads
+//! stores. The central router ([`crate::app`])
 //! maps gamepad / keyboard / mouse input to section switches, selection moves,
 //! open, delete, and clear; [`crate::ui`] renders it.
 
@@ -16,27 +18,29 @@ use crate::data::page_icons;
 use crate::data::session::TabInfo;
 use std::collections::HashSet;
 
+/// Which screen the overlay shows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Screen {
+    /// The Hub's sections.
+    Hub,
+    /// The bookmarks, a section per filter.
+    Bookmarks,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Section {
     Tabs,
-    Bookmarks,
     History,
     Downloads,
 }
 
 impl Section {
     /// Left-to-right order of the section bar.
-    pub const ALL: [Section; 4] = [
-        Section::Tabs,
-        Section::Bookmarks,
-        Section::History,
-        Section::Downloads,
-    ];
+    pub const ALL: [Section; 3] = [Section::Tabs, Section::History, Section::Downloads];
 
     pub fn label(self) -> &'static str {
         match self {
             Section::Tabs => "Tabs",
-            Section::Bookmarks => "Bookmarks",
             Section::History => "History",
             Section::Downloads => "Downloads",
         }
@@ -52,6 +56,8 @@ impl Section {
 
 pub struct Hub {
     pub visible: bool,
+    screen: Screen,
+    /// The Hub's section, kept while the bookmarks show.
     section: Section,
     pub bookmarks: Bookmarks,
     history: History,
@@ -74,6 +80,7 @@ impl Hub {
     ) -> Self {
         Self {
             visible: false,
+            screen: Screen::Hub,
             section: Section::Tabs,
             bookmarks: Bookmarks::load(),
             history: History::load(history_cfg),
@@ -88,11 +95,18 @@ impl Hub {
     /// to the tab at `active_tab` of `tab_count`.
     pub fn open(&mut self, active_tab: usize, tab_count: usize) {
         self.visible = true;
-        self.bookmarks.reset();
+        self.screen = Screen::Hub;
         self.history.reset();
         self.downloads.reset();
         self.tabs.select(active_tab, tab_count);
         self.tab_count = tab_count;
+    }
+
+    /// Show the bookmarks by the filter last shown, the highlight at the top.
+    pub fn open_bookmarks(&mut self) {
+        self.visible = true;
+        self.screen = Screen::Bookmarks;
+        self.bookmarks.select(0);
     }
 
     pub fn close(&mut self) {
@@ -108,8 +122,18 @@ impl Hub {
         self.history.flush();
     }
 
+    pub fn screen(&self) -> Screen {
+        self.screen
+    }
+
+    /// The Hub's section, shown while the Hub is.
     pub fn section(&self) -> Section {
         self.section
+    }
+
+    /// The Hub's section on screen; `None` while the bookmarks show.
+    fn shown_section(&self) -> Option<Section> {
+        (self.screen == Screen::Hub).then_some(self.section)
     }
 
     pub fn history(&self) -> &History {
@@ -120,10 +144,16 @@ impl Hub {
         &mut self.history
     }
 
-    /// Switch the active section by `delta`, past either end to the other.
+    /// Switch the active section by `delta`, past either end to the other: the
+    /// Hub's, or the bookmarks' filter.
     pub fn switch_section(&mut self, delta: i32) {
-        let i = crate::data::list::wrap(self.section.index(), delta, Section::ALL.len());
-        self.section = Section::ALL[i];
+        match self.screen {
+            Screen::Hub => {
+                let i = crate::data::list::wrap(self.section.index(), delta, Section::ALL.len());
+                self.section = Section::ALL[i];
+            }
+            Screen::Bookmarks => self.bookmarks.step_filter(delta),
+        }
     }
 
     /// Jump straight to a section.
@@ -134,17 +164,17 @@ impl Hub {
     /// What the shown section's clear row asks before clearing; `None` with
     /// nothing to clear.
     pub fn clear_ask(&self) -> Option<Ask> {
-        match self.section {
+        match self.shown_section()? {
             Section::History => (!self.history.entries().is_empty()).then_some(Ask::ClearHistory),
             Section::Downloads => self.downloads.has_finished().then_some(Ask::ClearDownloads),
-            Section::Tabs | Section::Bookmarks => None,
+            Section::Tabs => None,
         }
     }
 
     /// One D-pad step: across a tab grid's columns, else sideways to the next
     /// section, and down a list's rows.
     pub fn nav(&mut self, dx: i32, dy: i32) {
-        if self.section == Section::Tabs && self.tab_cols > 1 {
+        if self.tab_grid() {
             let at = tab_grid_step(self.tab_selected(), dx, dy, self.tab_cols, self.tab_count);
             self.tabs.select(at, self.tab_count);
         } else if dx != 0 {
@@ -159,30 +189,30 @@ impl Hub {
         self.tab_cols = cols.max(1);
     }
 
-    /// Whether the Tabs section is laid out in columns, where Left/Right move
-    /// across them.
+    /// Whether the Tabs section shows, laid out in columns, where Left/Right
+    /// move across them.
     pub fn tab_grid(&self) -> bool {
-        self.tab_cols > 1
+        self.shown_section() == Some(Section::Tabs) && self.tab_cols > 1
     }
 
     /// Move the active section's selection by `dy` rows.
     pub fn move_sel(&mut self, dy: i32) {
-        match self.section {
-            Section::Bookmarks => self.bookmarks.move_sel(dy),
-            Section::History => self.history.move_sel(dy),
-            Section::Downloads => self.downloads.move_sel(dy),
-            Section::Tabs => self.tabs.move_sel(dy, self.tab_count),
+        match self.shown_section() {
+            None => self.bookmarks.move_sel(dy),
+            Some(Section::History) => self.history.move_sel(dy),
+            Some(Section::Downloads) => self.downloads.move_sel(dy),
+            Some(Section::Tabs) => self.tabs.move_sel(dy, self.tab_count),
         }
     }
 
     /// Put the active section's highlight on row `index`, counted as
     /// [`Self::move_sel`] does.
     pub fn select(&mut self, index: usize) {
-        match self.section {
-            Section::Bookmarks => self.bookmarks.select(index),
-            Section::History => self.history.select(index),
-            Section::Downloads => self.downloads.select(index),
-            Section::Tabs => self.tabs.select(index, self.tab_count),
+        match self.shown_section() {
+            None => self.bookmarks.select(index),
+            Some(Section::History) => self.history.select(index),
+            Some(Section::Downloads) => self.downloads.select(index),
+            Some(Section::Tabs) => self.tabs.select(index, self.tab_count),
         }
     }
 
@@ -201,10 +231,10 @@ impl Hub {
     /// "Clear all" or Downloads' "Clear finished" (A then clears, mirroring how A
     /// on the Tabs "+ New tab" row opens a tab).
     pub fn clear_selected(&self) -> bool {
-        match self.section {
-            Section::History => self.history.clear_selected(),
-            Section::Downloads => self.downloads.clear_selected(),
-            Section::Tabs | Section::Bookmarks => false,
+        match self.shown_section() {
+            Some(Section::History) => self.history.clear_selected(),
+            Some(Section::Downloads) => self.downloads.clear_selected(),
+            Some(Section::Tabs) | None => false,
         }
     }
 
@@ -216,37 +246,32 @@ impl Hub {
         self.tab_count = count;
     }
 
-    /// URL of the highlighted entry in the active section, if any (Tabs: none;
-    /// Downloads: the `file://` URL of a successfully finished entry).
+    /// URL of the highlighted History entry, if any.
     pub fn selected_url(&self) -> Option<String> {
-        match self.section {
-            Section::Bookmarks => self
-                .bookmarks
-                .selected_index()
-                .map(|i| self.bookmarks.all()[i].url.clone()),
-            Section::History => self.history.selected_url(),
-            Section::Downloads | Section::Tabs => None,
+        match self.shown_section() {
+            Some(Section::History) => self.history.selected_url(),
+            Some(Section::Downloads | Section::Tabs) | None => None,
         }
     }
 
     /// Remove the highlighted entry in the active section (Downloads: cancels the
-    /// entry instead while it's still in flight). A no-op for Tabs and
-    /// Bookmarks, whose removal the caller owns.
+    /// entry instead while it's still in flight). A no-op for Tabs and the
+    /// bookmarks, whose removal the caller owns.
     pub fn remove_selected(&mut self) {
-        match self.section {
-            Section::History => self.history.remove_selected(),
-            Section::Downloads => self.downloads.remove_selected(),
-            Section::Tabs | Section::Bookmarks => {}
+        match self.shown_section() {
+            Some(Section::History) => self.history.remove_selected(),
+            Some(Section::Downloads) => self.downloads.remove_selected(),
+            Some(Section::Tabs) | None => {}
         }
     }
 
-    /// Remove the entry at `index` in the active section; Tabs and Bookmarks
-    /// as for [`Self::remove_selected`].
+    /// Remove the entry at `index` in the active section; Tabs and the
+    /// bookmarks as for [`Self::remove_selected`].
     pub fn remove_at(&mut self, index: usize) {
-        match self.section {
-            Section::History => self.history.remove(index),
-            Section::Downloads => self.downloads.remove(index),
-            Section::Tabs | Section::Bookmarks => {}
+        match self.shown_section() {
+            Some(Section::History) => self.history.remove(index),
+            Some(Section::Downloads) => self.downloads.remove(index),
+            Some(Section::Tabs) | None => {}
         }
     }
 
@@ -259,7 +284,7 @@ impl Hub {
                 page_icons::prune(&self.icon_hosts(false));
             }
             Section::Downloads => self.downloads.clear_finished(),
-            Section::Tabs | Section::Bookmarks => {}
+            Section::Tabs => {}
         }
     }
 

@@ -36,6 +36,12 @@ impl App {
         self.ui.hub.set_section(section);
     }
 
+    /// Close the drawer for the bookmarks screen.
+    fn show_bookmarks(&mut self) {
+        self.ui.drawers.close();
+        self.ui.bookmarks_open();
+    }
+
     /// Close the drawer back to the page, asking to reload what it changed.
     pub(in crate::app) fn close_drawer(&mut self) {
         self.ui.drawers.close();
@@ -276,6 +282,7 @@ impl App {
                 out.push(AppCommand::Browser(BrowserCommand::Forward));
             }
             Entry::List(section) => self.open_list(section),
+            Entry::Bookmarks => self.show_bookmarks(),
             Entry::AllTabs => self.open_list(Section::Tabs),
             Entry::Quit => self.ui.confirm.open(Ask::Quit),
             Entry::Settings => {

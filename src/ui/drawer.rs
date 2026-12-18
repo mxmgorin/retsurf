@@ -49,6 +49,8 @@ pub(in crate::ui) struct DrawerView<'a> {
     pub face: FaceLabels,
     /// Whether a footer names what the buttons do.
     pub button_hints: bool,
+    /// Whether it opens over the full-screen lists, which it must cover.
+    pub over_lists: bool,
 }
 
 pub(in crate::ui) fn add_drawer(
@@ -90,9 +92,15 @@ pub(in crate::ui) fn add_drawer(
         Drawer::QuickAccess => screen.right() - outer,
         Drawer::QuickTabs => screen.left(),
     };
-    add_backdrop(ctx, screen, commands);
+    let backdrop = add_backdrop(ctx, screen, view.over_lists, commands);
+    let id = egui::Id::new("drawer");
+    if view.over_lists {
+        // Above the lists, which egui stacks with it by last interaction.
+        ctx.move_to_top(backdrop);
+        ctx.move_to_top(egui::LayerId::new(egui::Order::Foreground, id));
+    }
     let footer_id = egui::Id::new("drawer_footer_h");
-    egui::Area::new(egui::Id::new("drawer"))
+    egui::Area::new(id)
         .order(egui::Order::Foreground)
         .fixed_pos(egui::pos2(left, screen.top()))
         // A fit shift would feed back into the list's height bound below.
@@ -387,10 +395,19 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) 
 }
 
 /// An unpainted layer under the drawer: a tap beside it closes the drawer and
-/// never reaches the page.
-fn add_backdrop(ctx: &egui::Context, screen: egui::Rect, commands: &mut Vec<AppCommand>) {
+/// never reaches the page, nor the lists it is `over_lists`; returns its layer.
+fn add_backdrop(
+    ctx: &egui::Context,
+    screen: egui::Rect,
+    over_lists: bool,
+    commands: &mut Vec<AppCommand>,
+) -> egui::LayerId {
+    let order = match over_lists {
+        true => egui::Order::Foreground,
+        false => egui::Order::Middle,
+    };
     egui::Area::new(egui::Id::new("drawer_backdrop"))
-        .order(egui::Order::Middle)
+        .order(order)
         .fixed_pos(screen.min)
         .constrain(false)
         .show(ctx, |ui| {
@@ -398,7 +415,9 @@ fn add_backdrop(ctx: &egui::Context, screen: egui::Rect, commands: &mut Vec<AppC
             if resp.clicked() {
                 commands.push(AppCommand::Drawer(DrawerAction::Close));
             }
-        });
+        })
+        .response
+        .layer_id
 }
 
 /// The height `rows` take stacked, the rules between them included.
@@ -444,6 +463,7 @@ fn glyph(entry: Entry) -> &'static str {
         Entry::Run(Action::Address) => bold::MAGNIFYING_GLASS,
         Entry::Run(_) => NO_ICON,
         Entry::List(section) => hub::section_icon(section),
+        Entry::Bookmarks => bold::BOOKMARK_SIMPLE,
         Entry::Options(OptionsRow::LaunchAs) => bold::APP_WINDOW,
         Entry::Options(OptionsRow::Reader) => bold::BOOK_OPEN,
         Entry::Options(OptionsRow::Rename) => bold::PENCIL_SIMPLE,

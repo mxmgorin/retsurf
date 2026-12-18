@@ -1,6 +1,7 @@
-//! Rendering of the Hub (state lives in [`crate::overlay::hub`]):
-//! the section bar with the close action, and the four section lists
-//! (Tabs / Bookmarks / History / Downloads).
+//! Rendering of the full-screen list overlay (state lives in
+//! [`crate::overlay::hub`]): the section bar with the close action over the
+//! shown screen's list, the Hub's Tabs / History / Downloads sections or the
+//! bookmarks by filter ([`super::bookmark_list`]).
 
 use super::clear_row::add_clear;
 use super::download_chip::Chip;
@@ -9,8 +10,7 @@ use super::keys;
 use super::labels;
 use super::list_rows::{
     ListIcon, Pinned, RowSlots, TEXT_GAP, action_slot, actions_start, add_list, bookmark_button,
-    delete_button, follow_pointer, one_line, page_icon, paint_icon, paint_line, paint_url,
-    two_line_row,
+    delete_button, follow_pointer, page_icon, paint_icon, paint_line, paint_url, two_line_row,
 };
 use super::mark::Mark;
 use super::panel::{self, ROW_GAP, ROW_H, ROW_RADIUS, SIDES, Tone, center_selected};
@@ -20,11 +20,10 @@ use super::toolbar::ICON;
 use crate::app::command::{AppCommand, HubAction};
 use crate::browser::HOME_URL;
 use crate::config::{FaceLabels, TabLayout};
-use crate::data::bookmarks::Launch;
 use crate::data::clock;
 use crate::data::downloads::{State, format_progress, format_size};
 use crate::data::session::TabInfo;
-use crate::overlay::hub::{Hub, Section};
+use crate::overlay::hub::{Hub, Screen, Section};
 use egui_phosphor::{bold, fill};
 use egui_sdl2::egui;
 
@@ -70,7 +69,6 @@ fn new_tab_row(
 pub(super) fn section_icon(section: Section) -> &'static str {
     match section {
         Section::Tabs => bold::BROWSERS,
-        Section::Bookmarks => bold::BOOKMARK_SIMPLE,
         Section::History => bold::CLOCK_COUNTER_CLOCKWISE,
         Section::Downloads => bold::DOWNLOAD_SIMPLE,
     }
@@ -81,19 +79,22 @@ pub(super) fn section_icon(section: Section) -> &'static str {
 pub(super) fn section_mark(downloads: Chip, section: Section) -> Option<Mark> {
     match section {
         Section::Downloads => (downloads != Chip::Hidden).then_some(Mark::Downloads(downloads)),
-        Section::Tabs | Section::Bookmarks | Section::History => None,
+        Section::Tabs | Section::History => None,
     }
 }
 
 /// What A, X and Y do on the highlighted row; `None` where a button does nothing.
-type RowVerbs = [Option<&'static str>; 3];
+pub(super) type RowVerbs = [Option<&'static str>; 3];
 
-/// The verbs of the highlighted row in the active section.
+/// The verbs of the highlighted row in the shown list.
 fn row_verbs(hub: &Hub, tabs: &[TabInfo]) -> RowVerbs {
     let bookmark = |url: &str| match hub.is_bookmarked(url) {
         true => "unbookmark",
         false => "bookmark",
     };
+    if hub.screen() == Screen::Bookmarks {
+        return super::bookmark_list::row_verbs(&hub.bookmarks);
+    }
     match hub.section() {
         Section::Tabs => match hub.selected_tab().and_then(|i| tabs.get(i)) {
             Some(tab) => {
@@ -102,19 +103,6 @@ fn row_verbs(hub: &Hub, tabs: &[TabInfo]) -> RowVerbs {
             }
             None => [Some("new tab"), None, None],
         },
-        Section::Bookmarks => {
-            let y = (hub.bookmarks.filters().len() > 1).then_some("filter");
-            match hub.bookmarks.selected_index() {
-                Some(at) => {
-                    let open = match hub.bookmarks.all()[at].launch {
-                        Launch::Site => "open",
-                        Launch::App | Launch::Game => "launch",
-                    };
-                    [Some(open), Some("remove"), y]
-                }
-                None => [None, None, y],
-            }
-        }
         Section::History if hub.clear_selected() => [Some("clear"), None, None],
         Section::History => match hub.selected_url() {
             Some(url) => [Some("open"), Some("remove"), Some(bookmark(&url))],
@@ -152,7 +140,7 @@ pub(super) struct HubView<'a> {
     pub button_hints: bool,
 }
 
-/// Draw the Hub: the section bar over the active section's list, and
+/// Draw the shown screen: its section bar over the active section's list, and
 /// with `button_hints` a footer naming what the buttons do on the highlighted
 /// row. Left/Right switch section, Up/Down move, A open, X delete, B close.
 pub(super) fn add_hub(
@@ -171,17 +159,23 @@ pub(super) fn add_hub(
     } = *view;
     let screen = ctx.content_rect();
     let closed = panel::panel(ctx, PANEL_ID, screen, |ui| {
-        let clicked = panel::section_bar(
-            ui,
-            panel::section_room(screen),
-            &Section::ALL,
-            hub.section(),
-            Section::label,
-            section_icon,
-            |section| section_mark(downloads, section),
-        );
-        if let Some(section) = clicked {
-            commands.push(AppCommand::Hub(HubAction::SetSection(section)));
+        let room = panel::section_room(screen);
+        match hub.screen() {
+            Screen::Hub => {
+                let clicked = panel::section_bar(
+                    ui,
+                    room,
+                    &Section::ALL,
+                    hub.section(),
+                    Section::label,
+                    section_icon,
+                    |section| section_mark(downloads, section),
+                );
+                if let Some(section) = clicked {
+                    commands.push(AppCommand::Hub(HubAction::SetSection(section)));
+                }
+            }
+            Screen::Bookmarks => super::bookmark_list::add_filter_bar(ui, room, hub, commands),
         }
         panel::divider(ui, ui.available_width());
         let foot = match button_hints {
@@ -189,17 +183,23 @@ pub(super) fn add_hub(
             false => 0.0,
         };
 
-        match (hub.section(), view.tab_layout) {
-            (Section::Tabs, TabLayout::List) => {
+        match (hub.screen(), hub.section(), view.tab_layout) {
+            (Screen::Bookmarks, ..) => {
+                super::bookmark_list::add_bookmarks(ui, screen, foot, hub, icons, commands)
+            }
+            (Screen::Hub, Section::Tabs, TabLayout::List) => {
                 hub.set_tab_cols(1);
                 add_tabs_section(ui, screen, foot, hub, tabs, icons, commands);
             }
-            (Section::Tabs, TabLayout::Grid) => add_tab_grid(ui, screen, foot, hub, view, commands),
-            (Section::Bookmarks, _) => {
-                add_bookmarks_section(ui, screen, foot, hub, icons, commands)
+            (Screen::Hub, Section::Tabs, TabLayout::Grid) => {
+                add_tab_grid(ui, screen, foot, hub, view, commands)
             }
-            (Section::History, _) => add_history_section(ui, screen, foot, hub, icons, commands),
-            (Section::Downloads, _) => add_downloads_section(ui, screen, foot, hub, commands),
+            (Screen::Hub, Section::History, _) => {
+                add_history_section(ui, screen, foot, hub, icons, commands)
+            }
+            (Screen::Hub, Section::Downloads, _) => {
+                add_downloads_section(ui, screen, foot, hub, commands)
+            }
         }
 
         if button_hints {
@@ -212,12 +212,16 @@ pub(super) fn add_hub(
                 .filter_map(|(cap, verb)| Some((&cap[..], verb?)))
                 .collect();
             // A grid takes Left/Right across its columns.
-            let sections: &[&str] = match hub.section() == Section::Tabs && hub.tab_grid() {
+            let sections: &[&str] = match hub.tab_grid() {
                 true => &keys::SHOULDERS,
                 false => &[sideways.as_str()],
             };
             let back = [face.b];
-            hints.push((sections, "section"));
+            let section = match hub.screen() {
+                Screen::Hub => "section",
+                Screen::Bookmarks => "filter",
+            };
+            hints.push((sections, section));
             hints.push((&back, "back"));
             panel::footer(ui, screen, PANEL_ID, &hints);
         }
@@ -570,108 +574,6 @@ fn tab_icon(icons: &PageIcons, tab: &TabInfo) -> Option<ListIcon> {
             .then(|| ListIcon::Glyph(bold::BROWSER, palette().text)),
         false => page_icon(icons, &tab.url),
     }
-}
-
-/// The Bookmarks section's filter row, apart from Home's.
-const BOOKMARK_FILTERS_SALT: &str = "hub_bookmark_filters";
-
-/// Bookmarks section: the bookmarks in manual order, highlighted row selected;
-/// a named one shows its name and address, an unnamed one its site and path.
-fn add_bookmarks_section(
-    ui: &mut egui::Ui,
-    screen: egui::Rect,
-    foot: f32,
-    hub: &Hub,
-    icons: &PageIcons,
-    commands: &mut Vec<AppCommand>,
-) {
-    let dim = palette().dim;
-    let bookmarks = &hub.bookmarks;
-    if bookmarks.all().is_empty() {
-        ui.label(
-            egui::RichText::new("No bookmarks yet. Bookmark a page from Quick Access.").color(dim),
-        );
-        return;
-    }
-
-    // Fixed widths derived from the screen (not `ui.available_width()`, which is
-    // unreliable inside a scroll area and made the list jump horizontally).
-    let row_w = screen.width() - SIDES;
-    let filters = bookmarks.filters();
-    let filtered = filters.len() > 1;
-    if filtered {
-        let row = super::home::FilterRow {
-            filters: &filters,
-            filter: bookmarks.filter(),
-            salt: BOOKMARK_FILTERS_SALT,
-            ruled: false,
-        };
-        if let Some(filter) = super::home::add_filter_row(ui, row, row_w, false, commands) {
-            commands.push(AppCommand::Hub(HubAction::FilterBookmarks(filter.clone())));
-        }
-    }
-    add_list(ui, screen, foot, filtered.then_some(Pinned::Above), |ui| {
-        ui.spacing_mut().item_spacing.y = ROW_GAP;
-        for (row, i) in bookmarks.shown().into_iter().enumerate() {
-            let bookmark = &bookmarks.all()[i];
-            let selected = row == bookmarks.selected();
-            let url = &bookmark.url;
-            let resp = two_line_row(ui, row_w, selected);
-            let icon = page_icon(icons, url);
-            let pad = ui.spacing().button_padding.x;
-            let mut text = actions_start(resp.rect, 1);
-            // Centred down the row, in line with the actions.
-            let tags_right = text.right() - pad;
-            let tags_budget = row_w * super::home::TAGS_SHARE;
-            let y = resp.rect.center().y;
-            let painter = ui.painter();
-            let tags_left = super::home::paint_tags(
-                painter,
-                &bookmark.tags,
-                tags_right,
-                y,
-                tags_budget,
-                selected,
-            );
-            if tags_left < tags_right {
-                text.max.x = tags_left - TEXT_GAP + pad;
-            }
-            let slots = RowSlots::of(ui, text, icon.is_some(), true);
-            if let Some(icon) = icon {
-                paint_icon(painter, slots.icon, icon, selected);
-            }
-            let title = slots.title;
-            let label = labels::bookmark_label(bookmark);
-            let text = theme::ink(selected, palette().text);
-            match bookmark.launch {
-                // Sites are the default and go unmarked.
-                Launch::Site => {
-                    paint_line(painter, title, &label, text, egui::Align::Min);
-                }
-                launch => {
-                    let (glyph, color) = super::home::launch_glyph(launch);
-                    let color = theme::ink(selected, color);
-                    let gap = ui.spacing().icon_spacing;
-                    let mark_w = one_line(painter, glyph, color, f32::INFINITY).size().x;
-                    let room = title.with_max_x(title.right() - mark_w - gap);
-                    let name = paint_line(painter, room, &label, text, egui::Align::Min);
-                    let at = title.with_min_x(name.right() + gap);
-                    paint_line(painter, at, glyph, color, egui::Align::Min);
-                }
-            }
-            paint_url(ui, slots.detail, url, selected);
-            if selected {
-                center_selected(&resp);
-            }
-            if resp.clicked() {
-                commands.push(AppCommand::Hub(HubAction::OpenBookmark(i)));
-            }
-            if delete_button(ui, action_slot(resp.rect, 0), selected, dim).clicked() {
-                commands.push(AppCommand::Hub(HubAction::RemoveAt(i)));
-            }
-            follow_pointer(&resp, &resp, selected, row, commands);
-        }
-    });
 }
 
 /// Downloads section: most-recent first, each row showing the file name and a

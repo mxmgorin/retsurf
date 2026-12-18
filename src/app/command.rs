@@ -304,8 +304,10 @@ pub enum HubAction {
     OpenDownload(usize),
     /// Open the bookmark at this index of the store.
     OpenBookmark(usize),
-    /// List the Bookmarks section by this filter.
+    /// List the bookmarks by this filter.
     FilterBookmarks(Filter),
+    /// Open the options of the bookmark at this index of the store.
+    BookmarkOptions(usize),
     ToggleBookmark(String),
     /// Remove the entry at `index` in the active section.
     RemoveAt(usize),

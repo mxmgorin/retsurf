@@ -544,12 +544,6 @@ impl Bookmarks {
             .collect()
     }
 
-    /// Show every bookmark, the highlight at the top.
-    pub fn reset(&mut self) {
-        self.filter = Filter::All;
-        self.cursor.reset();
-    }
-
     /// Move the highlight by `dy` rows, past either end to the other.
     pub fn move_sel(&mut self, dy: i32) {
         self.cursor.move_sel(dy, self.shown().len());
@@ -576,11 +570,12 @@ impl Bookmarks {
         self.cursor.reset();
     }
 
-    /// List by the next filter offered, past the last back to All.
-    pub fn next_filter(&mut self) {
+    /// List by the filter `delta` places along those offered, past either end
+    /// to the other.
+    pub fn step_filter(&mut self, delta: i32) {
         let offered = self.filters();
         let at = offered.iter().position(|f| *f == self.filter).unwrap_or(0);
-        let next = offered[crate::data::list::wrap(at, 1, offered.len())].clone();
+        let next = offered[crate::data::list::wrap(at, delta, offered.len())].clone();
         self.set_filter(next);
     }
 }
@@ -1005,14 +1000,16 @@ mod tests {
             tagged("b", Launch::Site, &[], 0),
             tagged("c", Launch::Site, &["news"], 0),
         ]);
-        store.next_filter();
+        store.step_filter(1);
         assert_eq!(store.filter(), &Filter::Tag("news".to_string()));
         assert_eq!(store.shown(), [0, 2]);
         store.move_sel(1);
         assert_eq!(store.selected_index(), Some(2));
-        store.next_filter();
+        store.step_filter(1);
         assert_eq!(store.filter(), &Filter::All);
         assert_eq!(store.selected_index(), Some(0));
+        store.step_filter(-1);
+        assert_eq!(store.filter(), &Filter::Tag("news".to_string()));
     }
 
     #[test]

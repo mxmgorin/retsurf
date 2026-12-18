@@ -2,6 +2,7 @@
 //! lays the chrome out over the page; the widgets live in the submodules. egui
 //! itself belongs to [`crate::platform::window::AppWindow`].
 
+mod bookmark_list;
 mod brand;
 mod chrome;
 mod clear_row;
@@ -57,7 +58,7 @@ use crate::{
     overlay::grid::FieldAt,
     overlay::hints::Hints,
     overlay::home::Home,
-    overlay::hub::{Hub, Section},
+    overlay::hub::{Hub, Screen, Section},
     overlay::intro::Intro,
     overlay::osk::Osk,
     overlay::prompt::Prompt,
@@ -210,20 +211,20 @@ fn page_icon_wants<'a>(
         wanted.extend(tabs.iter().map(tab));
     }
     if hub.visible {
-        match hub.section() {
-            Section::Tabs => {
-                wanted.extend(tabs.iter().map(|t| (t.url.as_str(), t.favicon.as_ref())))
-            }
-            Section::Bookmarks => {
+        match (hub.screen(), hub.section()) {
+            (Screen::Bookmarks, _) => {
                 wanted.extend(hub.bookmarks.all().iter().map(|b| (b.url.as_str(), None)))
             }
-            Section::History => wanted.extend(
+            (Screen::Hub, Section::Tabs) => {
+                wanted.extend(tabs.iter().map(|t| (t.url.as_str(), t.favicon.as_ref())))
+            }
+            (Screen::Hub, Section::History) => wanted.extend(
                 hub.history()
                     .entries()
                     .iter()
                     .map(|e| (e.url.as_str(), None)),
             ),
-            Section::Downloads => {}
+            (Screen::Hub, Section::Downloads) => {}
         }
     }
     if home_shown {
@@ -1187,12 +1188,6 @@ impl AppUi {
                     intro::add_intro(ctx, &self.intro, self.pad_layout, commands);
                 }
 
-                if self.confirm.visible() {
-                    drop_egui_focus(ctx);
-                    let caps = self.button_hints.then_some(face);
-                    confirm::add_confirm(ctx, &self.confirm, caps, commands);
-                }
-
                 self.transients_built.cursor = false;
                 if self.hub.visible {
                     drop_egui_focus(ctx);
@@ -1206,7 +1201,8 @@ impl AppUi {
                         button_hints: self.button_hints,
                     };
                     hub::add_hub(ctx, &mut self.hub, &view, commands);
-                } else if self.drawers.visible || self.osk.visible {
+                }
+                if self.drawers.visible || self.osk.visible {
                     if self.drawers.visible {
                         // Same as the Hub's: a focused row would activate twice.
                         drop_egui_focus(ctx);
@@ -1216,6 +1212,7 @@ impl AppUi {
                             icons: &self.page_icons,
                             face,
                             button_hints: self.button_hints,
+                            over_lists: self.hub.visible,
                         };
                         drawer::add_drawer(ctx, &self.drawers, &view, commands);
                     }
@@ -1240,6 +1237,8 @@ impl AppUi {
                             self.request_repaint();
                         }
                     }
+                } else if self.hub.visible {
+                    // The page's hints and cursor stay under the full-screen lists.
                 } else if self.hints.visible {
                     // Rects the page has scrolled out from under are left
                     // undrawn: a hint would mark whatever took that place.
@@ -1258,6 +1257,13 @@ impl AppUi {
                         left,
                     };
                     cursor::paint_cursor(ctx, egui::pos2(self.cursor.0, self.cursor.1), &look);
+                }
+
+                // After the drawer and the keyboard, so it stays above what asked.
+                if self.confirm.visible() {
+                    drop_egui_focus(ctx);
+                    let caps = self.button_hints.then_some(face);
+                    confirm::add_confirm(ctx, &self.confirm, caps, commands);
                 }
 
                 self.transients_built.toast = self.add_toast(ctx);

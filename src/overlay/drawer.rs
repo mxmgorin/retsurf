@@ -194,6 +194,8 @@ pub enum Entry {
     Run(Action),
     /// Open the Hub on a section.
     List(Section),
+    /// Open the bookmarks.
+    Bookmarks,
     /// The input map Game Mode runs.
     InputMap,
     /// Summon the on-screen keyboard; it types into the page.
@@ -274,7 +276,7 @@ const ACCESS_HOME: Layout = &[&[Slot::QuickRows(Modes::Home), Slot::Row(Entry::L
 
 const ACCESS_HUB: Layout = &[&[
     Slot::Row(Entry::List(Section::Tabs)),
-    Slot::Row(Entry::List(Section::Bookmarks)),
+    Slot::Row(Entry::Bookmarks),
     Slot::Row(Entry::List(Section::History)),
     Slot::Row(Entry::List(Section::Downloads)),
 ]];
@@ -303,6 +305,7 @@ impl Entry {
             Entry::Run(Action::Address) => "Search or address...",
             Entry::Run(action) => action.label(),
             Entry::List(section) => section.label(),
+            Entry::Bookmarks => "Bookmarks",
             Entry::InputMap => "Input map",
             // Not "Keyboard": a map has a `[keyboard]` table of physical keys.
             Entry::Osk => "On-screen keyboard",
@@ -329,7 +332,10 @@ impl Entry {
 
     /// Whether A opens a screen of the row's own.
     pub fn opens(self) -> bool {
-        matches!(self, Entry::InputMap | Entry::List(_) | Entry::Settings)
+        matches!(
+            self,
+            Entry::InputMap | Entry::List(_) | Entry::Bookmarks | Entry::Settings
+        )
     }
 
     /// Whether the row takes away what cannot be got back.
@@ -368,7 +374,7 @@ impl Entry {
         match self {
             Entry::Run(Action::Home) => page,
             // The Hub would leave the game.
-            Entry::List(_) | Entry::AllTabs => !game,
+            Entry::List(_) | Entry::Bookmarks | Entry::AllTabs => !game,
             // A launched bookmark has no address bar to type into.
             Entry::Run(Action::Address) => !launched,
             // Leaving the game's page would leave the game.
@@ -839,6 +845,18 @@ impl Drawers {
                 naming: None,
             });
         }
+    }
+
+    /// Show Quick Access on `tile`'s options alone.
+    pub fn open_options(&mut self, tile: HomeTile, config: &AppConfig) {
+        let rows = options_rows(tile.manual, tile.game);
+        let listing = (Some(AccessSection::Bookmark), vec![rows]);
+        self.lay_out(Drawer::QuickAccess, Over::Home, false, vec![listing]);
+        self.refresh(config);
+        self.bookmark = Some(OptionsBookmark {
+            id: tile.id,
+            naming: None,
+        });
     }
 
     /// Show `entry` as a switch in state `on`.
@@ -1682,6 +1700,18 @@ mod tests {
         assert_eq!(rules_of(&panel), [panel.foot().start]);
         panel.open_home(None, None, &AppConfig::default());
         assert_eq!(panel.sections().collect::<Vec<_>>(), sections[1..]);
+    }
+
+    /// Over the bookmarks Quick Access shows a bookmark's options alone.
+    #[test]
+    fn the_options_open_alone() {
+        let mut panel = Drawers::new();
+        panel.open_options(tile(false, false), &AppConfig::default());
+        let sections: Vec<AccessSection> = panel.sections().collect();
+        assert_eq!(sections, [AccessSection::Bookmark]);
+        let listed: Vec<Entry> = panel.list().map(|at| panel.rows()[at].entry).collect();
+        assert_eq!(listed, options_rows(false, false));
+        assert_eq!(panel.bookmark_id(), Some("a"));
     }
 
     #[test]
