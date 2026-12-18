@@ -49,7 +49,7 @@ fn clear_row(
 }
 
 /// The Tabs section's New tab row, pinned under the tabs at selection `index`:
-/// its glyph alone, the footer naming it.
+/// its glyph and label.
 fn new_tab_row(
     ui: &mut egui::Ui,
     width: f32,
@@ -58,9 +58,9 @@ fn new_tab_row(
     commands: &mut Vec<AppCommand>,
 ) {
     let icon = panel::ActionIcon::Glyph(NEW_TAB_ICON);
-    let resp = panel::add_action(ui, width, selected, icon, "", Tone::Plain);
+    let resp = panel::add_action(ui, width, selected, icon, NEW_TAB, Tone::Plain);
     follow_pointer(&resp, &resp, selected, index, commands);
-    if resp.on_hover_text(NEW_TAB).clicked() {
+    if resp.clicked() {
         commands.push(AppCommand::Hub(HubAction::NewTab));
     }
 }
