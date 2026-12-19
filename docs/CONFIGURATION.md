@@ -76,6 +76,7 @@ toolbar_position = "top"   # "top" or "bottom"
 toolbar_autohide = false   # hide on scroll down, show on scroll up
 button_hints = true        # name what the buttons do in the Hub, Settings, Home, Quick Access and Quick Tabs
 tab_layout = "list"        # open tabs on the Tabs screen: "list" (rows) or "grid" (cards with a picture of each page)
+space_style = "numbers"    # spaces in Quick Tabs and Tabs: "numbers" or "dots"
 cursor_linger_ms = 1500    # how long the cursor stays visible after moving or clicking
 
 [home]

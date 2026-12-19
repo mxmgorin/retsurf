@@ -1,4 +1,4 @@
-//! A bar of spaces over a list of tabs: each space by its number, then the `+`
+//! A bar of spaces over a list of tabs: each space in its place, then the `+`
 //! past the last that opens a tab in a new one while there is room for one.
 
 use crate::browser::MAX_SPACES;
@@ -41,11 +41,6 @@ impl SpaceStop {
 /// Whether a bar of `count` spaces ends in the `+`: there is room for one more.
 pub fn has_plus(count: usize) -> bool {
     count < MAX_SPACES
-}
-
-/// A space's name: its number, counted from 1.
-pub fn space_label(number: usize) -> String {
-    (number + 1).to_string()
 }
 
 #[cfg(test)]

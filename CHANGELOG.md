@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Tabs: the address row shows the address of the space shown; A there switches to that space's tab to type
 - `space_next` / `space_prev` (Select + R2 / L2, `alt+]` / `alt+[`) switch the space; `tab_next` / `tab_prev` stay within it
 - Tabs: a screen of its own, out of the Hub, opened from Quick Access's Hub section and the tab count in Quick Tabs: the open tabs a space at a time, L1 / R1 stepping them; + past the last opens a tab in a new space
+- Settings > Interface > Spaces (`[interface] space_style`): each space as its number in a circle or as a dot
 - Log file on desktop: `retsurf.log` in the data directory, with the run before in `retsurf.prev.log`; Settings > System > Diagnostics > Logs opens their folder
 - Settings > System > Diagnostics > Log level (`[debug] log_level`)
 - `RETSURF_LOG_FILE=-` writes no log file

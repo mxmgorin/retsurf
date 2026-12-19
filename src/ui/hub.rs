@@ -14,13 +14,13 @@ use super::list_rows::{
 };
 use super::mark::Mark;
 use super::panel::{self, ROW_GAP, ROW_H, ROW_RADIUS, SIDES, Tone, center_selected};
-use super::space_bar::add_space_bar;
+use super::space_bar::{NEW_SPACE_ICON, add_space_bar};
 use super::tab_thumbs::TabThumbs;
 use super::theme::{self, ROW_FONT, palette, text_size};
 use super::toolbar::ICON;
 use crate::app::command::{AppCommand, HubAction};
 use crate::browser::HOME_URL;
-use crate::config::{FaceLabels, TabLayout};
+use crate::config::{FaceLabels, SpaceStyle, TabLayout};
 use crate::data::clock;
 use crate::data::downloads::{State, format_progress, format_size};
 use crate::data::session::TabInfo;
@@ -64,7 +64,11 @@ fn new_tab_row(
         SpaceStop::Space(_) => NEW_TAB,
         SpaceStop::New => NEW_SPACE,
     };
-    let icon = panel::ActionIcon::Glyph(NEW_TAB_ICON);
+    let glyph = match hub.tabs.stop() {
+        SpaceStop::Space(_) => NEW_TAB_ICON,
+        SpaceStop::New => NEW_SPACE_ICON,
+    };
+    let icon = panel::ActionIcon::Glyph(glyph);
     let resp = panel::add_action(ui, width, selected, icon, label, Tone::Plain);
     follow_pointer(&resp, &resp, selected, index, commands);
     if resp.clicked() {
@@ -143,6 +147,7 @@ pub(super) struct HubView<'a> {
     pub icons: &'a PageIcons,
     pub thumbs: &'a TabThumbs,
     pub tab_layout: TabLayout,
+    pub space_style: SpaceStyle,
     /// The downloads in flight or just ended.
     pub downloads: Chip,
     pub face: FaceLabels,
@@ -188,7 +193,7 @@ pub(super) fn add_hub(
             Screen::Bookmarks => super::bookmark_list::add_filter_bar(ui, room, hub, commands),
             Screen::Tabs => {
                 let (count, shown) = (hub.tabs.count(), hub.tabs.stop());
-                if let Some(stop) = add_space_bar(ui, room, count, shown) {
+                if let Some(stop) = add_space_bar(ui, room, count, shown, view.space_style) {
                     commands.push(AppCommand::Hub(HubAction::ShowSpace(stop)));
                 }
             }

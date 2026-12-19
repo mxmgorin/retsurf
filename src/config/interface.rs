@@ -42,6 +42,8 @@ pub struct InterfaceConfig {
     /// How the tabs screen shows the open tabs: rows, or cards with a picture of each
     /// page, kept from when it was last on screen.
     pub tab_layout: TabLayout,
+    /// How the space bars mark each space.
+    pub space_style: SpaceStyle,
 }
 
 impl Default for InterfaceConfig {
@@ -60,6 +62,7 @@ impl Default for InterfaceConfig {
             toolbar_autohide: false,
             button_hints: true,
             tab_layout: TabLayout::List,
+            space_style: SpaceStyle::Numbers,
         }
     }
 }
@@ -68,6 +71,7 @@ pub use corner_mode::CornerMode;
 pub use cursor_mode::CursorMode;
 pub use page_icon_mode::PageIconMode;
 pub use selection_mode::SelectionMode;
+pub use space_style::SpaceStyle;
 pub use tab_layout::TabLayout;
 
 /// The drawers' opacity: the theme's, or its own share of full. Written as
@@ -270,6 +274,22 @@ mod tab_layout {
             List => "list", "List",
             /// A card per tab with a picture of its page.
             Grid => "grid", "Grid",
+        }
+    }
+}
+
+mod space_style {
+    use crate::config::token_enum::token_enum;
+
+    token_enum! {
+        /// How a space bar marks each space. Serializes to its lowercase name in
+        /// TOML; an unknown value falls back to `Numbers`.
+        pub enum SpaceStyle {
+            default Numbers;
+            /// Its number in a circle (the default).
+            Numbers => "numbers", "Numbers",
+            /// A dot.
+            Dots => "dots", "Dots",
         }
     }
 }

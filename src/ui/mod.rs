@@ -48,7 +48,7 @@ use crate::{
     browser::{AppBrowser, Favicon, effective_user_agent},
     config::{
         AppConfig, Brand, FaceLabels, HomeConfig, HomeSearch, InterfaceConfig, MemoryUse,
-        PadLayout, TabLayout, ToolbarPosition,
+        PadLayout, SpaceStyle, TabLayout, ToolbarPosition,
     },
     data::bookmarks::{self, Filter, Launch},
     data::session::TabInfo,
@@ -392,6 +392,8 @@ pub struct AppUi {
     tab_thumbs: tab_thumbs::TabThumbs,
     /// `[interface] tab_layout`.
     tab_layout: TabLayout,
+    /// `[interface] space_style`.
+    space_style: SpaceStyle,
     /// `[interface] theme` and `color_scheme`, as last applied.
     theme_id: (String, String),
     /// The `[interface]` overrides of the theme's style, as last applied.
@@ -488,6 +490,7 @@ impl AppUi {
             page_icons: favicon::PageIcons::new(interface.page_icons.shown()),
             tab_thumbs: tab_thumbs::TabThumbs::default(),
             tab_layout: interface.tab_layout,
+            space_style: interface.space_style,
             theme_id: (interface.theme.clone(), interface.color_scheme.clone()),
             theme_overrides: theme_overrides(interface),
             theme_problems: Vec::new(),
@@ -809,6 +812,11 @@ impl AppUi {
     /// `[interface] tab_layout`, applied live.
     pub fn set_tab_layout(&mut self, layout: TabLayout) {
         self.tab_layout = layout;
+    }
+
+    /// `[interface] space_style`, applied live.
+    pub fn set_space_style(&mut self, style: SpaceStyle) {
+        self.space_style = style;
     }
 
     /// `[interface] theme`, `color_scheme` and the overrides, applied live from the
@@ -1196,6 +1204,7 @@ impl AppUi {
                         icons: &self.page_icons,
                         thumbs: &self.tab_thumbs,
                         tab_layout: self.tab_layout,
+                        space_style: self.space_style,
                         downloads: self.download_chip.shown(),
                         face,
                         button_hints: self.button_hints,
@@ -1213,6 +1222,7 @@ impl AppUi {
                             face,
                             button_hints: self.button_hints,
                             over_lists: self.hub.visible,
+                            space_style: self.space_style,
                         };
                         drawer::add_drawer(ctx, &self.drawers, &view, commands);
                     }

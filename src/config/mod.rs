@@ -55,8 +55,8 @@ pub use game_mode::{GameModeConfig, Scaling};
 pub use history::HistoryConfig;
 pub use home::{HomeBookmarksConfig, HomeConfig, HomeLayout, HomeSearch, HomeSize, HomeSort};
 pub use interface::{
-    CornerMode, CursorMode, DrawerOpacity, InterfaceConfig, PageIconMode, SelectionMode, TabLayout,
-    ToolbarPosition,
+    CornerMode, CursorMode, DrawerOpacity, InterfaceConfig, PageIconMode, SelectionMode,
+    SpaceStyle, TabLayout, ToolbarPosition,
 };
 pub use osk::{OskConfig, OskStyle};
 pub use paths::{cache_dir, data_dir, device_scale, servo_data_dir};

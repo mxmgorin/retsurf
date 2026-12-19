@@ -9,8 +9,8 @@ use crate::browser::{PageValue, memory};
 use crate::config::{
     AppConfig, Brand, Channel, CornerMode, CursorMode, DrawerOpacity, ExperimentalPreset,
     HomeLayout, HomeSearch, HomeSize, HomeSort, LogLevel, MemoryProfile, MemoryUse, OskStyle,
-    PadLayout, PageIconMode, PageTheme, Scaling, SelectionMode, ShaderResolution, StickRole,
-    TabCap, TabLayout, TextureFilter, TextureLimit, ToolbarPosition, bounds, js_preset,
+    PadLayout, PageIconMode, PageTheme, Scaling, SelectionMode, ShaderResolution, SpaceStyle,
+    StickRole, TabCap, TabLayout, TextureFilter, TextureLimit, ToolbarPosition, bounds, js_preset,
 };
 use crate::overlay::confirm::Ask;
 use crate::overlay::drawer::Modes;
@@ -746,6 +746,7 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Interface, "Interface",  "Auto-hide toolbar",      flag!(interface.toolbar_autohide), false),
     f(S::Interface, "Interface",  "Button hints",           flag!(interface.button_hints), false),
     f(S::Interface, "Interface",  "Tab layout",             choice!(interface.tab_layout: TabLayout), false),
+    f(S::Interface, "Interface",  "Spaces",                 choice!(interface.space_style: SpaceStyle), false),
     f(S::Interface, "Interface",  "Cursor linger (ms)",     int!(interface.cursor_linger_ms as u64, bounds::CURSOR_LINGER_MS, 100), false),
 
     f(S::Interface, "Home",       "Home page",              text!(home.page), false),

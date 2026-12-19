@@ -3,7 +3,7 @@
 
 use crate::app::command::{AppCommand, DrawerAction};
 use crate::browser::HOME_URL;
-use crate::config::FaceLabels;
+use crate::config::{FaceLabels, SpaceStyle};
 use crate::data::session::TabInfo;
 use crate::event::bindings::Action;
 use crate::overlay::drawer::{
@@ -21,7 +21,7 @@ use crate::ui::panel::{
     self, ActionIcon, BarItem, DIVIDER_H, EPSILON, Lead, ROW_GAP, ROW_H, ROW_RADIUS, RowIcon, Tone,
     Trail, center_selected,
 };
-use crate::ui::space_bar::add_space_bar;
+use crate::ui::space_bar::{NEW_SPACE_ICON, add_space_bar};
 use crate::ui::theme::{self, ROW_FONT, palette, text_size};
 use egui_phosphor::{bold, fill};
 use egui_sdl2::egui;
@@ -55,6 +55,7 @@ pub(in crate::ui) struct DrawerView<'a> {
     pub button_hints: bool,
     /// Whether it opens over the full-screen lists, which it must cover.
     pub over_lists: bool,
+    pub space_style: SpaceStyle,
 }
 
 pub(in crate::ui) fn add_drawer(
@@ -116,7 +117,7 @@ pub(in crate::ui) fn add_drawer(
                 ui.spacing_mut().item_spacing.y = ROW_GAP;
                 if panel.shown_section().is_some() {
                     let room = panel::BarRoom::Spread(egui::Rangef::new(left, left + outer));
-                    add_section_bar(ui, room, panel, commands);
+                    add_section_bar(ui, room, panel, view.space_style, commands);
                     panel::divider(ui, width);
                 }
                 let list_top = ui.cursor().top();
@@ -282,11 +283,12 @@ fn add_section_bar(
     ui: &mut egui::Ui,
     room: panel::BarRoom,
     panel: &Drawers,
+    style: SpaceStyle,
     commands: &mut Vec<AppCommand>,
 ) {
     let clicked = match panel.drawer() {
         Drawer::QuickAccess => add_access_bar(ui, room, panel),
-        Drawer::QuickTabs => add_spaces(ui, room, panel),
+        Drawer::QuickTabs => add_spaces(ui, room, panel, style),
     };
     if let Some(section) = clicked {
         commands.push(AppCommand::Drawer(DrawerAction::Section(section)));
@@ -322,8 +324,13 @@ fn add_access_bar(
     Some(DrawerSection::Access(sections[at]))
 }
 
-/// Quick Tabs' spaces on the space bar; returns the one clicked.
-fn add_spaces(ui: &mut egui::Ui, room: panel::BarRoom, panel: &Drawers) -> Option<DrawerSection> {
+/// Quick Tabs' spaces on the space bar, marked in `style`; returns the one clicked.
+fn add_spaces(
+    ui: &mut egui::Ui,
+    room: panel::BarRoom,
+    panel: &Drawers,
+    style: SpaceStyle,
+) -> Option<DrawerSection> {
     let spaces = panel
         .bar()
         .filter(|section| matches!(section, DrawerSection::Space(_)));
@@ -331,7 +338,7 @@ fn add_spaces(ui: &mut egui::Ui, room: panel::BarRoom, panel: &Drawers) -> Optio
         Some(DrawerSection::Space(number)) => SpaceStop::Space(number),
         _ => SpaceStop::New,
     };
-    match add_space_bar(ui, room, spaces.count(), shown)? {
+    match add_space_bar(ui, room, spaces.count(), shown, style)? {
         SpaceStop::Space(number) => Some(DrawerSection::Space(number)),
         SpaceStop::New => Some(DrawerSection::NewSpace),
     }
@@ -567,7 +574,8 @@ fn glyph(entry: Entry) -> &'static str {
         Entry::Options(OptionsRow::MoveRight) => bold::ARROW_RIGHT,
         Entry::Options(OptionsRow::Remove) => bold::TRASH,
         Entry::Tab(_) => bold::BROWSER,
-        Entry::NewTab | Entry::NewSpace => hub::NEW_TAB_ICON,
+        Entry::NewTab => hub::NEW_TAB_ICON,
+        Entry::NewSpace => NEW_SPACE_ICON,
         Entry::AllTabs => bold::BROWSERS,
         Entry::Quick(field) => match Settings::fields()[field].quick_label() {
             "Scaling" => bold::FRAME_CORNERS,
