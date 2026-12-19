@@ -3,5 +3,5 @@
   "icon": "icon.png",
   "iconsel": "icon.png",
   "launch": "launch.sh",
-  "description": "Portable, gamepad-first web browser on Servo"
+  "description": "Web browser for handhelds and beyond, built on Servo"
 }

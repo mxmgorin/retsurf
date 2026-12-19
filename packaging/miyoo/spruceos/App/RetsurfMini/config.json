@@ -2,7 +2,7 @@
   "label": "Retsurf",
   "icon": "icon.png",
   "launch": "launch.sh",
-  "description": "Portable, gamepad-first web browser on Servo",
+  "description": "Web browser for handhelds and beyond, built on Servo",
   "hideInSimpleMode": false,
   "devices": [
     "MIYOO_MINI_PLUS",

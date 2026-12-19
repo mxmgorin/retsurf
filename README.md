@@ -18,9 +18,9 @@
   <a href="https://github.com/mxmgorin/retsurf/issues/new/choose">Report a problem</a>
 </p>
 
-retsurf is a gamepad-first web browser that takes the web beyond the desktop. Navigate with a gamepad, keyboard or touchscreen, and turn websites into full-screen apps and web games into console-like experiences.
+retsurf is a web browser designed for hardware beyond the desktop. It brings full web browsing to low-powered and unconventional devices such as retro handhelds, QWERTY phones, and e-readers, without sacrificing web features. Its interface is optimized for small screens and gamepad navigation, while also supporting touch and keyboard input. Gaming-oriented features such as customizable input mapping and shaders make it suitable for browser-based games too.
 
-Built on [Servo](https://servo.org/), an independent web engine written in Rust, retsurf is free and open source, blocks ads and trackers, and sends no telemetry. It runs on retro handhelds, Kindles, phones and desktops, even on a 128 MB Miyoo Mini with no GPU. See [supported platforms](#install).
+Built on [Servo](https://servo.org/), retsurf is an independent, open-source, privacy-focused browser. It runs even on a 128 MB Miyoo Mini with no GPU. See [supported platforms](#install).
 
 > **Work in progress.** Early development — expect bugs. See [Limitations](#limitations).
 
@@ -43,55 +43,43 @@ Built on [Servo](https://servo.org/), an independent web engine written in Rust,
 
 More screenshots and device photos are on the [website](https://retsurf.app/).
 
-## Goals
+## Why retsurf?
 
-- **Bring the web to any device.** Provide a full browser on hardware that lacks a modern one, like retro handhelds.
-- **Run web games anywhere.** Run websites and local game folders in fullscreen, with dedicated controls and no browser UI.
-- **Help improve Servo.** Find and fix engine bugs on real devices, contributing those fixes upstream.
+- **Bring the web to overlooked devices.** Make modern browsing available on retro handhelds, e-readers, and other unsupported hardware.
+
+- **Make web gaming accessible.** Run browser games and local game folders fullscreen with dedicated controls.
+
+- **Diversify the web engine ecosystem.** Improve Servo through real-world testing, bug fixes, and upstream contributions.
+
 
 ## Features
 
 - **Gamepad-first interface**<br>
-  Navigate the entire browser with a gamepad or keyboard. Use a virtual cursor, Vimium-style link hints, and an on-screen keyboard with grid and wheel layouts. Rebind browser actions with support for taps, holds, and button combinations.
+  Navigate the entire browser with a gamepad or keyboard: virtual cursor, Vimium-style link hints, on-screen keyboard with grid and wheel layouts. Rebind any action to a tap, hold, or button combination.
 
 - **Home as a launcher**<br>
-  Open each bookmark as a site, as an app without browser UI, or as a game in Game Mode. Filter by sites, apps, games, or tags; sort manually, by name, or by last opened; switch between grid and list layouts. Keep per-bookmark settings such as user agent, dark mode, and Game Mode.
-
-- **Broad device support**<br>
-  Runs on devices ranging from 128 MB handhelds to desktops and e-ink Kindles. Uses SDL2's available video backend, without requiring X11 or Wayland. Renders through OpenGL ES or entirely on the CPU.
+  Open each bookmark as a site, as an app without browser UI, or as a game in Game Mode. Filter by type or tag, sort, and switch between grid and list. Keep per-bookmark settings such as user agent and dark mode.
 
 - **Game Mode**<br>
-  Hide the browser UI and route input directly to the page. Remap buttons and sticks to keys, mouse, or raw gamepad input using the in-app editor. Launch games without browser UI using `--kiosk` ([Command line](docs/CLI.md)).
+  Hide the browser UI and send input straight to the page. Remap buttons and sticks to keys, mouse, or raw gamepad input in the in-app editor. Run games on their own with `--kiosk` ([Command line](docs/CLI.md)).
 
 - **Scaling and shaders**<br>
-  Extract game content from its page and fit it to the screen using integer scaling or stretching. Apply CRT, LCD, and upscaling shaders, including RetroArch's single-pass GLSL shaders. Includes ten built-in shaders. See [Shaders](docs/SHADERS.md).
+  Fit a game to the screen with integer scaling or stretching. Apply CRT, LCD, and upscaling shaders, including RetroArch's single-pass GLSL shaders. See [Shaders](docs/SHADERS.md).
 
-- **Tabs, bookmarks, history, and downloads**<br>
-  Manage browsing sessions through the full-screen Hub. Download files in the background with progress tracking and cancellation.
+- **Built for small screens**<br>
+  Zoom pages with reflow, per tab. Strip pages down to the article with reader view, built on Mozilla's [Readability](https://github.com/mozilla/readability). Force dark mode on pages without a dark theme.
 
-- **Real page zoom**<br>
-  Reflow page layouts instead of simply magnifying them. Adjust zoom from 50% to 300%, independently for each tab.
-
-- **Reader view**<br>
-  Strip pages down to their articles using Mozilla's [Readability](https://github.com/mozilla/readability). Apply it in place, including to logged-in and dynamically rendered pages.
-
-- **Dark mode**<br>
-  Respect sites' own dark themes through `prefers-color-scheme`, or force a dark appearance on pages without one.
+- **Broad device support**<br>
+  Runs on 128 MB handhelds, e-ink Kindles, phones, and desktops, with or without a GPU, and without X11 or Wayland.
 
 - **Themes**<br>
-  Choose Modern or Retro, a DOS-style text mode, each with its own color schemes. Make your own themes and color schemes. See [Themes](docs/THEMES.md).
+  Choose Modern or Retro, a DOS-style text mode, each with its own color schemes, or make your own. See [Themes](docs/THEMES.md).
 
-- **Ad and tracker blocking**<br>
-  Block network requests using Brave's [`adblock-rust`](https://github.com/brave/adblock-rust), with EasyList and EasyPrivacy filters. Strip tracking parameters such as `fbclid`, `gclid` and YouTube's `si` from addresses before pages load.
-
-- **Media playback**<br>
-  Play audio and video through a custom Servo media backend, including direct media files and embedded players.
+- **Privacy**<br>
+  Block ads and trackers with Brave's [`adblock-rust`](https://github.com/brave/adblock-rust) and EasyList and EasyPrivacy filters. Strip tracking parameters such as `fbclid` from links. No telemetry.
 
 - **In-app updates**<br>
-  Check GitHub for updates, view release notes, and install updates in place on Linux. Choose between stable, beta, and nightly channels.
-
-- **No telemetry**<br>
-  Avoid telemetry and unnecessary background requests. Automatically check for updates and refresh ad-block lists; both can be disabled in Settings.
+  Update in place on Linux from the stable, beta, or nightly channel.
 
 ## Controls
 

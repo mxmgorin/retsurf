@@ -48,7 +48,10 @@ pub fn about_info() -> AboutInfo {
         version: env!("RETSURF_VERSION"),
         git_hash: env!("RETSURF_GIT_HASH"),
         build_date: env!("RETSURF_BUILD_DATE"),
-        tagline: concat!("Gamepad-first web browser by ", env!("CARGO_PKG_AUTHORS")),
+        tagline: concat!(
+            "Web browser for handhelds and beyond by ",
+            env!("CARGO_PKG_AUTHORS")
+        ),
         engine: env!("RETSURF_VER_SERVO"),
         components: &[
             ("Servo", env!("RETSURF_VER_SERVO")),

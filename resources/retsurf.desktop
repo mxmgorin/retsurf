@@ -9,7 +9,7 @@
 Version=1.0
 Name=retsurf
 GenericName=Web Browser
-Comment=Portable, gamepad-first web browser on Servo
+Comment=Web browser for handhelds and beyond, built on Servo
 # Replace with the path to your built binary.
 Exec=retsurf %u
 Icon=retsurf

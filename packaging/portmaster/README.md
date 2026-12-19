@@ -1,6 +1,6 @@
 # retsurf
 
-A portable, gamepad-first web browser on Servo, the independent Rust engine.
+A web browser for handhelds and beyond, built on Servo, the independent Rust engine.
 It renders modern websites over OpenGL ES with no X11 or Wayland compositor, and
 is driven entirely from the gamepad: a virtual cursor, Vimium-style link
 hints, and an on-screen keyboard. Tabs, bookmarks, history, downloads, real page
