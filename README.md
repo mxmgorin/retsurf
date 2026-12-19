@@ -110,7 +110,8 @@ The stock layout on a page. Every action can be rebound in Settings; see [Contro
 | bookmark the page | hold Y | `shift+m` |
 | zoom out / in / reset | L2 / R2 / both | `-` / `=` / `0` |
 | Quick Tabs | Select | `shift+t` |
-| previous / next tab | Select + L1 / R1 | `shift+[` / `shift+]` |
+| previous / next tab in the space | Select + L1 / R1 | `shift+[` / `shift+]` |
+| previous / next space | Select + L2 / R2 | `alt+[` / `alt+]` |
 | Quick Access | Start | `shift+;`, `f10` |
 | close / new tab | Start + L1 / R1 | `ctrl+x` / `t` |
 | reader view | | `shift+r` |

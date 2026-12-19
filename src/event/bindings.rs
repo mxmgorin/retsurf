@@ -126,10 +126,14 @@ action_table! {
         ZoomReset => "zoom_reset", "Zoom reset",
     }
     "Tabs" => {
-        /// Switch to the next open tab (wraps around).
+        /// Switch to the next tab of the space (wraps around).
         TabNext => "tab_next", "Next tab",
-        /// Switch to the previous open tab (wraps around).
+        /// Switch to the previous tab of the space (wraps around).
         TabPrev => "tab_prev", "Previous tab",
+        /// Switch to the next space's tab shown last (wraps around).
+        SpaceNext => "space_next", "Next space",
+        /// Switch to the previous space's tab shown last (wraps around).
+        SpacePrev => "space_prev", "Previous space",
         /// Open a new tab at the home page.
         NewTab => "new_tab", "New tab",
         /// Close the focused tab; closing the last one leaves a fresh one open.
@@ -247,6 +251,8 @@ impl Action {
             | Action::ZoomReset
             | Action::TabNext
             | Action::TabPrev
+            | Action::SpaceNext
+            | Action::SpacePrev
             | Action::NewTab
             | Action::CloseTab => false,
         }
@@ -301,6 +307,8 @@ impl Action {
             Action::QuickAccess => AppCommand::Drawer(DrawerAction::Toggle(Drawer::QuickAccess)),
             Action::TabNext => AppCommand::Input(InputCommand::CycleTab(1)),
             Action::TabPrev => AppCommand::Input(InputCommand::CycleTab(-1)),
+            Action::SpaceNext => AppCommand::Input(InputCommand::CycleSpace(1)),
+            Action::SpacePrev => AppCommand::Input(InputCommand::CycleSpace(-1)),
             Action::NewTab => AppCommand::Hub(HubAction::NewTab),
             Action::CloseTab => AppCommand::CloseTab,
             Action::ZoomIn => AppCommand::Input(InputCommand::Zoom(1)),
@@ -367,6 +375,8 @@ fn default_gamepad_bindings() -> inputbind::Table {
         ("select", Action::QuickTabs),
         ("select+l1", Action::TabPrev),
         ("select+r1", Action::TabNext),
+        ("select+l2", Action::SpacePrev),
+        ("select+r2", Action::SpaceNext),
         ("start+l1", Action::CloseTab),
         ("start+r1", Action::NewTab),
         // A two-button squeeze is not ordered, so both orders are bound.
@@ -414,6 +424,8 @@ fn default_keyboard_bindings() -> inputbind::Table {
         ("ctrl+f4", Action::CloseTab),
         ("shift+]", Action::TabNext),
         ("shift+[", Action::TabPrev),
+        ("alt+]", Action::SpaceNext),
+        ("alt+[", Action::SpacePrev),
         ("shift+t", Action::QuickTabs),
         ("f2", Action::QuickTabs),
         ("shift+;", Action::QuickAccess),

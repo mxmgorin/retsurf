@@ -344,6 +344,8 @@ pub enum InputCommand {
     /// Switch the active tab by a delta, wrapping (the `tab_next` / `tab_prev`
     /// binding actions).
     CycleTab(i32),
+    /// Switch the space by a delta, wrapping (`space_next` / `space_prev`).
+    CycleSpace(i32),
     /// One overlay-navigation step — keyboard arrows (`nav_*` bindings) or the
     /// stick shaped by the router's threshold + auto-repeat. Acts on whichever
     /// overlay is open (Hub / OSK / link hints); a no-op with none.

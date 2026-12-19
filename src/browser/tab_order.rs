@@ -78,6 +78,26 @@ pub(super) fn step_in_space<S: PartialEq>(spaces: &[S], at: usize, delta: i32) -
     run.start + wrap(at - run.start, delta, run.len())
 }
 
+/// The tab to show in the space `delta` places along from the one of the tab
+/// at `at`, past either end to the other: its most recently shown or opened.
+/// `None` with one space.
+pub(super) fn step_space<S: PartialEq>(
+    stamps: &[u64],
+    spaces: &[S],
+    at: usize,
+    delta: i32,
+) -> Option<usize> {
+    let numbers = space_numbers(spaces);
+    let count = numbers.last().map_or(0, |last| last + 1);
+    if count < 2 {
+        return None;
+    }
+    let to = wrap(numbers[at], delta, count);
+    (0..spaces.len())
+        .filter(|&i| numbers[i] == to)
+        .max_by_key(|&i| (stamps[i], i))
+}
+
 /// The tab the cap closes: the one shown or opened longest ago other than
 /// `active`, the first opened on a tie; `None` with no other tab.
 pub(super) fn cap_victim(stamps: &[u64], active: usize) -> Option<usize> {
@@ -155,6 +175,17 @@ mod tests {
         assert_eq!(step_in_space(&spaces, 4, 1), 2);
         assert_eq!(step_in_space(&spaces, 0, 1), 1);
         assert_eq!(step_in_space(&spaces, 1, 1), 0);
+    }
+
+    #[test]
+    fn a_space_step_shows_its_last_shown_tab() {
+        let spaces = [1, 1, 2, 2, 3];
+        let stamps = [4, 6, 9, 2, 1];
+        assert_eq!(step_space(&stamps, &spaces, 0, 1), Some(2));
+        assert_eq!(step_space(&stamps, &spaces, 2, 1), Some(4));
+        assert_eq!(step_space(&stamps, &spaces, 4, 1), Some(1));
+        assert_eq!(step_space(&stamps, &spaces, 0, -1), Some(4));
+        assert_eq!(step_space(&[1, 2], &[1, 1], 0, 1), None);
     }
 
     #[test]

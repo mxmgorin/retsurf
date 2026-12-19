@@ -3,7 +3,7 @@
 //! shown at a time.
 
 use super::tab_order::{
-    cap_victim, focus_after_close, insert_at, nth_space, space_numbers, step_in_space,
+    cap_victim, focus_after_close, insert_at, nth_space, space_numbers, step_in_space, step_space,
 };
 use super::{AppBrowser, SpaceId, Tab, pages::home};
 use crate::data::session::TabInfo;
@@ -286,6 +286,18 @@ impl AppBrowser {
             return;
         }
         self.switch_to(step_in_space(&spaces, self.inner.active.get(), delta));
+    }
+
+    /// Switch to the space `delta` places along, wrapping around, showing its tab
+    /// shown last. No-op with one space.
+    pub fn cycle_space(&self, delta: i32) {
+        let stamps: Vec<u64> = (self.inner.tabs.borrow().iter())
+            .map(|tab| tab.shown.get())
+            .collect();
+        let spaces = self.inner.spaces();
+        if let Some(to) = step_space(&stamps, &spaces, self.inner.active.get(), delta) {
+            self.switch_to(to);
+        }
     }
 
     /// Close the tab at `index`. Closing the last one leaves a fresh tab at

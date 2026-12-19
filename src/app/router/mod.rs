@@ -79,6 +79,12 @@ impl App {
                 }
                 return;
             }
+            InputCommand::CycleSpace(delta) => {
+                if !self.ui.prompt.visible() && !focus.takes_over() {
+                    self.browser.cycle_space(delta);
+                }
+                return;
+            }
             // Combo symbols and typed letters: hint mode's alone. Elsewhere the
             // D-pad already moves via the aim vector.
             InputCommand::DpadPress(..) | InputCommand::HintKey(_) => return,

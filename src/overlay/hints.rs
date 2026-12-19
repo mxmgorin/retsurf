@@ -271,6 +271,7 @@ impl Hints {
             | InputCommand::Zoom(_)
             | InputCommand::Osk(_)
             | InputCommand::CycleTab(_)
+            | InputCommand::CycleSpace(_)
             | InputCommand::Click { .. }
             | InputCommand::OskButton(_)
             | InputCommand::Analog(_) => Reading::Pass,

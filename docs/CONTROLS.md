@@ -41,7 +41,8 @@ goes to the game. In a text field `ctrl+x`, `ctrl+c`, `ctrl+v`, `ctrl+a`, `ctrl+
 | address bar | `o` | `ctrl+o` | `f6` |
 | new tab | `t` | `ctrl+t` | |
 | close tab | | `ctrl+x` | `ctrl+f4` |
-| next / previous tab | `shift+]` / `shift+[` | | |
+| next / previous tab in the space | `shift+]` / `shift+[` | | |
+| next / previous space | `alt+]` / `alt+[` | | |
 | Quick Tabs | `shift+t` | | `f2` |
 | Quick Access | `shift+;` | | `f10` |
 | Home | `b` | | `f4` |
@@ -61,8 +62,8 @@ in and out of Game Mode), `settings`, `osk` (on-screen keyboard), `quit`, `prev`
 (a step in the open overlay or on Home, else the key goes to the page), `cursor_up` / `cursor_down` /
 `cursor_left` / `cursor_right` and `scroll_up` / `scroll_down` / `scroll_left` /
 `scroll_right` (move the cursor or scroll the page while held; on the keyboard only by default), `reload`, `reader`,
-`bookmark`, `zoom_in` / `zoom_out` / `zoom_reset`, `tab_next` / `tab_prev` / `new_tab` /
-`close_tab`, `none`.
+`bookmark`, `zoom_in` / `zoom_out` / `zoom_reset`, `tab_next` / `tab_prev` (within the space),
+`space_next` / `space_prev` (the space's tab shown last), `new_tab` / `close_tab`, `none`.
 
 Invalid entries are logged and skipped. An action with nothing bound gets its defaults back
 at startup, so actions added in a later release reach old files; to disable an action, bind
