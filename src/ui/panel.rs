@@ -720,9 +720,12 @@ pub(super) fn section_room(screen: egui::Rect) -> BarRoom {
 /// Space between two buttons of a [`section_bar`].
 const SECTION_GAP: f32 = 6.0;
 
-/// A [`section_bar`] button down to its icon: wider than the glyph, so the icons
-/// stand apart and each is a target a thumb can hit.
+/// The narrowest [`section_bar`] button, down to its icon: wider than the glyph,
+/// so the icons stand apart and each is a target a thumb can hit.
 const ICON_SECTION_W: f32 = 40.0;
+
+/// A [`section_bar`] glyph's size: over its label's, so the glyph leads.
+const SECTION_GLYPH: f32 = 18.0;
 
 /// One button of a [`section_bar_of`].
 pub(super) struct BarItem<'a> {
@@ -781,26 +784,28 @@ pub(super) fn section_bar_of(
         true => format!("  {}", item.label),
         false => item.label.to_string(),
     };
-    let font = egui::FontId::proportional(text_size(ROW_FONT));
     let padding = ui.spacing().button_padding.x;
-    let text_w = |text: String| {
-        ui.fonts_mut(|f| f.layout_no_wrap(text, font.clone(), egui::Color32::WHITE))
+    let text_w = |text: String, size: f32| {
+        let font = egui::FontId::proportional(text_size(size));
+        ui.fonts_mut(|f| f.layout_no_wrap(text, font, egui::Color32::WHITE))
             .size()
             .x
     };
     let icon_ws: Vec<f32> = items
         .iter()
         .map(|item| match (item.mark, item.icon) {
-            (Some(mark), _) => mark.size(ROW_FONT).x,
-            (None, Some(icon)) => text_w(icon.to_string()),
+            (Some(mark), _) => mark.size(SECTION_GLYPH).x,
+            (None, Some(icon)) => text_w(icon.to_string(), SECTION_GLYPH),
             (None, None) => 0.0,
         })
         .collect();
-    let label_ws: Vec<f32> = items.iter().map(|item| text_w(spaced(item))).collect();
+    let label_ws: Vec<f32> = (items.iter())
+        .map(|item| text_w(spaced(item), ROW_FONT))
+        .collect();
     let wanted: f32 = icon_ws
         .iter()
         .zip(&label_ws)
-        .map(|(icon, label)| icon + label + 2.0 * padding + SECTION_GAP)
+        .map(|(icon, label)| (icon + label + 2.0 * padding).max(ICON_SECTION_W) + SECTION_GAP)
         .sum();
     let width = match room {
         BarRoom::Left(width) => width,
@@ -811,10 +816,26 @@ pub(super) fn section_bar_of(
         let item = &items[at];
         !item.label.is_empty() && (fits || at == active || !item.has_glyph())
     };
-    let text = |text: String, active: bool| {
+    // The active item lit, its glyph filled in the accent; the others muted.
+    let words = |text: String, on: bool| {
+        let color = match on {
+            true => ink(true, palette().text),
+            false => palette().muted,
+        };
         egui::RichText::new(text)
-            .color(ink(active, palette().text))
+            .color(color)
             .size(text_size(ROW_FONT))
+    };
+    let glyph_ink = |on: bool| match on {
+        true => ink(true, palette().accent),
+        false => palette().muted,
+    };
+    let glyph = |icon: &str, on: bool| {
+        let text = match on {
+            true => icon_fill(icon),
+            false => egui::RichText::new(icon),
+        };
+        text.color(glyph_ink(on)).size(text_size(SECTION_GLYPH))
     };
     let shown = ui.make_persistent_id((BAR_SALT, "active"));
     let moved = ui.ctx().data(|d| d.get_temp::<usize>(shown)) != Some(active);
@@ -826,12 +847,14 @@ pub(super) fn section_bar_of(
         let on = at == active;
         let mut atoms = egui::Atoms::default();
         match (item.mark, item.icon) {
-            (Some(mark), _) => atoms.push_right(egui::Atom::custom(mark_id(), mark.size(ROW_FONT))),
-            (None, Some(icon)) => atoms.push_right(text(icon.to_string(), on)),
+            (Some(mark), _) => {
+                atoms.push_right(egui::Atom::custom(mark_id(), mark.size(SECTION_GLYPH)))
+            }
+            (None, Some(icon)) => atoms.push_right(glyph(icon, on)),
             (None, None) => {}
         }
         if labelled(at) {
-            atoms.push_right(text(spaced(item), on));
+            atoms.push_right(words(spaced(item), on));
         }
         let tab = egui::Button::selectable(on, atoms)
             .corner_radius(corner(ROW_RADIUS))
@@ -839,7 +862,7 @@ pub(super) fn section_bar_of(
             .gap(0.0)
             .atom_ui(ui);
         if let (Some(mark), Some(rect)) = (item.mark, tab.rect(mark_id())) {
-            mark.paint(ui.painter(), rect, ROW_FONT, ink(on, palette().text));
+            mark.paint(ui.painter(), rect, SECTION_GLYPH, glyph_ink(on));
         }
         if on && moved {
             tab.response.scroll_to_me(None);
@@ -859,7 +882,7 @@ pub(super) fn section_bar_of(
             let mut spans = Vec::new();
             for (at, item) in items.iter().enumerate() {
                 let least = match (fits || !item.has_glyph(), at == active) {
-                    (true, _) => 0.0,
+                    (true, _) => ICON_SECTION_W,
                     // As much room either side of the active label as of
                     // the icons beside it.
                     (false, true) => ICON_SECTION_W + label_ws[at],
@@ -874,9 +897,9 @@ pub(super) fn section_bar_of(
         }
         BarRoom::Spread(_) => {
             let shown: Vec<f32> = (0..items.len())
-                .map(|at| {
-                    let frame = if at == active { 2.0 * padding } else { 0.0 };
-                    content(at) + frame
+                .map(|at| match at == active {
+                    true => (content(at) + 2.0 * padding).max(ICON_SECTION_W),
+                    false => content(at),
                 })
                 .collect();
             let ends = (items.len() + 1) as f32;

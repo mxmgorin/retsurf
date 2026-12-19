@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Home: X removes the focused bookmark and Y opens its options, as in Bookmarks; Quick Access's Sort row steps the sort
 - History and Downloads: Clear all and Clear finished sit centred under the list
 - Page theme, Font size, User agent, Ad blocker and JS preset apply on a reload: a changed row wears ↻ in Quick Access and Settings, and closing either asks to reload, Later leaving them for the page's next load
+- Section bars: the shown section's icon is filled and lit, the others muted; icons are larger
 - What cannot be undone asks in a popup, A pressing the lit button, Left / Right moving it and B cancelling: Clear all, Clear finished, Quit, Reset site settings, Reload over a game, removing a bookmark with tags or settings, Clear browsing data and Restore all defaults
 
 ### Removed

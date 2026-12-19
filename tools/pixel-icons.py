@@ -7,6 +7,7 @@ onto the VGA font's grid for the Retro theme.
 
 Reads the egui-phosphor checkout Cargo.lock pins, collects every `bold::NAME` and
 `fill::NAME` under src/, and writes resources/fonts/PhosphorPixel-{Bold,Fill}.ttf.
+The filled font takes the outlined names too: a lit glyph swaps to its fill.
 Every `brand_icons::NAME` joins the bold font from resources/fonts/RetsurfIcons.ttf
 (tools/brand-icons.py) at its code point there.
 A glyph maps the icon's em square onto a GRID-pixel square two VGA cells wide; the
@@ -142,6 +143,7 @@ def main():
     used = used_names()
     # Prefixed: a brand glyph may share a name with a Phosphor one.
     brand = (BRAND, brand_points(), used.pop("brand"), "brand.")
+    used["fill"] |= used["bold"]
     for variant, names in used.items():
         sources = [(f"{root}/res/Phosphor-{variant.title()}.ttf", code_points(root, variant), names, "")]
         if variant == "bold":
