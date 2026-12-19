@@ -6,7 +6,7 @@ use super::tab_order::{
     cap_victim, focus_after_close, insert_at, nth_space, space_numbers, step_in_space, step_space,
 };
 use super::{AppBrowser, SpaceId, Tab, pages::home};
-use crate::data::session::TabInfo;
+use crate::data::session::{SavedTabs, TabInfo};
 use ::url::Url;
 
 impl AppBrowser {
@@ -27,6 +27,13 @@ impl AppBrowser {
     pub fn tabs(&self) -> Vec<TabInfo> {
         let active = self.inner.active.get();
         let numbers = space_numbers(&self.inner.spaces());
+        let stamps: Vec<u64> = (self.inner.tabs.borrow().iter())
+            .map(|tab| tab.shown.get())
+            .collect();
+        let current = |i: usize| {
+            let space = (0..numbers.len()).filter(|&at| numbers[at] == numbers[i]);
+            space.max_by_key(|&at| (stamps[at], at)) == Some(i)
+        };
         self.inner
             .tabs
             .borrow()
@@ -48,6 +55,7 @@ impl AppBrowser {
                     active: i == active,
                     launched: tab.state.launched.is_some(),
                     space: numbers[i],
+                    current: current(i),
                     favicon: tab.favicon.clone(),
                     thumbnail: tab.thumbnail.clone(),
                 }
@@ -204,11 +212,12 @@ impl AppBrowser {
         self.inner.capture_active();
     }
 
-    /// Reopen a saved session (see [`crate::data::session`]): a tab per URL, with
-    /// `active` shown, cut to `max_tabs` and past unparseable URLs. `false` when
-    /// nothing was restored. Startup only: it assumes an empty tab list.
-    pub fn restore_tabs(&mut self, urls: &[String], active: usize) -> bool {
-        let window = session_window(urls.len(), active, self.inner.max_tabs.get());
+    /// Reopen a saved session (see [`crate::data::session`]): a tab per URL in its
+    /// space, with `active` shown, cut to `max_tabs` and past unparseable URLs.
+    /// `false` when nothing was restored. Startup only: it assumes an empty tab list.
+    pub fn restore_tabs(&mut self, saved: &SavedTabs) -> bool {
+        let urls = saved.urls;
+        let window = session_window(urls.len(), saved.active, self.inner.max_tabs.get());
         if window.len() < urls.len() {
             log::info!(
                 "session: {} of {} tabs fit the cap",
@@ -216,15 +225,20 @@ impl AppBrowser {
                 urls.len()
             );
         }
-        let active = active - window.start;
+        let active = saved.active - window.start;
+        // A record that does not cover every tab reads as one space.
+        let number = |at: usize| match saved.spaces.len() == urls.len() {
+            true => saved.spaces[at],
+            false => 0,
+        };
 
         let mut kept = Vec::with_capacity(window.len());
         let mut built = Vec::with_capacity(window.len());
-        for (i, url) in urls[window].iter().enumerate() {
+        for (i, url) in urls[window.clone()].iter().enumerate() {
             match self.build_tab(url) {
                 Some(webview) => {
                     kept.push(i);
-                    built.push((webview, url));
+                    built.push((webview, url, window.start + i));
                 }
                 None => log::warn!("session: dropping unparseable url `{url}`"),
             }
@@ -235,13 +249,22 @@ impl AppBrowser {
         let shown = shown_index(&kept, active);
         log::info!("session: restoring {} tabs, showing {shown}", built.len());
 
-        let space = self.inner.new_space();
+        // A space per run of one number, so a space's tabs sit side by side.
+        let mut runs: Option<(usize, SpaceId)> = None;
         let mut tabs = self.inner.tabs.borrow_mut();
-        tabs.extend(
-            built
-                .into_iter()
-                .map(|(webview, url)| Tab::loading(webview, url, space)),
-        );
+        for (webview, url, at) in built {
+            let space = match runs {
+                Some((n, space)) if n == number(at) => space,
+                _ => self.inner.new_space(),
+            };
+            runs = Some((number(at), space));
+            let tab = Tab::loading(webview, url, space);
+            // Each space's tab shown last before the one shown now, stamped last.
+            if saved.current.contains(&at) {
+                self.inner.stamp(&tab);
+            }
+            tabs.push(tab);
+        }
         tabs[shown].webview.show();
         tabs[shown].webview.set_focused(true);
         self.inner.activate(&tabs, shown);

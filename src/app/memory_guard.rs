@@ -224,6 +224,7 @@ mod tests {
                 active: false,
                 launched: false,
                 space: 0,
+                current: false,
                 favicon: None,
                 thumbnail: None,
             })

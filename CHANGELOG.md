@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Spaces: numbered sets of tabs. Quick Tabs shows one space at a time, L1 / R1 stepping them; + past the last opens a tab in a new space
+- Spaces: numbered sets of tabs. Quick Tabs shows one space at a time, L1 / R1 stepping them; + past the last opens a tab in a new space; the session keeps them
 - `space_next` / `space_prev` (Select + R2 / L2, `alt+]` / `alt+[`) switch the space; `tab_next` / `tab_prev` stay within it
 - Log file on desktop: `retsurf.log` in the data directory, with the run before in `retsurf.prev.log`; Settings > System > Diagnostics > Logs opens their folder
 - Settings > System > Diagnostics > Log level (`[debug] log_level`)

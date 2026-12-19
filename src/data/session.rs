@@ -32,6 +32,8 @@ pub struct TabInfo {
     pub launched: bool,
     /// Its space's number, counted from 0 in their order.
     pub space: usize,
+    /// Whether its space shows it: the tab shown or opened there last.
+    pub current: bool,
     pub favicon: Option<crate::browser::Favicon>,
     /// Its page as last painted, kept for the tab grid.
     pub thumbnail: Option<crate::browser::Thumbnail>,
@@ -45,6 +47,23 @@ struct Store {
     /// Index into `urls` of the tab that was shown; clamped on restore.
     #[serde(default)]
     active: usize,
+    /// Each tab's space number; empty for one space.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    spaces: Vec<usize>,
+    /// Each space's tab shown last, as an index into `urls`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    current: Vec<usize>,
+}
+
+/// The tabs a session reopens.
+pub struct SavedTabs<'a> {
+    pub urls: &'a [String],
+    /// Index into `urls` of the tab shown.
+    pub active: usize,
+    /// Each tab's space number; empty for one space.
+    pub spaces: &'a [usize],
+    /// Each space's tab shown last, as an index into `urls`; empty when unknown.
+    pub current: &'a [usize],
 }
 
 /// How the saved tabs came back at launch.
@@ -82,12 +101,8 @@ impl Session {
 
     /// Reopen the saved tabs through `restore` unless `enabled` is off, which drops
     /// them, or the last launch died restoring them; returns which it was. `restore`
-    /// opens the tabs given, showing the one at the index, and reports whether any did.
-    pub fn reopen(
-        &mut self,
-        enabled: bool,
-        restore: impl FnOnce(&[String], usize) -> bool,
-    ) -> Reopen {
+    /// opens the tabs given and reports whether any did.
+    pub fn reopen(&mut self, enabled: bool, restore: impl FnOnce(&SavedTabs) -> bool) -> Reopen {
         let failed = self.take_failed_restore();
         if !enabled {
             self.discard();
@@ -98,7 +113,13 @@ impl Session {
             return Reopen::Skipped;
         }
         self.begin_restore();
-        if restore(&self.saved.urls, self.saved.active) {
+        let saved = SavedTabs {
+            urls: &self.saved.urls,
+            active: self.saved.active,
+            spaces: &self.saved.spaces,
+            current: &self.saved.current,
+        };
+        if restore(&saved) {
             return Reopen::Restored;
         }
         self.end_restore();
@@ -166,14 +187,28 @@ impl Session {
 }
 
 /// The session-worthy tabs: those with a loaded URL (a tab still on its first
-/// load has none), with the active index remapped past the ones dropped. A
-/// launched bookmark is recorded as Home, so it cannot start itself.
+/// load has none), with the active index and the spaces remapped past the ones
+/// dropped. A launched bookmark is recorded as Home, so it cannot start itself.
 fn snapshot(tabs: &[TabInfo]) -> Store {
     let mut urls = Vec::with_capacity(tabs.len());
     let mut active = 0;
+    let mut spaces: Vec<usize> = Vec::with_capacity(tabs.len());
+    let mut current = Vec::new();
+    // The kept tabs' spaces, numbered again past any left empty.
+    let mut last = None;
     for tab in tabs {
         if tab.url.is_empty() {
             continue;
+        }
+        if last != Some(tab.space) {
+            last = Some(tab.space);
+            spaces.push(spaces.last().map_or(0, |number| number + 1));
+            current.push(urls.len());
+        } else {
+            spaces.push(*spaces.last().expect("a space was pushed for this one"));
+        }
+        if tab.current {
+            *current.last_mut().expect("a space was pushed for this one") = urls.len();
         }
         if tab.active {
             active = urls.len();
@@ -183,7 +218,17 @@ fn snapshot(tabs: &[TabInfo]) -> Store {
             false => tab.url.clone(),
         });
     }
-    Store { urls, active }
+    // One space needs no record of it.
+    if current.len() < 2 {
+        spaces.clear();
+        current.clear();
+    }
+    Store {
+        urls,
+        active,
+        spaces,
+        current,
+    }
 }
 
 #[cfg(test)]
@@ -197,9 +242,32 @@ mod tests {
             active,
             launched: false,
             space: 0,
+            current: active,
             favicon: None,
             thumbnail: None,
         }
+    }
+
+    /// Two spaces record each tab's and the tab each shows; one space records
+    /// neither, so an old file reads the same.
+    #[test]
+    fn snapshot_records_the_spaces() {
+        let spaced = |url: &str, space: usize, current: bool| TabInfo {
+            space,
+            current,
+            ..tab(url, false)
+        };
+        let tabs = [
+            spaced("https://a", 0, false),
+            spaced("https://b", 0, true),
+            spaced("", 1, true),
+            spaced("https://c", 2, true),
+        ];
+        let store = snapshot(&tabs);
+        assert_eq!(store.urls, ["https://a", "https://b", "https://c"]);
+        assert_eq!((store.spaces, store.current), (vec![0, 0, 1], vec![1, 2]));
+        let one = snapshot(&[spaced("https://a", 0, true)]);
+        assert!(one.spaces.is_empty() && one.current.is_empty());
     }
 
     /// A tab that never finished a load has no URL to save; the active index
@@ -256,24 +324,24 @@ mod tests {
         dir
     }
 
-    fn opens(_: &[String], _: usize) -> bool {
+    fn opens(_: &SavedTabs) -> bool {
         true
     }
 
-    fn opens_none(_: &[String], _: usize) -> bool {
+    fn opens_none(_: &SavedTabs) -> bool {
         false
     }
 
-    fn not_asked(_: &[String], _: usize) -> bool {
+    fn not_asked(_: &SavedTabs) -> bool {
         panic!("restore asked for")
     }
 
     #[test]
     fn the_saved_tabs_reopen() {
         let dir = saved("reopen");
-        let reopen = load(&dir).reopen(true, |urls, active| {
-            assert_eq!(urls, ["https://a", "https://b"]);
-            assert_eq!(active, 1);
+        let reopen = load(&dir).reopen(true, |saved| {
+            assert_eq!(saved.urls, ["https://a", "https://b"]);
+            assert_eq!(saved.active, 1);
             true
         });
         assert_eq!(reopen, Reopen::Restored);

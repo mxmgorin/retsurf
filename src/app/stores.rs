@@ -53,8 +53,8 @@ impl App {
         let browser = &mut self.browser;
         let reopen = self
             .session
-            .reopen(self.config.browser.restore_tabs, |urls, active| {
-                browser.restore_tabs(urls, active)
+            .reopen(self.config.browser.restore_tabs, |saved| {
+                browser.restore_tabs(saved)
             });
         match reopen {
             Reopen::Restored => return,
