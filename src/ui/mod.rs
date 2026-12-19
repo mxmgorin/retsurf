@@ -1100,7 +1100,6 @@ impl AppUi {
                     let filter_row = home::FilterRow {
                         filters: &list.filters,
                         filter: &list.filter,
-                        salt: home::FILTERS_SALT,
                         ruled: true,
                     };
                     let home_caret = caret_for(OskField::Home);

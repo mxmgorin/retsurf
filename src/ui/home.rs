@@ -6,13 +6,14 @@
 //! [`HomeAction::Open`].
 
 use super::OskCaret;
+use super::bookmark_list::filter_bar;
 use super::brand::block_logo;
 use super::brand::wordmark;
 use super::brand::{self, Horizon};
 use super::favicon::{Icon, PageIcons};
 use super::keys;
 use super::labels::{bookmark_label, site_label};
-use super::panel::{EPSILON, FADE, fade, scroll_offset, scrolls_on, settle};
+use super::panel::{BarRoom, EPSILON, FADE, SECTION_H, fade, scroll_offset, scrolls_on, settle};
 use super::search_picker::{SearchEngines, search_button};
 use super::svg::SvgTexture;
 use super::theme::{self, ROW_FONT, palette, text_size};
@@ -94,8 +95,6 @@ pub(super) struct HomeView<'a> {
 pub(super) struct FilterRow<'a> {
     pub filters: &'a [Filter],
     pub filter: &'a Filter,
-    /// Keeps its scroll state apart from another filter row's.
-    pub salt: &'static str,
     /// Whether a rule runs under the row.
     pub ruled: bool,
 }
@@ -537,12 +536,10 @@ const DIVIDER_H: f32 = 22.0;
 const FIELD_FONT: f32 = 20.0;
 /// The magnifier's size, as a share of the field's type.
 const GLASS_SHARE: f32 = 0.8;
-/// A filter's height, its underline included.
-const FILTER_H: f32 = 30.0;
-/// The active filter's underline.
-const UNDERLINE_W: f32 = 3.0;
-/// Space between filters.
-const FILTER_GAP: f32 = 6.0;
+/// The filter row's height: a section bar with a gap above and below.
+const FILTER_H: f32 = SECTION_H + 2.0 * FILTER_GAP;
+/// Space around the filters: to a drawer button, the rule and what is above.
+const FILTER_GAP: f32 = 4.0;
 
 /// The footer in `row`: a rule, then its hints centred; returns its height.
 fn add_footer(ui: &mut egui::Ui, row: egui::Rect, footer: &[FooterHint]) -> f32 {
@@ -565,9 +562,8 @@ fn add_footer(ui: &mut egui::Ui, row: egui::Rect, footer: &[FooterHint]) -> f32 
     h + FOOTER_RULE_GAP
 }
 
-/// The scroll areas' ids: the stack, and the filter row when it overflows.
+/// The stack's scroll area id.
 const STACK_SALT: &str = "home_stack";
-pub(super) const FILTERS_SALT: &str = "home_filters";
 
 /// The search bar: the field, between the toolbar's drawer buttons when
 /// `buttons` (Quick Tabs at the left, Quick Access at the right, as the toolbar
@@ -775,123 +771,12 @@ pub(super) fn add_filter_row<'a>(
     clicked
 }
 
-/// The filters in what is left of the row, a rule parting the kinds from
-/// the tags: centred when they fit, else scrolled to keep the active one in
-/// view when it changes, the clipped end fading out. Returns the filter clicked.
+/// The filters as a section bar centred in what is left of the row. Returns the
+/// filter clicked.
 fn add_filters<'a>(ui: &mut egui::Ui, row: FilterRow<'a>) -> Option<&'a Filter> {
-    let pad = 2.0 * ui.spacing().button_padding.x;
-    let labels: Vec<String> = row.filters.iter().map(Filter::label).collect();
-    let parted = |at: usize| {
-        at > 0
-            && matches!(row.filters[at], Filter::Tag(_))
-            && !matches!(row.filters[at - 1], Filter::Tag(_))
-    };
-    let filters_w: f32 = labels
-        .iter()
-        .enumerate()
-        .map(|(at, label)| {
-            let rule = if parted(at) { LINE_W + FILTER_GAP } else { 0.0 };
-            filter_text_width(ui, label) + pad + FILTER_GAP + rule
-        })
-        .sum::<f32>()
-        - FILTER_GAP;
-    let room = ui.available_width();
-    let shown = egui::Id::new(row.salt).with("active");
-    let token = row.filter.token();
-    let moved = ui.ctx().data(|d| d.get_temp::<String>(shown)) != Some(token.clone());
-    let mut clicked = None;
-    let mut add = |ui: &mut egui::Ui| {
-        for (at, (filter, label)) in row.filters.iter().zip(&labels).enumerate() {
-            if parted(at) {
-                divider(ui);
-            }
-            let active = filter == row.filter;
-            let resp = filter_button(ui, label, active);
-            if active && moved {
-                resp.scroll_to_me(None);
-            }
-            if resp.clicked() {
-                clicked = Some(filter);
-            }
-        }
-    };
-    if filters_w <= room {
-        ui.add_space((room - filters_w) / 2.0);
-        add(ui);
-    } else {
-        let drawn = scroll_offset(ui, row.salt);
-        let scroll = egui::ScrollArea::horizontal()
-            .id_salt(row.salt)
-            .max_width(room)
-            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-            .show(ui, |ui| {
-                ui.horizontal_centered(|ui| {
-                    ui.spacing_mut().item_spacing.x = FILTER_GAP;
-                    add(ui);
-                });
-            });
-        settle(ui, drawn, &scroll);
-        // Above the rule, which runs whole.
-        let view = scroll
-            .inner_rect
-            .with_max_y(scroll.inner_rect.bottom() - LINE_W);
-        if scrolls_on(&scroll, egui::Direction::RightToLeft) {
-            let band = view.with_max_x(view.left() + FADE);
-            fade(ui.painter(), band, egui::Direction::RightToLeft);
-        }
-        if scrolls_on(&scroll, egui::Direction::LeftToRight) {
-            let band = view.with_min_x(view.right() - FADE);
-            fade(ui.painter(), band, egui::Direction::LeftToRight);
-        }
-    }
-    if moved {
-        ui.ctx().data_mut(|d| d.insert_temp(shown, token));
-    }
-    clicked
-}
-
-/// One filter: its name, muted unless active or hovered, the active one
-/// underlined in the accent along the filter row's rule.
-fn filter_button(ui: &mut egui::Ui, text: &str, on: bool) -> egui::Response {
-    let pad = 2.0 * ui.spacing().button_padding.x;
-    let size = egui::vec2(filter_text_width(ui, text) + pad, FILTER_H);
-    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
-    let color = match (on, resp.hovered()) {
-        (true, _) => palette().text,
-        (false, true) => palette().ink,
-        (false, false) => palette().muted,
-    };
-    let center = egui::pos2(rect.center().x, rect.center().y - UNDERLINE_W / 2.0);
-    // On a selection bar the active filter is an inverse run of cells, not underlined.
-    let bar = theme::style().selection == theme::Selection::Bar;
-    if on && bar {
-        let height = theme::cell().map_or(rect.height(), |cell| cell.y);
-        let cell = egui::Rect::from_center_size(center, egui::vec2(rect.width(), height));
-        ui.painter().rect_filled(cell, 0.0, palette().accent);
-    }
-    let font = egui::FontId::proportional(text_size(ROW_FONT));
-    ui.painter().text(
-        center,
-        egui::Align2::CENTER_CENTER,
-        text,
-        font,
-        theme::ink(on, color),
-    );
-    if on && !bar {
-        let y = rect.bottom() - UNDERLINE_W / 2.0;
-        let stroke = egui::Stroke::new(UNDERLINE_W, palette().accent);
-        ui.painter().hline(rect.x_range(), y, stroke);
-    }
-    resp
-}
-
-fn filter_text_width(ui: &egui::Ui, text: &str) -> f32 {
-    let font = egui::FontId::proportional(text_size(ROW_FONT));
-    ui.fonts_mut(|f| {
-        f.layout_no_wrap(text.to_string(), font, palette().ink)
-            .size()
-            .x
-    })
+    let room = BarRoom::Centered(ui.available_width());
+    let at = filter_bar(ui, room, row.filters, row.filter)?;
+    Some(&row.filters[at])
 }
 
 /// Shown in place of an empty grid, in this type.

@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Page theme, Font size, User agent, Ad blocker and JS preset apply on a reload: a changed row wears ↻ in Quick Access and Settings, and closing either asks to reload, Later leaving them for the page's next load
 - Section bars: the shown section's icon is filled and lit, the others muted; icons are larger
 - Bookmarks filters have icons, a tag a #; short of room, a tag keeps its name
+- Home: the filters sit on the same bar as on the Bookmarks screen
 - What cannot be undone asks in a popup, A pressing the lit button, Left / Right moving it and B cancelling: Clear all, Clear finished, Quit, Reset site settings, Reload over a game, removing a bookmark with tags or settings, Clear browsing data and Restore all defaults
 - New tagline: "Web browser for handhelds and beyond", in Settings > About, the package descriptions and the cover
 

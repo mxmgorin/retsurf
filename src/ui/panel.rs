@@ -27,7 +27,7 @@ pub(super) const PAD_Y: f32 = 16.0;
 pub(super) const SIDES: f32 = PAD_X * 2.0;
 
 /// A section button's height.
-const SECTION_H: f32 = 28.0;
+pub(super) const SECTION_H: f32 = 28.0;
 
 /// Group headings sit under the rows they name, in size as in weight.
 const HEADING_FONT: f32 = ROW_FONT - 3.0;
@@ -709,6 +709,9 @@ pub(super) enum BarRoom {
     /// into its frame: the same space between what shows of each, the active
     /// one's frame or an inactive one's content, as at either end.
     Spread(egui::Rangef),
+    /// Lined up as [`Self::Left`], centred in this width over the page's
+    /// background.
+    Centered(f32),
 }
 
 /// The room a full-screen panel's [`section_bar`] has: the screen's width
@@ -808,7 +811,7 @@ pub(super) fn section_bar_of(
         .map(|(icon, label)| (icon + label + 2.0 * padding).max(ICON_SECTION_W) + SECTION_GAP)
         .sum();
     let width = match room {
-        BarRoom::Left(width) => width,
+        BarRoom::Left(width) | BarRoom::Centered(width) => width,
         BarRoom::Spread(stretch) => stretch.span(),
     };
     let fits = wanted <= width;
@@ -882,7 +885,7 @@ pub(super) fn section_bar_of(
     };
     // Each button's span along the bar, from its start.
     let spans: Vec<egui::Rangef> = match room {
-        BarRoom::Left(_) => {
+        BarRoom::Left(_) | BarRoom::Centered(_) => {
             let mut x = 0.0;
             let mut spans = Vec::new();
             for (at, label_w) in label_ws.iter().enumerate() {
@@ -921,8 +924,10 @@ pub(super) fn section_bar_of(
             spans
         }
     };
+    let packed_w = spans.last().map_or(0.0, |span| span.max);
     let bar_w = match room {
-        BarRoom::Left(_) => spans.last().map_or(0.0, |span| span.max),
+        BarRoom::Left(_) => packed_w,
+        BarRoom::Centered(width) => packed_w.max(width),
         BarRoom::Spread(_) => ui.available_width(),
     };
     let bar_h = SECTION_H.max(ui.spacing().interact_size.y);
@@ -933,6 +938,7 @@ pub(super) fn section_bar_of(
             egui::Layout::top_down(egui::Align::Center).with_main_align(egui::Align::Center);
         let origin = match room {
             BarRoom::Left(_) => bar.left(),
+            BarRoom::Centered(_) => bar.left() + (bar_w - packed_w) / 2.0,
             BarRoom::Spread(stretch) => stretch.min,
         };
         for (at, span) in spans.iter().enumerate() {
@@ -946,7 +952,7 @@ pub(super) fn section_bar_of(
         }
     };
     match room {
-        BarRoom::Left(width) if bar_w > width => {
+        BarRoom::Left(width) | BarRoom::Centered(width) if bar_w > width => {
             let drawn = scroll_offset(ui, BAR_SALT);
             let scroll = egui::ScrollArea::horizontal()
                 .id_salt(BAR_SALT)
@@ -955,7 +961,10 @@ pub(super) fn section_bar_of(
                 .show(ui, |ui| add_bar(ui));
             settle(ui, drawn, &scroll);
             let view = scroll.inner_rect;
-            let fill = palette().panel;
+            let fill = match room {
+                BarRoom::Centered(_) => palette().background,
+                BarRoom::Left(_) | BarRoom::Spread(_) => palette().panel,
+            };
             if scrolls_on(&scroll, egui::Direction::RightToLeft) {
                 let band = view.with_max_x(view.left() + FADE);
                 fade_into(ui.painter(), band, egui::Direction::RightToLeft, fill);

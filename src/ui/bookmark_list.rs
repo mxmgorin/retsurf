@@ -27,6 +27,21 @@ pub(super) fn add_filter_bar(
 ) {
     let bookmarks = &hub.bookmarks;
     let filters = bookmarks.filters();
+    if let Some(at) = filter_bar(ui, room, &filters, bookmarks.filter()) {
+        commands.push(AppCommand::Hub(HubAction::FilterBookmarks(
+            filters[at].clone(),
+        )));
+    }
+}
+
+/// `filters` as a section bar in `room`, `shown` lit; returns the index of the
+/// one clicked.
+pub(super) fn filter_bar(
+    ui: &mut egui::Ui,
+    room: BarRoom,
+    filters: &[Filter],
+    shown: &Filter,
+) -> Option<usize> {
     let labels: Vec<String> = filters.iter().map(Filter::label).collect();
     let items: Vec<BarItem> = (filters.iter().zip(&labels))
         .map(|(filter, label)| BarItem {
@@ -37,17 +52,13 @@ pub(super) fn add_filter_bar(
         .collect();
     let active = filters
         .iter()
-        .position(|filter| filter == bookmarks.filter())
+        .position(|filter| filter == shown)
         .expect("the filters offered include the current one");
-    if let Some(at) = panel::section_bar_of(ui, room, &items, active) {
-        commands.push(AppCommand::Hub(HubAction::FilterBookmarks(
-            filters[at].clone(),
-        )));
-    }
+    panel::section_bar_of(ui, room, &items, active)
 }
 
 /// A filter's glyph on a section bar.
-pub(super) fn filter_glyph(filter: &Filter) -> &'static str {
+fn filter_glyph(filter: &Filter) -> &'static str {
     match filter {
         Filter::All => bold::SQUARES_FOUR,
         Filter::Launch(launch) => launch_glyph(*launch).0,
