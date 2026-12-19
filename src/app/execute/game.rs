@@ -12,7 +12,7 @@ use crate::event::game::input_map::{
 };
 use crate::overlay::confirm::Ask;
 use crate::overlay::drawer::{
-    Drawer, DrawerSection, Entry, Opening, OptionsRow, Over, SiteHead, TabRow,
+    Drawer, DrawerSection, Entry, Held, Opening, OptionsRow, Over, SiteHead, TabRow,
 };
 use crate::overlay::game::input_maps::{MapAction, MapRow, NEW_MAP_NAME, NameFor, Press};
 use crate::overlay::game::map_edit::{
@@ -191,7 +191,52 @@ impl App {
                 self.remove_quick_row(out);
             }
             DrawerAction::Text(text) => self.options_text(text),
+            DrawerAction::Hold => self.hold_tab(),
+            DrawerAction::MoveHeld(dy) => {
+                if let Some(held) = self.ui.drawers.held() {
+                    let to = self.browser.move_tab(held.tab, *dy);
+                    self.show_held(to);
+                }
+            }
+            DrawerAction::CarryHeld(delta) => {
+                if let Some(held) = self.ui.drawers.held() {
+                    let to = self.browser.carry_tab(held.tab, *delta);
+                    self.show_held(to);
+                }
+            }
+            DrawerAction::PutBack => {
+                if let Some(held) = self.ui.drawers.release() {
+                    let to = self.browser.place_tab(held.tab, held.index, held.space);
+                    self.open_drawer(Drawer::QuickTabs);
+                    self.ui.drawers.select_entry(Entry::Tab(to));
+                }
+            }
         }
+    }
+
+    /// Hold the focused tab to move it, or drop the one held where it is.
+    fn hold_tab(&mut self) {
+        if self.ui.drawers.release().is_some() {
+            return;
+        }
+        let Entry::Tab(at) = self.ui.drawers.row() else {
+            return;
+        };
+        if let Some(space) = self.browser.tab_space(at) {
+            let held = Held {
+                tab: at,
+                index: at,
+                space,
+            };
+            self.ui.drawers.hold(held);
+        }
+    }
+
+    /// Lay Quick Tabs out again around the held tab, moved to `at`.
+    fn show_held(&mut self, at: usize) {
+        self.ui.drawers.move_held(at);
+        self.open_drawer(Drawer::QuickTabs);
+        self.ui.drawers.select_entry(Entry::Tab(at));
     }
 
     /// X on the focused row: an open tab closed, the drawer staying on the row

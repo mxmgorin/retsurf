@@ -9,7 +9,7 @@
 //! [`crate::overlay::settings`] rows flagged `quick`, applied as they step.
 //! [`crate::app`] drives the drawers and [`crate::ui`] renders them.
 
-use crate::browser::{PageValue, PageValues, TabMode};
+use crate::browser::{PageValue, PageValues, SpaceId, TabMode};
 use crate::config::AppConfig;
 use crate::event::bindings::Action;
 use crate::overlay::hub::Section;
@@ -434,6 +434,8 @@ pub enum Press {
     NewTab,
     /// Opens a tab in a space of its own; the row shows no label to say so.
     NewSpace,
+    /// Lets go of the tab held to move.
+    Drop,
     /// Shows every open tab; the row shows no label to say so.
     AllTabs,
     /// Opens the settings; the row shows no label to say so.
@@ -454,6 +456,7 @@ impl Press {
             Press::Show => "switch",
             Press::NewTab => "new tab",
             Press::NewSpace => "new space",
+            Press::Drop => "drop",
             Press::AllTabs => "all tabs",
             Press::Settings => "settings",
             Press::Quit => "quit",
@@ -469,6 +472,17 @@ pub enum DrawerSection {
     /// A space by its number, counted from 0.
     Space(usize),
     NewSpace,
+}
+
+/// A tab held in Quick Tabs to move, with where it was, to put it back.
+#[derive(Clone, Copy, Debug)]
+pub struct Held {
+    /// The tab's index now.
+    pub tab: usize,
+    /// Its index when picked up.
+    pub index: usize,
+    /// Its space when picked up.
+    pub space: SpaceId,
 }
 
 /// A space's name: its number, counted from 1.
@@ -720,6 +734,8 @@ pub struct Drawers {
     /// The page settings the shown page loaded with another value of than
     /// the one in force.
     stale: Vec<PageValue>,
+    /// The tab held to move; it stays held as the drawer opens again on it.
+    held: Option<Held>,
 }
 
 impl Drawers {
@@ -743,6 +759,7 @@ impl Drawers {
             shown_tab: None,
             page: None,
             stale: Vec::new(),
+            held: None,
         }
     }
 
@@ -989,6 +1006,9 @@ impl Drawers {
 
     /// What X does on the focused row, if anything.
     pub fn x_verb(&self) -> Option<&'static str> {
+        if self.held.is_some() {
+            return None;
+        }
         match self.row() {
             Entry::Tab(_) => Some("close"),
             _ if self.own(self.selected) => Some("reset"),
@@ -1056,6 +1076,38 @@ impl Drawers {
     pub fn close(&mut self) {
         self.visible = false;
         self.bookmark = None;
+        self.held = None;
+    }
+
+    /// Hold a tab to move it.
+    pub fn hold(&mut self, held: Held) {
+        self.held = Some(held);
+    }
+
+    /// The tab held to move.
+    pub fn held(&self) -> Option<Held> {
+        self.held
+    }
+
+    /// Note the held tab's index after a move.
+    pub fn move_held(&mut self, tab: usize) {
+        if let Some(held) = &mut self.held {
+            held.tab = tab;
+        }
+    }
+
+    /// Let go of the held tab where it is.
+    pub fn release(&mut self) -> Option<Held> {
+        self.held.take()
+    }
+
+    /// What Y does on the focused row: hold a tab to move it, or drop it.
+    pub fn y_verb(&self) -> Option<&'static str> {
+        match (self.held, self.row()) {
+            (Some(_), _) => Some("drop"),
+            (None, Entry::Tab(_)) => Some("move"),
+            (None, _) => None,
+        }
     }
 
     pub fn drawer(&self) -> Drawer {
@@ -1242,9 +1294,11 @@ impl Drawers {
         self.rows[self.selected].entry
     }
 
-    /// What A does on the focused row; a new tab on the `+` space makes one.
+    /// What A does on the focused row; a new tab on the `+` space makes one,
+    /// and a held tab drops.
     pub fn press(&self) -> Press {
         match (self.row(), self.shown_section()) {
+            _ if self.held.is_some() => Press::Drop,
             (Entry::NewTab, Some(DrawerSection::NewSpace)) => Press::NewSpace,
             (row, _) => row.press(),
         }
@@ -2057,6 +2111,13 @@ mod tests {
         panel.switch_section(1);
         assert_eq!(listed(&panel), [Entry::Tab(0), Entry::Tab(1)]);
         assert_eq!((panel.row(), panel.press()), (Entry::Tab(0), Press::Show));
+        // Y holds a tab to move it; elsewhere it does nothing.
+        assert_eq!(panel.y_verb(), Some("move"));
+        panel.select(0);
+        assert_eq!(
+            (panel.row(), panel.y_verb()),
+            (Entry::Run(Action::Address), None)
+        );
     }
 
     /// What the footer says A does follows the focused row and its state.

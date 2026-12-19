@@ -7,6 +7,18 @@ use crate::app::command::{AppCommand, DrawerAction};
 impl App {
     /// Act on a screen input while a drawer has focus.
     pub(super) fn route_drawer(&mut self, input: ScreenInput, out: &mut Vec<AppCommand>) {
+        // A held tab takes the buttons until it is dropped or put back.
+        if self.ui.drawers.held().is_some() {
+            let action = match input {
+                ScreenInput::Confirm(true) | ScreenInput::Hints => DrawerAction::Hold,
+                ScreenInput::Cancel => DrawerAction::PutBack,
+                ScreenInput::Nav(_, dy) if dy != 0 => DrawerAction::MoveHeld(dy),
+                ScreenInput::Shoulder(delta) => DrawerAction::CarryHeld(delta),
+                _ => return,
+            };
+            out.push(AppCommand::Drawer(action));
+            return;
+        }
         match input {
             ScreenInput::Confirm(true) => out.push(AppCommand::Drawer(DrawerAction::Activate)),
             // B resumes the game; leaving Game Mode is a row of its own.
@@ -21,7 +33,8 @@ impl App {
                 }
             }
             ScreenInput::Shoulder(delta) => self.ui.drawers.switch_section(delta),
-            ScreenInput::Confirm(false) | ScreenInput::Hints => {}
+            ScreenInput::Hints => out.push(AppCommand::Drawer(DrawerAction::Hold)),
+            ScreenInput::Confirm(false) => {}
         }
     }
 }

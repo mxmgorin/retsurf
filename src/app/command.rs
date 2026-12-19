@@ -154,6 +154,14 @@ pub enum DrawerAction {
     RemoveAt(usize),
     /// What the keyboard submitted for the bookmark's options.
     Text(String),
+    /// Y in Quick Tabs: hold the focused tab to move it, or drop the one held.
+    Hold,
+    /// Move the held tab by this many places in its space.
+    MoveHeld(i32),
+    /// Carry the held tab by this many spaces.
+    CarryHeld(i32),
+    /// Put the held tab back where it was.
+    PutBack,
 }
 
 /// Actions on Game Mode's input-map screens.

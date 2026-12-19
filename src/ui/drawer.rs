@@ -218,6 +218,9 @@ fn add_rows(
                 after: match entry {
                     // The caret says the row opens a screen rather than acting.
                     _ if entry.opens() => Some(bold::CARET_RIGHT),
+                    Entry::Tab(index) if panel.held().is_some_and(|held| held.tab == index) => {
+                        Some(bold::HAND_GRABBING)
+                    }
                     Entry::Tab(index) if panel.shown_tab() == Some(index) => Some(bold::CHECK),
                     _ => pending.then_some(panel::PENDING_ICON),
                 },
@@ -408,18 +411,28 @@ fn footer_guess(ui: &egui::Ui) -> f32 {
 }
 
 /// A rule, then what A does on the focused row, Left/Right where they step a
-/// value, X where it holds a site's own, L1/R1 where there are sections, and B;
-/// returns the height it took.
+/// value, X where it holds a site's own, Y on a tab, L1/R1 where there are
+/// sections, and B; with a tab held, how it moves. Returns the height it took.
 fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) -> f32 {
-    let (_, sideways) = keys::dpad_caps();
-    let (a, b, x, sideways) = ([face.a], [face.b], [face.x], [sideways.as_str()]);
+    let (upright, sideways) = keys::dpad_caps();
+    let (a, b, x, y) = ([face.a], [face.b], [face.x], [face.y]);
+    let (upright, sideways) = ([upright.as_str()], [sideways.as_str()]);
     let steps = panel.stepper(panel.selected());
     let mut hints: Vec<keys::ButtonHint> = vec![(&a, panel.press().verb())];
+    if panel.held().is_some() {
+        hints.push((&upright, "move"));
+        hints.push((&keys::SHOULDERS, "space"));
+        hints.push((&b, "put back"));
+        return footer_hints(ui, width, &hints);
+    }
     if steps {
         hints.push((&sideways, "change"));
     }
     if let Some(verb) = panel.x_verb() {
         hints.push((&x, verb));
+    }
+    if let Some(verb) = panel.y_verb() {
+        hints.push((&y, verb));
     }
     match panel.shown_section() {
         Some(DrawerSection::Access(_)) => hints.push((&keys::SHOULDERS, "section")),
@@ -429,9 +442,14 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) 
         None => {}
     }
     hints.push((&b, "back"));
+    footer_hints(ui, width, &hints)
+}
+
+/// A rule over `hints`; returns the height they took.
+fn footer_hints(ui: &mut egui::Ui, width: f32, hints: &[keys::ButtonHint]) -> f32 {
     ui.scope(|ui| {
         panel::divider(ui, width);
-        keys::centered_button_hints(ui, &hints, width);
+        keys::centered_button_hints(ui, hints, width);
     })
     .response
     .rect

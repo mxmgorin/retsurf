@@ -9,7 +9,7 @@ Each is one screen or mode with a name of its own, capitalized as the app writes
 | Name | What it is |
 | --- | --- |
 | **Home** | The built-in page that shows the bookmarks as tiles |
-| **Quick Tabs** | The drawer at the left edge: the open tabs |
+| **Quick Tabs** | The drawer at the left edge: the open tabs, a space at a time |
 | **Quick Access** | The drawer at the right edge: actions on what is shown, the way in and out of Game Mode, and the rest of the browser |
 | **Hub** | The full-screen view of the browser's lists, a section for each |
 | **Bookmarks** | The full-screen list of the bookmarks, a section for each filter |
@@ -30,6 +30,7 @@ Kinds of things, written in lowercase.
 | **drawer** | Quick Tabs or Quick Access: a full-height column at a screen edge |
 | **section** | One part of the Hub, Bookmarks, Settings or Quick Access |
 | **tab** | A browser tab |
+| **space** | A numbered set of tabs |
 | **tile** | A bookmark as Home shows it |
 | **filter** | A choice on Home that narrows the tiles |
 | **overlay** | A screen over the page that takes the controls while open |

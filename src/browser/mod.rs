@@ -190,7 +190,7 @@ impl Default for BrowserState {
 
 /// A space's stable id: its tabs keep it while spaces before them come and go.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct SpaceId(u32);
+pub struct SpaceId(u32);
 
 /// One open tab: its WebView plus the toolbar state (URL text, load status) for
 /// that tab. All tabs share the single rendering context; only the active one is

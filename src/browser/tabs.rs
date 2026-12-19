@@ -3,7 +3,8 @@
 //! shown at a time.
 
 use super::tab_order::{
-    cap_victim, focus_after_close, insert_at, nth_space, space_numbers, step_in_space, step_space,
+    cap_victim, carry_to, focus_after_close, insert_at, nth_space, space_numbers, step_in_space,
+    step_space,
 };
 use super::{AppBrowser, SpaceId, Tab, pages::home};
 use crate::data::session::{SavedTabs, TabInfo};
@@ -321,6 +322,63 @@ impl AppBrowser {
         if let Some(to) = step_space(&stamps, &spaces, self.inner.active.get(), delta) {
             self.switch_to(to);
         }
+    }
+
+    /// The space of the tab at `at`.
+    pub fn tab_space(&self, at: usize) -> Option<SpaceId> {
+        self.inner.tabs.borrow().get(at).map(|tab| tab.space)
+    }
+
+    /// Move the tab at `at` `delta` places along its space, past either end to
+    /// the other; returns where it lands.
+    pub fn move_tab(&self, at: usize, delta: i32) -> usize {
+        let spaces = self.inner.spaces();
+        let Some(&space) = spaces.get(at) else {
+            return at;
+        };
+        self.relocate(at, step_in_space(&spaces, at, delta), space)
+    }
+
+    /// Carry the tab at `at` to the end of the space `delta` places along, or of
+    /// a new one past the last (see `carry_to`); returns where it lands.
+    pub fn carry_tab(&self, at: usize, delta: i32) -> usize {
+        let mut spaces = self.inner.spaces();
+        if at >= spaces.len() {
+            return at;
+        }
+        let to = carry_to(&spaces, at, delta).and_then(|number| nth_space(&spaces, number));
+        let to = to.unwrap_or_else(|| self.inner.new_space());
+        spaces.remove(at);
+        self.relocate(at, insert_at(&spaces, &to), to)
+    }
+
+    /// Put the tab at `at` back at `index` in `space`, where it was; returns
+    /// `index`.
+    pub fn place_tab(&self, at: usize, index: usize, space: SpaceId) -> usize {
+        self.relocate(at, index, space)
+    }
+
+    /// Take the tab at `at` out and put it at `index` of the tabs left, in
+    /// `space`, the shown tab staying shown; returns where it lands.
+    fn relocate(&self, at: usize, index: usize, space: SpaceId) -> usize {
+        let mut tabs = self.inner.tabs.borrow_mut();
+        let Some(shown) = tabs
+            .get(self.inner.active.get())
+            .map(|tab| tab.webview.id())
+        else {
+            return at;
+        };
+        let mut tab = tabs.remove(at);
+        tab.space = space;
+        let index = index.min(tabs.len());
+        tabs.insert(index, tab);
+        let active = tabs.iter().position(|tab| tab.webview.id() == shown);
+        self.inner
+            .active
+            .set(active.expect("moving a tab closes none"));
+        drop(tabs);
+        self.inner.repaint_pending.set(true);
+        index
     }
 
     /// Close the tab at `index`. Closing the last one leaves a fresh tab at
