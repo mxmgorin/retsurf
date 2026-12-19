@@ -3,6 +3,7 @@
 use super::ScreenInput;
 use crate::app::App;
 use crate::app::command::{AppCommand, DrawerAction};
+use crate::overlay::drawer::Drawer;
 
 impl App {
     /// Act on a screen input while a drawer has focus.
@@ -13,6 +14,7 @@ impl App {
                 ScreenInput::Confirm(true) | ScreenInput::Hints => DrawerAction::Hold,
                 ScreenInput::Cancel => DrawerAction::PutBack,
                 ScreenInput::Nav(_, dy) if dy != 0 => DrawerAction::MoveHeld(dy),
+                ScreenInput::Nav(dx, _) if dx != 0 => DrawerAction::CarryHeld(dx),
                 ScreenInput::Shoulder(delta) => DrawerAction::CarryHeld(delta),
                 _ => return,
             };
@@ -29,7 +31,13 @@ impl App {
                 if dy != 0 {
                     self.ui.drawers.move_sel(dy);
                 } else if dx != 0 && !self.ui.drawers.move_across(dx) {
-                    out.push(AppCommand::Drawer(DrawerAction::Adjust(dx)));
+                    match self.ui.drawers.drawer() {
+                        // No values to step: sideways steps the space, as on the lists.
+                        Drawer::QuickTabs => self.ui.drawers.switch_section(dx),
+                        Drawer::QuickAccess => {
+                            out.push(AppCommand::Drawer(DrawerAction::Adjust(dx)))
+                        }
+                    }
                 }
             }
             ScreenInput::Shoulder(delta) => self.ui.drawers.switch_section(delta),

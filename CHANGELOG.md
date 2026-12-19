@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Spaces: numbered sets of tabs. Quick Tabs shows one space at a time, L1 / R1 stepping them; + past the last opens a tab in a new space; the session keeps them
-- Quick Tabs: Y holds a tab to move it, Up / Down within its space, L1 / R1 to another space or a new one; B puts it back
+- Spaces: numbered sets of tabs. Quick Tabs shows one space at a time, L1 / R1 or Left / Right stepping them; + past the last opens a tab in a new space; the session keeps them
+- Quick Tabs: Y holds a tab to move it, Up / Down within its space, L1 / R1 or Left / Right to another space or a new one; B puts it back
 - Quick Tabs: the address row shows the address of the space shown; A there switches to that space's tab to type
 - `space_next` / `space_prev` (Select + R2 / L2, `alt+]` / `alt+[`) switch the space; `tab_next` / `tab_prev` stay within it
 - Tabs: a screen of its own, out of the Hub, opened from Quick Access's Hub section and the tab count in Quick Tabs: the open tabs a space at a time, L1 / R1 stepping them; + past the last opens a tab in a new space

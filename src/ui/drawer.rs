@@ -435,8 +435,8 @@ fn footer_guess(ui: &egui::Ui) -> f32 {
 }
 
 /// A rule, then what A does on the focused row, Left/Right where they step a
-/// value, X where it holds a site's own, Y on a tab, L1/R1 where there are
-/// sections, and B; with a tab held, how it moves. Returns the height it took.
+/// value, X where it holds a site's own, Y on a tab, what steps the sections or
+/// spaces, and B; with a tab held, how it moves. Returns the height it took.
 fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) -> f32 {
     let (upright, sideways) = keys::dpad_caps();
     let (a, b, x, y) = ([face.a], [face.b], [face.x], [face.y]);
@@ -448,7 +448,7 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) 
     }
     if panel.held().is_some() {
         hints.push((&upright, "move"));
-        hints.push((&keys::SHOULDERS, "space"));
+        hints.push((&sideways, "space"));
         hints.push((&b, "put back"));
         return footer_hints(ui, width, &hints);
     }
@@ -463,8 +463,13 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) 
     }
     match panel.shown_section() {
         Some(DrawerSection::Access(_)) => hints.push((&keys::SHOULDERS, "section")),
+        // Left/Right cross the foot's line instead.
         Some(DrawerSection::Space(_) | DrawerSection::NewSpace) => {
-            hints.push((&keys::SHOULDERS, "space"))
+            let caps: &[&str] = match panel.foot().contains(&panel.selected()) {
+                true => &keys::SHOULDERS,
+                false => &sideways,
+            };
+            hints.push((caps, "space"))
         }
         None => {}
     }
