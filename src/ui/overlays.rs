@@ -48,12 +48,13 @@ pub enum Focus {
 }
 
 impl Focus {
-    /// One of Game Mode's own screens: Quick Access, the map list, the map editor.
+    /// One of Game Mode's own screens: the map list, the map editor.
     /// Exhaustive so a new variant must place itself.
     pub fn is_game_screen(self) -> bool {
         match self {
-            Focus::Drawer | Focus::GameInputMaps | Focus::GameMapEdit => true,
-            Focus::Osk
+            Focus::GameInputMaps | Focus::GameMapEdit => true,
+            Focus::Drawer
+            | Focus::Osk
             | Focus::Prompt
             | Focus::Confirm
             | Focus::Intro

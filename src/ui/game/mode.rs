@@ -18,7 +18,7 @@ impl AppUi {
     /// [`Focus::is_game_screen`]: it stays true with the OSK open over one.
     #[inline]
     pub fn game_screen(&self) -> bool {
-        self.drawers.visible || self.input_maps.visible() || self.map_edit.visible()
+        self.input_maps.visible() || self.map_edit.visible()
     }
 
     /// Enter Game Mode, showing `hint` (see [`game_mode_hint`]). Dropping

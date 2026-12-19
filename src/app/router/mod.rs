@@ -50,6 +50,12 @@ fn sdl_button(button: ClickButton) -> sdl2::mouse::MouseButton {
 }
 
 impl App {
+    /// Whether switching tabs and spaces acts under `focus`: nothing owns the
+    /// device, or Quick Tabs lists what it switches.
+    fn switches_tabs(&self, focus: Focus) -> bool {
+        !focus.takes_over() || self.quick_tabs_active()
+    }
+
     /// Route one contextual input intent against the current input owner — see
     /// [`Focus`] for the overlay precedence.
     pub(super) fn route_input(&mut self, command: &InputCommand, out: &mut Vec<AppCommand>) {
@@ -74,14 +80,16 @@ impl App {
             // Tab switching is parked while a modal prompt is up — it belongs
             // to the page that opened it.
             InputCommand::CycleTab(delta) => {
-                if !self.ui.prompt.visible() && !focus.takes_over() {
+                if !self.ui.prompt.visible() && self.switches_tabs(focus) {
                     self.browser.cycle_tab(delta);
+                    self.refresh_quick_tabs();
                 }
                 return;
             }
             InputCommand::CycleSpace(delta) => {
-                if !self.ui.prompt.visible() && !focus.takes_over() {
+                if !self.ui.prompt.visible() && self.switches_tabs(focus) {
                     self.browser.cycle_space(delta);
+                    self.refresh_quick_tabs();
                 }
                 return;
             }

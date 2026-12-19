@@ -106,6 +106,9 @@ impl App {
                 index,
                 title: &tab.title,
                 space: tab.space,
+                url: &tab.url,
+                launched: tab.launched,
+                current: tab.current,
             })
             .collect();
         let opening = Opening {
@@ -113,7 +116,6 @@ impl App {
             over,
             site,
             launched: self.browser.launched().is_some(),
-            address: &url,
             page: page.as_ref(),
             saved: !url.is_empty() && self.ui.hub.is_bookmarked(&url),
             input_map: input_map.as_deref(),
@@ -214,6 +216,25 @@ impl App {
         }
     }
 
+    /// Close Quick Tabs for a tab on Home: in the space shown, or on `+` in a
+    /// space of its own.
+    pub(super) fn new_tab_from_drawer(&mut self) {
+        let space = match self.ui.drawers.shown_section() {
+            Some(DrawerSection::Space(number)) => Some(number),
+            _ => None,
+        };
+        self.ui.drawers.close();
+        let home = self.config.home.page.clone();
+        self.browser.open_tab_in(&home, space);
+    }
+
+    /// Lay Quick Tabs out again on the tab shown, while it is up.
+    pub(in crate::app) fn refresh_quick_tabs(&mut self) {
+        if self.ui.drawers.visible && self.ui.drawers.drawer() == Drawer::QuickTabs {
+            self.open_drawer(Drawer::QuickTabs);
+        }
+    }
+
     /// Hold the focused tab to move it, or drop the one held where it is.
     fn hold_tab(&mut self) {
         if self.ui.drawers.release().is_some() {
@@ -287,16 +308,7 @@ impl App {
                 self.ui.drawers.close();
                 self.open_tab_at(index);
             }
-            // In the space shown, or on `+` in a space of its own.
-            Entry::NewTab | Entry::NewSpace => {
-                let space = match (row, self.ui.drawers.shown_section()) {
-                    (Entry::NewTab, Some(DrawerSection::Space(number))) => Some(number),
-                    _ => None,
-                };
-                self.ui.drawers.close();
-                let home = self.config.home.page.clone();
-                self.browser.open_tab_in(&home, space);
-            }
+            Entry::NewTab | Entry::NewSpace => self.new_tab_from_drawer(),
             Entry::Quick(field) => self.step_quick(field, 1, out),
             Entry::InputMap => {
                 self.ui.drawers.close();
@@ -316,6 +328,19 @@ impl App {
                     self.toggle_current_bookmark();
                 }
             },
+            // Typed into the shown space's tab, shown first.
+            Entry::Run(Action::Address) => {
+                let Some(index) = self.ui.drawers.address_tab() else {
+                    return;
+                };
+                self.ui.drawers.close();
+                self.open_tab_at(index);
+                // The address bar's target depends on Home, mirrored only once a pass.
+                if self.sync_home() {
+                    self.ui.request_repaint();
+                }
+                self.focus_address_bar(out);
+            }
             // As its gesture would, once the panel is out of the way.
             Entry::Run(action) => {
                 self.ui.drawers.close();

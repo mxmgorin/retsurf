@@ -221,7 +221,7 @@ fn add_rows(
                     Entry::Tab(index) if panel.held().is_some_and(|held| held.tab == index) => {
                         Some(bold::HAND_GRABBING)
                     }
-                    Entry::Tab(index) if panel.shown_tab() == Some(index) => Some(bold::CHECK),
+                    Entry::Tab(index) if panel.space_tab() == Some(index) => Some(bold::CHECK),
                     _ => pending.then_some(panel::PENDING_ICON),
                 },
                 room: match entry {
@@ -230,7 +230,10 @@ fn add_rows(
                 },
             },
         };
-        let tone = tone(entry);
+        let tone = match panel.muted(index) {
+            true => Tone::Muted,
+            false => tone(entry),
+        };
         let address = (entry == Entry::Run(Action::Address))
             .then(|| super::toolbar::display_address(panel.label(index)));
         let (label, rest) = match &address {
@@ -385,8 +388,8 @@ fn row_icon<'a>(entry: Entry, panel: &Drawers, view: &DrawerView<'a>) -> RowIcon
     };
     let icon = match entry {
         Entry::Tab(at) => site(at),
-        // The address row stands for the shown tab, so it wears that tab's icon.
-        Entry::Run(Action::Address) => panel.shown_tab().and_then(site),
+        // The address row stands for the shown space's tab, so it wears its icon.
+        Entry::Run(Action::Address) => panel.address_tab().and_then(site),
         Entry::Run(Action::Bookmark) if panel.saved => Some(RowIcon::Fill(fill::BOOKMARK_SIMPLE)),
         Entry::List(section) => hub::section_mark(downloads, section).map(RowIcon::Mark),
         _ => None,
@@ -418,7 +421,10 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) 
     let (a, b, x, y) = ([face.a], [face.b], [face.x], [face.y]);
     let (upright, sideways) = ([upright.as_str()], [sideways.as_str()]);
     let steps = panel.stepper(panel.selected());
-    let mut hints: Vec<keys::ButtonHint> = vec![(&a, panel.press().verb())];
+    let mut hints: Vec<keys::ButtonHint> = Vec::new();
+    if !panel.muted(panel.selected()) {
+        hints.push((&a, panel.press().verb()));
+    }
     if panel.held().is_some() {
         hints.push((&upright, "move"));
         hints.push((&keys::SHOULDERS, "space"));

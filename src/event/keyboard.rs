@@ -85,11 +85,11 @@ pub fn on_key(
         return;
     }
 
-    // Game Mode's own screens capture it the same way. Keyed on the focus, not
-    // visibility: the keyboard opens over the editor and owns the keys there.
-    if ui.focus().is_game_screen() {
+    // The drawers and Game Mode's own screens capture it the same way, by focus:
+    // the keyboard opens over the editor and owns the keys there.
+    if ui.focus().is_game_screen() || ui.focus() == Focus::Drawer {
         if key.pressed {
-            on_game_screen_key(key, bindings, commands);
+            on_panel_key(key, bindings, commands);
         }
         return;
     }
@@ -138,10 +138,10 @@ fn on_hub_key(key: &KeyEvent, bindings: &Bindings<Action>, commands: &mut Vec<Ap
     }
 }
 
-/// Quick Access, the map list and the map editor: Enter activates, Esc goes
+/// A drawer, the map list and the map editor: Enter activates, Esc goes
 /// back, Tab / Shift+Tab step a section. Everything else goes through the
 /// bindings, which Game Mode has already narrowed to its own.
-fn on_game_screen_key(key: &KeyEvent, bindings: &Bindings<Action>, commands: &mut Vec<AppCommand>) {
+fn on_panel_key(key: &KeyEvent, bindings: &Bindings<Action>, commands: &mut Vec<AppCommand>) {
     if tab_step(key, commands) {
         return;
     }

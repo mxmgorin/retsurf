@@ -9,7 +9,7 @@
 //! [`crate::overlay::settings`] rows flagged `quick`, applied as they step.
 //! [`crate::app`] drives the drawers and [`crate::ui`] renders them.
 
-use crate::browser::{PageValue, PageValues, SpaceId, TabMode};
+use crate::browser::{HOME_URL, PageValue, PageValues, SpaceId, TabMode};
 use crate::config::AppConfig;
 use crate::event::bindings::Action;
 use crate::overlay::hub::Section;
@@ -388,8 +388,6 @@ impl Entry {
             Entry::Run(Action::Home) => page,
             // The Hub would leave the game.
             Entry::List(_) | Entry::Bookmarks | Entry::AllTabs => !game,
-            // A launched bookmark has no address bar to type into.
-            Entry::Run(Action::Address) => !launched,
             // Leaving the game's page would leave the game.
             Entry::Back | Entry::Forward => page,
             Entry::Enter | Entry::Run(Action::Reader) => page,
@@ -655,8 +653,6 @@ pub struct Opening<'a> {
     pub site: Option<SiteHead<'a>>,
     /// Whether the tab runs that bookmark.
     pub launched: bool,
-    /// The shown page's address, for Quick Tabs' address row.
-    pub address: &'a str,
     /// What the shown page loaded with, while it is known.
     pub page: Option<&'a PageValues>,
     /// Whether the shown page is bookmarked.
@@ -676,6 +672,46 @@ pub struct TabRow<'a> {
     pub title: &'a str,
     /// Its space's number, counted from 0.
     pub space: usize,
+    pub url: &'a str,
+    /// Whether it runs a bookmark.
+    pub launched: bool,
+    /// Whether its space shows it: the tab shown or opened there last.
+    pub current: bool,
+}
+
+/// The tab a space shows, which Quick Tabs' address row stands for while
+/// that space is shown.
+struct SpaceTab {
+    /// Its space's number, counted from 0.
+    space: usize,
+    index: usize,
+    /// Its address; empty where the row keeps its hint.
+    address: String,
+    /// Whether it has an address bar to type into.
+    typeable: bool,
+}
+
+/// The tab each of `tabs`' spaces shows: the `shown` one in its own space,
+/// the current one in the rest.
+fn space_tabs(tabs: &[TabRow], shown: Option<usize>) -> Vec<SpaceTab> {
+    let shown = shown.and_then(|at| tabs.iter().find(|tab| tab.index == at));
+    tabs.iter()
+        .filter(|tab| match shown {
+            Some(shown) if shown.space == tab.space => tab.index == shown.index,
+            _ => tab.current,
+        })
+        .map(|tab| SpaceTab {
+            space: tab.space,
+            index: tab.index,
+            // Home's search field starts empty, so its row keeps the hint.
+            address: match tab.url == HOME_URL {
+                true => String::new(),
+                false => tab.url.to_string(),
+            },
+            // A launched bookmark has no address bar to type into.
+            typeable: !tab.launched,
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -687,7 +723,6 @@ impl Opening<'static> {
             over,
             site: None,
             launched: false,
-            address: "",
             page: None,
             saved: false,
             input_map: None,
@@ -727,8 +762,8 @@ pub struct Drawers {
     selected: usize,
     /// The bookmark the options rows are open on.
     bookmark: Option<OptionsBookmark>,
-    /// The tab on screen, while Quick Tabs lists it.
-    shown_tab: Option<usize>,
+    /// The tab each space shows, while Quick Tabs lists them.
+    space_tabs: Vec<SpaceTab>,
     /// What the shown page loaded with, while it is known.
     page: Option<PageValues>,
     /// The page settings the shown page loaded with another value of than
@@ -756,7 +791,7 @@ impl Drawers {
             global: None,
             selected: 0,
             bookmark: None,
-            shown_tab: None,
+            space_tabs: Vec::new(),
             page: None,
             stale: Vec::new(),
             held: None,
@@ -767,7 +802,6 @@ impl Drawers {
     /// such a tab, highlighting its first row.
     pub fn open(&mut self, opening: &Opening, config: &AppConfig) {
         let (drawer, over) = (opening.drawer, opening.over);
-        let address = Entry::Run(Action::Address);
         let mut listings = listings(drawer, over, opening.launched, opening.tabs);
         let site = opening
             .site
@@ -806,13 +840,9 @@ impl Drawers {
         for tab in opening.tabs {
             self.set_label(Entry::Tab(tab.index), tab.title.to_string());
         }
-        self.shown_tab = opening.shown_tab;
-        if let Some(shown) = self.shown_tab {
+        self.space_tabs = space_tabs(opening.tabs, opening.shown_tab);
+        if let Some(shown) = opening.shown_tab {
             self.select_entry(Entry::Tab(shown));
-        }
-        // Home's search field starts empty, so its row keeps the hint.
-        if over != Over::Home && !opening.address.is_empty() {
-            self.set_label(address, opening.address.to_string());
         }
         if let Some(site) = site {
             self.bookmark = Some(OptionsBookmark {
@@ -862,7 +892,7 @@ impl Drawers {
         self.page = None;
         self.selected = 0;
         self.global = None;
-        self.shown_tab = None;
+        self.space_tabs.clear();
         self.head = head;
         self.foot = rows.len() - foot;
         self.rows = rows;
@@ -999,9 +1029,35 @@ impl Drawers {
         self.set_label(Entry::ResetSite, label);
     }
 
-    /// The tab on screen, while Quick Tabs lists it.
-    pub fn shown_tab(&self) -> Option<usize> {
-        self.shown_tab
+    /// The tab the shown space shows: the one on screen in its own space; none
+    /// on `+` or in Quick Access.
+    pub fn space_tab(&self) -> Option<usize> {
+        self.shown_space_tab().map(|tab| tab.index)
+    }
+
+    /// The tab the address row types into: the shown space's, when it has an
+    /// address bar.
+    pub fn address_tab(&self) -> Option<usize> {
+        self.typeable_tab().map(|tab| tab.index)
+    }
+
+    fn shown_space_tab(&self) -> Option<&SpaceTab> {
+        let Some(DrawerSection::Space(number)) = self.shown_section() else {
+            return None;
+        };
+        self.space_tabs.iter().find(|tab| tab.space == number)
+    }
+
+    fn typeable_tab(&self) -> Option<&SpaceTab> {
+        self.shown_space_tab().filter(|tab| tab.typeable)
+    }
+
+    /// Whether the row at `index` has nothing for A to act on: the address row
+    /// with no tab to type into.
+    pub fn muted(&self, index: usize) -> bool {
+        let address = Entry::Run(Action::Address);
+        self.rows.get(index).is_some_and(|row| row.entry == address)
+            && self.typeable_tab().is_none()
     }
 
     /// What X does on the focused row, if anything.
@@ -1259,10 +1315,16 @@ impl Drawers {
     }
 
     pub fn label(&self, index: usize) -> &str {
-        match self.rows.get(index) {
-            Some(row) => row.label.as_deref().unwrap_or(row.entry.label()),
-            None => "",
-        }
+        let Some(row) = self.rows.get(index) else {
+            return "";
+        };
+        let address = (self.typeable_tab())
+            .filter(|_| row.entry == Entry::Run(Action::Address))
+            .map(|tab| tab.address.as_str())
+            .filter(|address| !address.is_empty());
+        address
+            .or(row.label.as_deref())
+            .unwrap_or(row.entry.label())
     }
 
     pub fn value(&self, index: usize) -> &str {
@@ -1351,6 +1413,18 @@ mod tests {
             DrawerSection::Space(_) | DrawerSection::NewSpace => None,
         };
         panel.bar().filter_map(access).collect()
+    }
+
+    /// A page's tab in `space`, not the one its space shows.
+    fn tab_row(index: usize, title: &'static str, space: usize) -> TabRow<'static> {
+        TabRow {
+            index,
+            title,
+            space,
+            url: "https://example.com/",
+            launched: false,
+            current: false,
+        }
     }
 
     /// The labels of the shown section's rows.
@@ -1925,18 +1999,7 @@ mod tests {
     #[test]
     fn a_rule_parts_quick_tabs() {
         let mut panel = Drawers::new();
-        let tabs = [
-            TabRow {
-                index: 0,
-                title: "A",
-                space: 0,
-            },
-            TabRow {
-                index: 1,
-                title: "B",
-                space: 0,
-            },
-        ];
+        let tabs = [tab_row(0, "A", 0), tab_row(1, "B", 0)];
         let quick_tabs = Opening {
             tabs: &tabs,
             ..Opening::bare(Drawer::QuickTabs, Over::Tab(TabMode::Page))
@@ -1954,24 +2017,21 @@ mod tests {
 
     /// Quick Tabs pins its address row over every tab, in the order they were
     /// opened, and a new tab under them, and opens on the shown tab; A shows a
-    /// tab, X closes it. Without the address none is pinned over the tabs.
+    /// tab, X closes it. Home's address row keeps its hint.
     #[test]
     fn quick_tabs_list_every_tab() {
         let titles = ["A", "B", "Shown", "C"];
         let shown = 2;
-        let tabs: Vec<TabRow> = titles
-            .iter()
-            .enumerate()
-            .map(|(index, &title)| TabRow {
-                index,
-                title,
-                space: 0,
-            })
-            .collect();
-        let quick_tabs = |over, launched| Opening {
-            address: "https://example.com/a",
-            launched,
-            tabs: &tabs,
+        let tabs = |url| -> Vec<TabRow> {
+            let row = |(index, &title)| TabRow {
+                url,
+                ..tab_row(index, title, 0)
+            };
+            titles.iter().enumerate().map(row).collect()
+        };
+        let (page, home) = (tabs("https://example.com/a"), tabs(HOME_URL));
+        let quick_tabs = |over, tabs| Opening {
+            tabs,
             shown_tab: Some(shown),
             ..Opening::bare(Drawer::QuickTabs, over)
         };
@@ -1987,10 +2047,10 @@ mod tests {
         let address = Entry::Run(Action::Address);
         let mut panel = Drawers::new();
         panel.open(
-            &quick_tabs(Over::Tab(TabMode::Page), false),
+            &quick_tabs(Over::Tab(TabMode::Page), &page),
             &AppConfig::default(),
         );
-        assert_eq!(listed(&panel), (0..tabs.len()).collect::<Vec<_>>());
+        assert_eq!(listed(&panel), (0..titles.len()).collect::<Vec<_>>());
         assert_eq!((panel.head().len(), panel.foot().len()), (1, 2));
         assert_eq!(entries_of(&panel).last(), Some(&Entry::NewTab));
         assert!(!panel.scrolls(entries_of(&panel).len() - 1));
@@ -2000,7 +2060,7 @@ mod tests {
             (panel.press(), panel.x_verb()),
             (Press::Show, Some("close"))
         );
-        assert_eq!(panel.shown_tab(), Some(shown));
+        assert_eq!(panel.space_tab(), Some(shown));
         panel.select(0);
         assert_eq!(panel.row(), address);
         assert_eq!(panel.label(0), "https://example.com/a");
@@ -2020,18 +2080,64 @@ mod tests {
         panel.move_sel(1);
         assert_eq!(panel.row(), address);
         assert!(!panel.move_across(1));
-        panel.open(&quick_tabs(Over::Home, false), &AppConfig::default());
+        panel.open(&quick_tabs(Over::Home, &home), &AppConfig::default());
         assert_eq!(panel.label(0), address.label());
-        panel.open(
-            &quick_tabs(Over::Tab(TabMode::Page), true),
-            &AppConfig::default(),
-        );
-        assert!(!entries_of(&panel).contains(&address));
-        assert_eq!(listed(&panel), (0..tabs.len()).collect::<Vec<_>>());
-        assert_eq!(
-            (panel.head().len(), panel.foot().len(), panel.label(0)),
-            (0, 2, "A")
-        );
+        assert!(!panel.muted(0));
+    }
+
+    /// Quick Tabs' address row and check mark follow the shown space: its tab
+    /// on screen, else the one it shows; muted with none to type into.
+    #[test]
+    fn the_address_follows_the_shown_space() {
+        let tabs = [
+            TabRow {
+                url: "https://a.org/",
+                ..tab_row(0, "A", 0)
+            },
+            // Opened in the background since A was shown.
+            TabRow {
+                url: "https://b.org/",
+                current: true,
+                ..tab_row(1, "B", 0)
+            },
+            TabRow {
+                url: "https://c.org/",
+                current: true,
+                ..tab_row(2, "C", 1)
+            },
+            TabRow {
+                url: "https://d.org/",
+                launched: true,
+                current: true,
+                ..tab_row(3, "D", 2)
+            },
+        ];
+        let opening = Opening {
+            tabs: &tabs,
+            shown_tab: Some(0),
+            ..Opening::bare(Drawer::QuickTabs, Over::Tab(TabMode::Page))
+        };
+        let mut panel = Drawers::new();
+        panel.open(&opening, &AppConfig::default());
+        let address = |panel: &Drawers| {
+            let label = panel.label(0).to_string();
+            (
+                panel.space_tab(),
+                panel.address_tab(),
+                label,
+                panel.muted(0),
+            )
+        };
+        let shows = |tab: usize, label: &str| (Some(tab), Some(tab), label.to_string(), false);
+        assert_eq!(address(&panel), shows(0, "https://a.org/"));
+        panel.switch_section(1);
+        assert_eq!(address(&panel), shows(2, "https://c.org/"));
+        panel.switch_section(1);
+        let hint = Entry::Run(Action::Address).label().to_string();
+        assert_eq!(address(&panel), (Some(3), None, hint.clone(), true));
+        panel.switch_section(1);
+        assert_eq!(panel.shown_section(), Some(DrawerSection::NewSpace));
+        assert_eq!(address(&panel), (None, None, hint, true));
     }
 
     /// Quick Access ends in Settings and Quit under every section, on one line
@@ -2075,14 +2181,7 @@ mod tests {
     /// `+` past the last where a new tab makes a space; L1/R1 step them round.
     #[test]
     fn quick_tabs_show_a_space_at_a_time() {
-        let tabs: Vec<TabRow> = [(0, "A", 0), (1, "B", 0), (2, "C", 1)]
-            .iter()
-            .map(|&(index, title, space)| TabRow {
-                index,
-                title,
-                space,
-            })
-            .collect();
+        let tabs = [tab_row(0, "A", 0), tab_row(1, "B", 0), tab_row(2, "C", 1)];
         let mut panel = Drawers::new();
         let opening = Opening {
             tabs: &tabs,

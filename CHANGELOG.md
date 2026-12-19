@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Spaces: numbered sets of tabs. Quick Tabs shows one space at a time, L1 / R1 stepping them; + past the last opens a tab in a new space; the session keeps them
 - Quick Tabs: Y holds a tab to move it, Up / Down within its space, L1 / R1 to another space or a new one; B puts it back
+- Quick Tabs: the address row shows the address of the space shown; A there switches to that space's tab to type
 - `space_next` / `space_prev` (Select + R2 / L2, `alt+]` / `alt+[`) switch the space; `tab_next` / `tab_prev` stay within it
 - Log file on desktop: `retsurf.log` in the data directory, with the run before in `retsurf.prev.log`; Settings > System > Diagnostics > Logs opens their folder
 - Settings > System > Diagnostics > Log level (`[debug] log_level`)
@@ -45,6 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Scrolling with a touchscreen on desktop selected page text
+- `close_tab` closes the highlighted tab in Quick Tabs and the Hub's Tabs
+- Quick Tabs: `new_tab` opens a tab in the space shown; `tab_next` / `tab_prev` and `space_next` / `space_prev` switch with it open
+- Gamepad shortcuts no longer act behind the confirmation popup, the intro and the update notice
 
 ## [0.13.0] - 2026-12-12
 

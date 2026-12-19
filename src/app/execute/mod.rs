@@ -13,11 +13,12 @@ use super::{
     App, AppCommand, HomeAction, HubAction, InputCommand, PromptAction, SettingsAction,
     UpdateNoticeAction,
 };
-use crate::app::command::ConfirmAction;
+use crate::app::command::{ConfirmAction, DrawerAction};
 use crate::browser::{BrowserCommand, PageValue, PageValues};
 use crate::config::{AppConfig, HomeBookmarksConfig};
 use crate::data::bookmarks::{Filter, Launch};
 use crate::overlay::confirm::Ask;
+use crate::overlay::drawer::{Drawer, Entry};
 use crate::overlay::hub::{Screen, Section};
 use crate::overlay::osk::OskCommand;
 use crate::overlay::settings::{Door, Task};
@@ -40,6 +41,18 @@ impl App {
         {
             return;
         }
+        // An overlay that owns the device keeps a shortcut off what it covers; the
+        // settings keep their own, and Quick Tabs takes those on its tabs.
+        let focus = self.ui.focus();
+        let own = focus == Focus::Settings && matches!(command, AppCommand::Settings(_));
+        let tabs = self.quick_tabs_active()
+            && matches!(
+                command,
+                AppCommand::CloseTab | AppCommand::Hub(HubAction::NewTab)
+            );
+        if focus.takes_over() && !command.in_game_mode() && !own && !tabs {
+            return;
+        }
         match command {
             AppCommand::Shutdown => self.shutdown(),
             AppCommand::Persist => self.persist(),
@@ -60,10 +73,7 @@ impl App {
             AppCommand::Hub(action) => self.hub_action(action, out),
             AppCommand::ToggleBookmark => self.toggle_current_bookmark(),
             AppCommand::FocusAddressBar => self.focus_address_bar(out),
-            AppCommand::CloseTab => {
-                self.close_tab_at(self.browser.active_tab());
-                self.ui.toast(Toast::new(bold::X, "Tab closed"));
-            }
+            AppCommand::CloseTab => self.close_tab(out),
             AppCommand::Drawer(action) => self.drawer_action(action, out),
             AppCommand::GameInputMaps(action) => self.input_maps_action(action, out),
             AppCommand::GameMapEdit(action) => self.map_edit_action(action, out),
@@ -126,7 +136,10 @@ impl App {
             },
             HubAction::OpenTab(index) => self.open_tab_at(*index),
             HubAction::CloseTab(index) => self.close_tab_at(*index),
-            HubAction::NewTab => self.new_tab(),
+            HubAction::NewTab => match self.quick_tabs_active() {
+                true => self.new_tab_from_drawer(),
+                false => self.new_tab(),
+            },
         }
     }
 
@@ -210,6 +223,36 @@ impl App {
     /// New tab row.
     fn selected_tab_index(&self) -> Option<usize> {
         self.ui.hub.selected_tab()
+    }
+
+    /// Close the tab highlighted in Quick Tabs or the Hub's Tabs, as X there
+    /// does; elsewhere the shown one.
+    fn close_tab(&mut self, out: &mut Vec<AppCommand>) {
+        let (drawers, hub) = (&self.ui.drawers, &self.ui.hub);
+        let hub_tabs = hub.screen() == Screen::Hub && hub.section() == Section::Tabs;
+        if self.quick_tabs_active() {
+            if matches!(drawers.row(), Entry::Tab(_)) {
+                out.push(AppCommand::Drawer(DrawerAction::Remove));
+            }
+        } else if self.ui.focus() == Focus::Hub && hub_tabs {
+            self.delete_hub_selection();
+        } else {
+            self.close_shown_tab();
+        }
+    }
+
+    /// Whether Quick Tabs has focus with no tab held, so the commands on tabs and
+    /// spaces act on it.
+    pub(in crate::app) fn quick_tabs_active(&self) -> bool {
+        let drawers = &self.ui.drawers;
+        self.ui.focus() == Focus::Drawer
+            && drawers.drawer() == Drawer::QuickTabs
+            && drawers.held().is_none()
+    }
+
+    fn close_shown_tab(&mut self) {
+        self.close_tab_at(self.browser.active_tab());
+        self.ui.toast(Toast::new(bold::X, "Tab closed"));
     }
 
     /// Focus the tab at `index` and close the Hub.
