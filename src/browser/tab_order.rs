@@ -2,6 +2,7 @@
 //! functions over the tabs' spaces, each space's tabs side by side, and their
 //! recency stamps (see `Tab::shown`).
 
+use super::MAX_SPACES;
 use crate::data::list::wrap;
 use std::cmp::Reverse;
 use std::ops::Range;
@@ -40,6 +41,11 @@ pub(super) fn space_numbers<S: PartialEq>(spaces: &[S]) -> Vec<usize> {
             number
         })
         .collect()
+}
+
+/// How many spaces `spaces` holds.
+pub(super) fn space_count<S: PartialEq>(spaces: &[S]) -> usize {
+    space_numbers(spaces).last().map_or(0, |last| last + 1)
 }
 
 /// The space numbered `number`, if there is one.
@@ -101,12 +107,12 @@ pub(super) fn step_space<S: PartialEq>(
 /// Where a tab carried `delta` spaces along from the one of the tab at `at`
 /// goes: a space by number, or `None` for a new one past the last. Spaces and
 /// the new one go round, the new one skipped by a tab alone in its space,
-/// which would only make its own again.
+/// which would only make its own again, and once [`MAX_SPACES`] are open.
 pub(super) fn carry_to<S: PartialEq>(spaces: &[S], at: usize, delta: i32) -> Option<usize> {
     let numbers = space_numbers(spaces);
-    let count = numbers.last().map_or(0, |last| last + 1);
+    let count = space_count(spaces);
     let alone = run_of(spaces, at).len() == 1;
-    let places = count + usize::from(!alone);
+    let places = count + usize::from(!alone && count < MAX_SPACES);
     let to = wrap(numbers[at], delta, places);
     (to < count).then_some(to)
 }
@@ -211,6 +217,15 @@ mod tests {
         assert_eq!(carry_to(&spaces, 2, 1), Some(0));
         assert_eq!(carry_to(&spaces, 2, -1), Some(0));
         assert_eq!(carry_to(&[1], 0, 1), Some(0));
+    }
+
+    #[test]
+    fn a_carried_tab_makes_no_space_past_the_cap() {
+        let mut spaces: Vec<usize> = (0..MAX_SPACES).collect();
+        spaces.push(0);
+        spaces.sort();
+        assert_eq!(carry_to(&spaces, 0, -1), Some(MAX_SPACES - 1));
+        assert_eq!(carry_to(&spaces, spaces.len() - 1, 1), Some(0));
     }
 
     #[test]

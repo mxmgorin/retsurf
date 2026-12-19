@@ -6,7 +6,7 @@ use super::tab_order::{
     cap_victim, carry_to, focus_after_close, insert_at, nth_space, space_numbers, step_in_space,
     step_space,
 };
-use super::{AppBrowser, SpaceId, Tab, pages::home};
+use super::{AppBrowser, MAX_SPACES, SpaceId, Tab, pages::home};
 use crate::data::session::{SavedTabs, TabInfo};
 use ::url::Url;
 
@@ -126,14 +126,15 @@ impl AppBrowser {
     }
 
     /// Open a new tab at `url` at the end of the space numbered `space`, or of
-    /// a new space after the last with `None`, and show it.
+    /// a new space after the last with `None` (the last once [`MAX_SPACES`] are
+    /// open), and show it.
     pub fn open_tab_in(&mut self, url: &str, space: Option<usize>) {
         let Some(webview) = self.build_tab(url) else {
             return;
         };
         let spaces = self.inner.spaces();
         let space = space.and_then(|number| nth_space(&spaces, number));
-        let space = space.unwrap_or_else(|| self.inner.new_space());
+        let space = space.unwrap_or_else(|| self.inner.space_past_last(&spaces));
         self.inner.adopt_tab(Tab::loading(webview, url, space));
         self.trim_tabs();
     }
@@ -234,7 +235,8 @@ impl AppBrowser {
         let active = saved.active - window.start;
         // A record that does not cover every tab reads as one space.
         let number = |at: usize| match saved.spaces.len() == urls.len() {
-            true => saved.spaces[at],
+            // Tabs past the last space allowed join it.
+            true => saved.spaces[at].min(MAX_SPACES - 1),
             false => 0,
         };
 
@@ -352,7 +354,7 @@ impl AppBrowser {
             return at;
         }
         let to = carry_to(&spaces, at, delta).and_then(|number| nth_space(&spaces, number));
-        let to = to.unwrap_or_else(|| self.inner.new_space());
+        let to = to.unwrap_or_else(|| self.inner.space_past_last(&spaces));
         spaces.remove(at);
         self.relocate(at, insert_at(&spaces, &to), to)
     }

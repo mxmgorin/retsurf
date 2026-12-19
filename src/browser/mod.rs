@@ -192,6 +192,9 @@ impl Default for BrowserState {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct SpaceId(u32);
 
+/// The most spaces open at once.
+pub const MAX_SPACES: usize = 9;
+
 #[cfg(test)]
 impl SpaceId {
     /// A space by a made-up id.
@@ -586,6 +589,15 @@ impl AppBrowserInner {
         let made = self.spaces_made.get();
         self.spaces_made.set(made + 1);
         SpaceId(made)
+    }
+
+    /// A new space past the last of `spaces`, or the last once [`MAX_SPACES`]
+    /// are open.
+    fn space_past_last(&self, spaces: &[SpaceId]) -> SpaceId {
+        match (tab_order::space_count(spaces) < MAX_SPACES, spaces.last()) {
+            (false, Some(&last)) => last,
+            _ => self.new_space(),
+        }
     }
 
     /// The shown tab's space, or a new one with no tab open.

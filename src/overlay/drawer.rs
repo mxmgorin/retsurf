@@ -14,6 +14,7 @@ use crate::config::AppConfig;
 use crate::event::bindings::Action;
 use crate::overlay::hub::Section;
 use crate::overlay::settings::{self, Kind, Settings};
+use crate::overlay::space_bar::has_plus;
 
 /// Which drawer is up.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -508,7 +509,8 @@ fn listings(drawer: Drawer, over: Over, launched: bool, tabs: &[TabRow]) -> Vec<
                 (section, groups(QUICK_TABS, over, launched, &tabs))
             };
             let new_space = (Some(DrawerSection::NewSpace), vec![vec![Entry::NewSpace]]);
-            (0..spaces).map(space).chain([new_space]).collect()
+            let new_space = has_plus(spaces).then_some(new_space);
+            (0..spaces).map(space).chain(new_space).collect()
         }
         Drawer::QuickAccess => {
             let sections = match over {

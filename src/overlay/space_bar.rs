@@ -1,6 +1,7 @@
 //! A bar of spaces over a list of tabs: each space by its number, then the `+`
-//! past the last that opens a tab in a new one.
+//! past the last that opens a tab in a new one while there is room for one.
 
+use crate::browser::MAX_SPACES;
 use crate::data::list::wrap;
 
 /// A stop on a space bar.
@@ -32,8 +33,14 @@ impl SpaceStop {
     /// The stop `delta` places along a bar of `count` spaces, past either end
     /// to the other.
     pub fn step(self, delta: i32, count: usize) -> Self {
-        Self::at(wrap(self.place(count), delta, count + 1), count)
+        let stops = count + usize::from(has_plus(count));
+        Self::at(wrap(self.place(count), delta, stops), count)
     }
+}
+
+/// Whether a bar of `count` spaces ends in the `+`: there is room for one more.
+pub fn has_plus(count: usize) -> bool {
+    count < MAX_SPACES
 }
 
 /// A space's name: its number, counted from 1.
@@ -53,5 +60,12 @@ mod tests {
         assert_eq!(step(SpaceStop::New, 1), SpaceStop::Space(0));
         assert_eq!(step(SpaceStop::Space(0), -1), SpaceStop::New);
         assert_eq!(step(SpaceStop::New, -1), SpaceStop::Space(1));
+    }
+
+    #[test]
+    fn a_full_bar_goes_round_without_the_plus() {
+        let last = SpaceStop::Space(MAX_SPACES - 1);
+        assert_eq!(last.step(1, MAX_SPACES), SpaceStop::Space(0));
+        assert_eq!(SpaceStop::Space(0).step(-1, MAX_SPACES), last);
     }
 }
