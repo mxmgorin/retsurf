@@ -553,6 +553,7 @@ fn glyph(entry: Entry) -> &'static str {
         Entry::Run(_) => NO_ICON,
         Entry::List(section) => hub::section_icon(section),
         Entry::Bookmarks => bold::BOOKMARK_SIMPLE,
+        Entry::Tabs => bold::BROWSERS,
         Entry::Options(OptionsRow::LaunchAs) => bold::APP_WINDOW,
         Entry::Options(OptionsRow::Reader) => bold::BOOK_OPEN,
         Entry::Options(OptionsRow::Rename) => bold::PENCIL_SIMPLE,

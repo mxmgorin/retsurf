@@ -18,4 +18,5 @@ pub mod osk;
 pub mod prompt;
 pub mod settings;
 pub mod space_bar;
+pub mod tab_list;
 pub mod update_notice;

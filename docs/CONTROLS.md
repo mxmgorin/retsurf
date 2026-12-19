@@ -79,15 +79,16 @@ it to a gesture you never press.
 | L1 / R1 | click a space | previous / next space |
 | A on + | click + | new tab in the space shown; past the last space, in a new one |
 
-## Hub and Bookmarks
+## Hub, Tabs and Bookmarks
 
 | Pad | Mouse | Effect |
 | --- | --- | --- |
 | A | click | open |
 | X | the cross on the row | remove; close a tab, cancel a download |
 | Y | right-click a bookmark | a bookmark's options; bookmark a tab or a history entry; retry a failed download |
-| L1 / R1 or Left / Right | click a section | previous / next section; in Bookmarks, filter |
+| L1 / R1 or Left / Right | click a section | previous / next section; in Tabs, space; in Bookmarks, filter |
 | B | the close button | back |
+| A on + New tab | click it | in Tabs, new tab in the space shown; past the last space, New space opens one in a new space |
 
 In the tab grid Left / Right move across the cards.
 

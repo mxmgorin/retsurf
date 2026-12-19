@@ -192,6 +192,14 @@ impl Default for BrowserState {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct SpaceId(u32);
 
+#[cfg(test)]
+impl SpaceId {
+    /// A space by a made-up id.
+    pub fn of(id: u32) -> Self {
+        Self(id)
+    }
+}
+
 /// One open tab: its WebView plus the toolbar state (URL text, load status) for
 /// that tab. All tabs share the single rendering context; only the active one is
 /// shown (see [`AppBrowser::switch_to`]).

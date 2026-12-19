@@ -9,6 +9,7 @@ use crate::overlay::drawer::{Drawer, DrawerSection};
 use crate::overlay::hub::Section;
 use crate::overlay::osk::{OskCommand, PadInput};
 use crate::overlay::settings::SettingsSection;
+use crate::overlay::space_bar::SpaceStop;
 use crate::overlay::update_notice::Choice;
 use inputbind::Pad;
 
@@ -321,6 +322,8 @@ pub enum HubAction {
     OpenTab(usize),
     /// Close the tab at `index`.
     CloseTab(usize),
+    /// Show this stop of the tabs screen's space bar.
+    ShowSpace(SpaceStop),
     /// Open a new tab and close the Hub.
     NewTab,
 }

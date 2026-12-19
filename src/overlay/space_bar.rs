@@ -1,6 +1,8 @@
 //! A bar of spaces over a list of tabs: each space by its number, then the `+`
 //! past the last that opens a tab in a new one.
 
+use crate::data::list::wrap;
+
 /// A stop on a space bar.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SpaceStop {
@@ -26,9 +28,30 @@ impl SpaceStop {
             SpaceStop::New => count,
         }
     }
+
+    /// The stop `delta` places along a bar of `count` spaces, past either end
+    /// to the other.
+    pub fn step(self, delta: i32, count: usize) -> Self {
+        Self::at(wrap(self.place(count), delta, count + 1), count)
+    }
 }
 
 /// A space's name: its number, counted from 1.
 pub fn space_label(number: usize) -> String {
     (number + 1).to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_step_goes_round_through_the_plus() {
+        let count = 2;
+        let step = |stop: SpaceStop, delta| stop.step(delta, count);
+        assert_eq!(step(SpaceStop::Space(1), 1), SpaceStop::New);
+        assert_eq!(step(SpaceStop::New, 1), SpaceStop::Space(0));
+        assert_eq!(step(SpaceStop::Space(0), -1), SpaceStop::New);
+        assert_eq!(step(SpaceStop::New, -1), SpaceStop::Space(1));
+    }
 }

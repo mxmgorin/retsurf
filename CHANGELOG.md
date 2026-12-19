@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Tabs: Y holds a tab to move it, Up / Down within its space, L1 / R1 to another space or a new one; B puts it back
 - Quick Tabs: the address row shows the address of the space shown; A there switches to that space's tab to type
 - `space_next` / `space_prev` (Select + R2 / L2, `alt+]` / `alt+[`) switch the space; `tab_next` / `tab_prev` stay within it
+- Tabs: a screen of its own, out of the Hub, opened from Quick Access's Hub section and the tab count in Quick Tabs: the open tabs a space at a time, L1 / R1 stepping them; + past the last opens a tab in a new space
 - Log file on desktop: `retsurf.log` in the data directory, with the run before in `retsurf.prev.log`; Settings > System > Diagnostics > Logs opens their folder
 - Settings > System > Diagnostics > Log level (`[debug] log_level`)
 - `RETSURF_LOG_FILE=-` writes no log file
@@ -25,12 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Tabs lists the tabs in the order they were opened and opens on the shown one
 - Closing the shown tab shows the tab shown before it, not its neighbour
 - At the tab limit the tab used longest ago closes, not the first opened
-- Quick Tabs and the Hub's tab list: New tab is a + button pinned under the tabs, labelled in the Hub
-- Quick Tabs: beside +, the tab count opens the Hub's tab list; Left / Right move between the two
+- Quick Tabs and the Tabs screen: New tab is a + button pinned under the tabs, labelled on the Tabs screen
+- Quick Tabs: beside +, the tab count opens the Tabs screen; Left / Right move between the two
 - Quick Access: Settings and Quit are buttons under every section, as + is in Quick Tabs; Left / Right move between the two
 - Quick Access sections: Page is Tab, View is Page, More is Hub
 - Quick Access: the Game section shows only in Game Mode; Enter and Exit game mode sit in the Tab section, JS preset in the Page section over a page
-- The Hub's lists and tab grid wrap: Up from the top reaches the bottom row
+- The Hub's lists and the tab grid wrap: Up from the top reaches the bottom row
+- The Hub's sections are History and Downloads
 - The Hub's sections wrap: past the last section the first one shows
 - Settings: sections and rows wrap, as in the Hub and Quick Access
 - Bookmarks are a screen of their own, out of the Hub, opened from Quick Access's Hub section: its sections are the filters, Y opens a bookmark's options, X removes it
@@ -46,7 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Scrolling with a touchscreen on desktop selected page text
-- `close_tab` closes the highlighted tab in Quick Tabs and the Hub's Tabs
+- `close_tab` closes the highlighted tab in Quick Tabs and on the Tabs screen
 - Quick Tabs: `new_tab` opens a tab in the space shown; `tab_next` / `tab_prev` and `space_next` / `space_prev` switch with it open
 - Gamepad shortcuts no longer act behind the confirmation popup, the intro and the update notice
 

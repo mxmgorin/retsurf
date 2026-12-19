@@ -10,7 +10,7 @@ impl App {
         match input {
             ScreenInput::Confirm(true) => self.hub_open_selected(out),
             ScreenInput::Cancel => self.ui.hub.close(),
-            // X deletes the highlighted entry (closes a tab in the Tabs section).
+            // X deletes the highlighted entry (closes a tab on the tabs screen).
             ScreenInput::ToggleOsk => self.delete_hub_selection(),
             ScreenInput::Nav(dx, dy) => self.ui.hub.nav(dx, dy),
             ScreenInput::Hints => self.hub_y_action(),

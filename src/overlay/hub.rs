@@ -1,6 +1,7 @@
 //! The full-screen list overlay over the page, on one of its screens: the Hub,
-//! with Tabs / History / Downloads sections, or the bookmarks, a section per
-//! filter; the screens share its controls. Opened from Quick Access's rows and
+//! with History / Downloads sections, the open tabs a space at a time
+//! ([`super::tab_list`]), or the bookmarks, a section per filter; the screens
+//! share its controls. Opened from Quick Access's rows and
 //! the toolbar's chips. It owns the overlay state (whether it's shown, which
 //! screen and section are active) and the Bookmarks, History, and Downloads
 //! stores. The central router ([`crate::app`])
@@ -8,12 +9,12 @@
 //! open, delete, and clear; [`crate::ui`] renders it.
 
 use super::confirm::Ask;
-use crate::browser::HOME_URL;
+use super::tab_list::TabList;
+use crate::browser::{HOME_URL, SpaceId};
 use crate::config::{DownloadsConfig, HistoryConfig};
 use crate::data::bookmarks::Bookmarks;
 use crate::data::downloads::Downloads;
 use crate::data::history::History;
-use crate::data::list::ListCursor;
 use crate::data::page_icons;
 use crate::data::session::TabInfo;
 use std::collections::HashSet;
@@ -25,22 +26,22 @@ pub enum Screen {
     Hub,
     /// The bookmarks, a section per filter.
     Bookmarks,
+    /// The open tabs, a section per space.
+    Tabs,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Section {
-    Tabs,
     History,
     Downloads,
 }
 
 impl Section {
     /// Left-to-right order of the section bar.
-    pub const ALL: [Section; 3] = [Section::Tabs, Section::History, Section::Downloads];
+    pub const ALL: [Section; 2] = [Section::History, Section::Downloads];
 
     pub fn label(self) -> &'static str {
         match self {
-            Section::Tabs => "Tabs",
             Section::History => "History",
             Section::Downloads => "Downloads",
         }
@@ -62,14 +63,9 @@ pub struct Hub {
     pub bookmarks: Bookmarks,
     history: History,
     pub downloads: Downloads,
-    /// Highlighted row in the Tabs section: a tab, or the New tab row after them.
-    tabs: ListCursor,
-    /// The tab list lives in the browser, so its length is refreshed each frame
-    /// the Hub is shown.
-    tab_count: usize,
-    /// Columns the Tabs section is laid out in, recorded by the renderer each
-    /// frame; one for a list.
-    tab_cols: usize,
+    /// The tabs screen; the tabs live in the browser, so their spaces are
+    /// refreshed each frame the overlay is shown.
+    pub tabs: TabList,
 }
 
 impl Hub {
@@ -81,25 +77,28 @@ impl Hub {
         Self {
             visible: false,
             screen: Screen::Hub,
-            section: Section::Tabs,
+            section: Section::History,
             bookmarks: Bookmarks::load(),
             history: History::load(history_cfg),
             downloads: Downloads::load(downloads_cfg, user_agent),
-            tabs: ListCursor::with_action(),
-            tab_count: 0,
-            tab_cols: 1,
+            tabs: TabList::new(),
         }
     }
 
-    /// Show the Hub, resetting every section's highlight to the top, but Tabs'
-    /// to the tab at `active_tab` of `tab_count`.
-    pub fn open(&mut self, active_tab: usize, tab_count: usize) {
+    /// Show the Hub, resetting every section's highlight to the top.
+    pub fn open(&mut self) {
         self.visible = true;
         self.screen = Screen::Hub;
         self.history.reset();
         self.downloads.reset();
-        self.tabs.select(active_tab, tab_count);
-        self.tab_count = tab_count;
+    }
+
+    /// Show the tabs on the space of the tab at `tab`, among tabs in `spaces`,
+    /// the highlight on it.
+    pub fn open_tabs(&mut self, tab: usize, spaces: Vec<SpaceId>) {
+        self.visible = true;
+        self.screen = Screen::Tabs;
+        self.tabs.show_tab(tab, spaces);
     }
 
     /// Show the bookmarks by the filter last shown, the highlight at the top.
@@ -131,7 +130,7 @@ impl Hub {
         self.section
     }
 
-    /// The Hub's section on screen; `None` while the bookmarks show.
+    /// The Hub's section on screen; `None` on another screen.
     fn shown_section(&self) -> Option<Section> {
         (self.screen == Screen::Hub).then_some(self.section)
     }
@@ -145,7 +144,7 @@ impl Hub {
     }
 
     /// Switch the active section by `delta`, past either end to the other: the
-    /// Hub's, or the bookmarks' filter.
+    /// Hub's, the bookmarks' filter or the tabs' space.
     pub fn switch_section(&mut self, delta: i32) {
         match self.screen {
             Screen::Hub => {
@@ -153,6 +152,7 @@ impl Hub {
                 self.section = Section::ALL[i];
             }
             Screen::Bookmarks => self.bookmarks.step_filter(delta),
+            Screen::Tabs => self.tabs.step(delta),
         }
     }
 
@@ -167,7 +167,6 @@ impl Hub {
         match self.shown_section()? {
             Section::History => (!self.history.entries().is_empty()).then_some(Ask::ClearHistory),
             Section::Downloads => self.downloads.has_finished().then_some(Ask::ClearDownloads),
-            Section::Tabs => None,
         }
     }
 
@@ -175,8 +174,7 @@ impl Hub {
     /// section, and down a list's rows.
     pub fn nav(&mut self, dx: i32, dy: i32) {
         if self.tab_grid() {
-            let at = tab_grid_step(self.tab_selected(), dx, dy, self.tab_cols, self.tab_count);
-            self.tabs.select(at, self.tab_count);
+            self.tabs.grid_step(dx, dy);
         } else if dx != 0 {
             self.switch_section(dx);
         } else if dy != 0 {
@@ -184,47 +182,43 @@ impl Hub {
         }
     }
 
-    /// Record the Tabs section's column count from the renderer.
-    pub fn set_tab_cols(&mut self, cols: usize) {
-        self.tab_cols = cols.max(1);
-    }
-
-    /// Whether the Tabs section shows, laid out in columns, where Left/Right
-    /// move across them.
+    /// Whether the tabs show, laid out in columns, where Left/Right move
+    /// across them.
     pub fn tab_grid(&self) -> bool {
-        self.shown_section() == Some(Section::Tabs) && self.tab_cols > 1
+        self.screen == Screen::Tabs && self.tabs.grid()
     }
 
     /// Move the active section's selection by `dy` rows.
     pub fn move_sel(&mut self, dy: i32) {
-        match self.shown_section() {
-            None => self.bookmarks.move_sel(dy),
-            Some(Section::History) => self.history.move_sel(dy),
-            Some(Section::Downloads) => self.downloads.move_sel(dy),
-            Some(Section::Tabs) => self.tabs.move_sel(dy, self.tab_count),
+        match self.screen {
+            Screen::Bookmarks => self.bookmarks.move_sel(dy),
+            Screen::Tabs => self.tabs.move_sel(dy),
+            Screen::Hub => match self.section {
+                Section::History => self.history.move_sel(dy),
+                Section::Downloads => self.downloads.move_sel(dy),
+            },
         }
     }
 
     /// Put the active section's highlight on row `index`, counted as
     /// [`Self::move_sel`] does.
     pub fn select(&mut self, index: usize) {
-        match self.shown_section() {
-            None => self.bookmarks.select(index),
-            Some(Section::History) => self.history.select(index),
-            Some(Section::Downloads) => self.downloads.select(index),
-            Some(Section::Tabs) => self.tabs.select(index, self.tab_count),
+        match self.screen {
+            Screen::Bookmarks => self.bookmarks.select(index),
+            Screen::Tabs => self.tabs.select(index),
+            Screen::Hub => match self.section {
+                Section::History => self.history.select(index),
+                Section::Downloads => self.downloads.select(index),
+            },
         }
     }
 
-    /// Highlighted row in the Tabs section: the tabs at `0..tab_count`, then
-    /// the New tab row.
-    pub fn tab_selected(&self) -> usize {
-        self.tabs.selected(self.tab_count)
-    }
-
-    /// The tab the Tabs section's highlight is on; `None` on the New tab row.
+    /// The tab highlighted on the tabs screen; `None` elsewhere and on its
+    /// new-tab row.
     pub fn selected_tab(&self) -> Option<usize> {
-        self.tabs.entry_index()
+        (self.screen == Screen::Tabs)
+            .then(|| self.tabs.selected_tab())
+            .flatten()
     }
 
     /// Whether the active section's leading clear row is highlighted — History's
@@ -234,44 +228,36 @@ impl Hub {
         match self.shown_section() {
             Some(Section::History) => self.history.clear_selected(),
             Some(Section::Downloads) => self.downloads.clear_selected(),
-            Some(Section::Tabs) | None => false,
+            None => false,
         }
-    }
-
-    /// Refresh the known tab count (the tab list lives in the browser), keeping the
-    /// Tabs selection in range, on a tab or on the New tab row as it was. Called
-    /// each frame the Hub is shown.
-    pub fn set_tab_count(&mut self, count: usize) {
-        self.tabs.clamp(count);
-        self.tab_count = count;
     }
 
     /// URL of the highlighted History entry, if any.
     pub fn selected_url(&self) -> Option<String> {
         match self.shown_section() {
             Some(Section::History) => self.history.selected_url(),
-            Some(Section::Downloads | Section::Tabs) | None => None,
+            Some(Section::Downloads) | None => None,
         }
     }
 
     /// Remove the highlighted entry in the active section (Downloads: cancels the
-    /// entry instead while it's still in flight). A no-op for Tabs and the
+    /// entry instead while it's still in flight). A no-op for the tabs and the
     /// bookmarks, whose removal the caller owns.
     pub fn remove_selected(&mut self) {
         match self.shown_section() {
             Some(Section::History) => self.history.remove_selected(),
             Some(Section::Downloads) => self.downloads.remove_selected(),
-            Some(Section::Tabs) | None => {}
+            None => {}
         }
     }
 
-    /// Remove the entry at `index` in the active section; Tabs and the
+    /// Remove the entry at `index` in the active section; the tabs and the
     /// bookmarks as for [`Self::remove_selected`].
     pub fn remove_at(&mut self, index: usize) {
         match self.shown_section() {
             Some(Section::History) => self.history.remove(index),
             Some(Section::Downloads) => self.downloads.remove(index),
-            Some(Section::Tabs) | None => {}
+            None => {}
         }
     }
 
@@ -284,7 +270,6 @@ impl Hub {
                 page_icons::prune(&self.icon_hosts(false));
             }
             Section::Downloads => self.downloads.clear_finished(),
-            Section::Tabs => {}
         }
     }
 
@@ -318,38 +303,5 @@ impl Hub {
     /// Whether `url` is a saved bookmark (drives the toolbar bookmark icon).
     pub fn is_bookmarked(&self, url: &str) -> bool {
         self.bookmarks.contains(url)
-    }
-}
-
-/// Step the Tabs highlight by `dx`, `dy` over `tabs` in `cols` columns and the
-/// New tab row under them (index `tabs`): Down from a card with none under it
-/// and Up from the top row reach the row, which Up leaves for the last card and
-/// Down for the first; a sideways step off the grid stays put.
-fn tab_grid_step(selected: usize, dx: i32, dy: i32, cols: usize, tabs: usize) -> usize {
-    match selected < tabs {
-        false if dy < 0 => tabs.saturating_sub(1),
-        false if dy > 0 => 0,
-        false => selected,
-        true if dy > 0 && selected + cols >= tabs => tabs,
-        true if dy < 0 && selected < cols => tabs,
-        true => crate::data::list::grid_step(selected, dx, dy, cols, tabs),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_tab_grid_wraps_through_the_new_tab_row() {
-        let (cols, tabs) = (3, 5);
-        let step = |at, dx, dy| tab_grid_step(at, dx, dy, cols, tabs);
-        assert_eq!((step(5, 0, -1), step(5, 0, 1)), (4, 0));
-        assert_eq!(step(5, 1, 0), 5);
-        assert_eq!((step(3, 0, 1), step(2, 0, 1)), (5, 5));
-        assert_eq!((step(0, 0, -1), step(2, 0, -1)), (5, 5));
-        assert_eq!((step(1, 0, 1), step(4, 0, -1)), (4, 1));
-        assert_eq!((step(0, 1, 0), step(4, 1, 0)), (1, 4));
-        assert_eq!(tab_grid_step(0, 0, -1, cols, 0), 0);
     }
 }

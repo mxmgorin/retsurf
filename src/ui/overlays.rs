@@ -5,7 +5,7 @@
 use super::{AppUi, OskField, settings};
 use crate::{
     app::command::{AppCommand, SettingsAction},
-    browser::{AppBrowser, PageValues},
+    browser::{AppBrowser, PageValues, SpaceId},
     config::{AppConfig, OskStyle, PadLayout},
     overlay::hints::{Hint, HintLabels},
     overlay::osk::{OskCommand, OskTarget, PadInput, Reading},
@@ -306,14 +306,22 @@ impl AppUi {
         }
     }
 
-    /// Open the Hub on the tab at `active_tab` of `tab_count`. It takes over the
-    /// stick and A, so the other user overlays close — input focus and draw order
-    /// can never disagree.
+    /// Open the Hub. It takes over the stick and A, so the other user overlays
+    /// close — input focus and draw order can never disagree.
     #[inline]
-    pub fn hub_open(&mut self, active_tab: usize, tab_count: usize) {
+    pub fn hub_open(&mut self) {
         self.osk.hide();
         self.hints.hide();
-        self.hub.open(active_tab, tab_count);
+        self.hub.open();
+    }
+
+    /// Open the tabs screen on the space of the tab at `tab`, among tabs in
+    /// `spaces`; it takes over as the Hub does.
+    #[inline]
+    pub fn tabs_open(&mut self, tab: usize, spaces: Vec<SpaceId>) {
+        self.osk.hide();
+        self.hints.hide();
+        self.hub.open_tabs(tab, spaces);
     }
 
     /// Open the bookmarks screen, which takes over as the Hub does.

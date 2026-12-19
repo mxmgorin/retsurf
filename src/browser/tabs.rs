@@ -24,7 +24,12 @@ impl AppBrowser {
         self.inner.active.get()
     }
 
-    /// A snapshot of the open tabs for the Hub's Tabs section.
+    /// Each open tab's space, in tab order.
+    pub fn tab_spaces(&self) -> Vec<SpaceId> {
+        self.inner.spaces()
+    }
+
+    /// A snapshot of the open tabs for the tab lists.
     pub fn tabs(&self) -> Vec<TabInfo> {
         let active = self.inner.active.get();
         let numbers = space_numbers(&self.inner.spaces());

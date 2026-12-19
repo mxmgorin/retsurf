@@ -1,7 +1,7 @@
 //! Rendering of the full-screen list overlay (state lives in
 //! [`crate::overlay::hub`]): the section bar with the close action over the
-//! shown screen's list, the Hub's Tabs / History / Downloads sections or the
-//! bookmarks by filter ([`super::bookmark_list`]).
+//! shown screen's list, the Hub's History / Downloads sections, the open tabs
+//! by space or the bookmarks by filter ([`super::bookmark_list`]).
 
 use super::clear_row::add_clear;
 use super::download_chip::Chip;
@@ -14,6 +14,7 @@ use super::list_rows::{
 };
 use super::mark::Mark;
 use super::panel::{self, ROW_GAP, ROW_H, ROW_RADIUS, SIDES, Tone, center_selected};
+use super::space_bar::add_space_bar;
 use super::tab_thumbs::TabThumbs;
 use super::theme::{self, ROW_FONT, palette, text_size};
 use super::toolbar::ICON;
@@ -24,6 +25,7 @@ use crate::data::clock;
 use crate::data::downloads::{State, format_progress, format_size};
 use crate::data::session::TabInfo;
 use crate::overlay::hub::{Hub, Screen, Section};
+use crate::overlay::space_bar::SpaceStop;
 use egui_phosphor::{bold, fill};
 use egui_sdl2::egui;
 
@@ -48,17 +50,22 @@ fn clear_row(
     }
 }
 
-/// The Tabs section's New tab row, pinned under the tabs at selection `index`:
-/// its glyph and label.
+/// The tabs screen's New tab row, pinned under the tabs at selection `index`:
+/// its glyph and label, which names a new space on the `+`.
 fn new_tab_row(
     ui: &mut egui::Ui,
     width: f32,
-    selected: bool,
+    hub: &Hub,
     index: usize,
     commands: &mut Vec<AppCommand>,
 ) {
+    let selected = hub.tabs.selected() == index;
+    let label = match hub.tabs.stop() {
+        SpaceStop::Space(_) => NEW_TAB,
+        SpaceStop::New => NEW_SPACE,
+    };
     let icon = panel::ActionIcon::Glyph(NEW_TAB_ICON);
-    let resp = panel::add_action(ui, width, selected, icon, NEW_TAB, Tone::Plain);
+    let resp = panel::add_action(ui, width, selected, icon, label, Tone::Plain);
     follow_pointer(&resp, &resp, selected, index, commands);
     if resp.clicked() {
         commands.push(AppCommand::Hub(HubAction::NewTab));
@@ -68,7 +75,6 @@ fn new_tab_row(
 /// A Hub section's icon, the same as the Quick Access row that opens it.
 pub(super) fn section_icon(section: Section) -> &'static str {
     match section {
-        Section::Tabs => bold::BROWSERS,
         Section::History => bold::CLOCK_COUNTER_CLOCKWISE,
         Section::Downloads => bold::DOWNLOAD_SIMPLE,
     }
@@ -79,7 +85,7 @@ pub(super) fn section_icon(section: Section) -> &'static str {
 pub(super) fn section_mark(downloads: Chip, section: Section) -> Option<Mark> {
     match section {
         Section::Downloads => (downloads != Chip::Hidden).then_some(Mark::Downloads(downloads)),
-        Section::Tabs | Section::History => None,
+        Section::History => None,
     }
 }
 
@@ -92,17 +98,21 @@ fn row_verbs(hub: &Hub, tabs: &[TabInfo]) -> RowVerbs {
         true => "unbookmark",
         false => "bookmark",
     };
-    if hub.screen() == Screen::Bookmarks {
-        return super::bookmark_list::row_verbs(&hub.bookmarks);
+    match hub.screen() {
+        Screen::Bookmarks => return super::bookmark_list::row_verbs(&hub.bookmarks),
+        Screen::Tabs => {
+            return match hub.selected_tab().and_then(|i| tabs.get(i)) {
+                Some(tab) => {
+                    let y = hub.can_toggle_bookmark(tab).then(|| bookmark(&tab.url));
+                    [Some("switch"), Some("close"), y]
+                }
+                None if hub.tabs.stop() == SpaceStop::New => [Some("new space"), None, None],
+                None => [Some("new tab"), None, None],
+            };
+        }
+        Screen::Hub => {}
     }
     match hub.section() {
-        Section::Tabs => match hub.selected_tab().and_then(|i| tabs.get(i)) {
-            Some(tab) => {
-                let y = hub.can_toggle_bookmark(tab).then(|| bookmark(&tab.url));
-                [Some("switch"), Some("close"), y]
-            }
-            None => [Some("new tab"), None, None],
-        },
         Section::History if hub.clear_selected() => [Some("clear"), None, None],
         Section::History => match hub.selected_url() {
             Some(url) => [Some("open"), Some("remove"), Some(bookmark(&url))],
@@ -176,6 +186,12 @@ pub(super) fn add_hub(
                 }
             }
             Screen::Bookmarks => super::bookmark_list::add_filter_bar(ui, room, hub, commands),
+            Screen::Tabs => {
+                let (count, shown) = (hub.tabs.count(), hub.tabs.stop());
+                if let Some(stop) = add_space_bar(ui, room, count, shown) {
+                    commands.push(AppCommand::Hub(HubAction::ShowSpace(stop)));
+                }
+            }
         }
         panel::divider(ui, ui.available_width());
         let foot = match button_hints {
@@ -187,11 +203,11 @@ pub(super) fn add_hub(
             (Screen::Bookmarks, ..) => {
                 super::bookmark_list::add_bookmarks(ui, screen, foot, hub, icons, commands)
             }
-            (Screen::Hub, Section::Tabs, TabLayout::List) => {
-                hub.set_tab_cols(1);
+            (Screen::Tabs, _, TabLayout::List) => {
+                hub.tabs.set_cols(1);
                 add_tabs_section(ui, screen, foot, hub, tabs, icons, commands);
             }
-            (Screen::Hub, Section::Tabs, TabLayout::Grid) => {
+            (Screen::Tabs, _, TabLayout::Grid) => {
                 add_tab_grid(ui, screen, foot, hub, view, commands)
             }
             (Screen::Hub, Section::History, _) => {
@@ -220,6 +236,7 @@ pub(super) fn add_hub(
             let section = match hub.screen() {
                 Screen::Hub => "section",
                 Screen::Bookmarks => "filter",
+                Screen::Tabs => "space",
             };
             hints.push((sections, section));
             hints.push((&back, "back"));
@@ -234,11 +251,14 @@ pub(super) fn add_hub(
 /// The label of the row that opens a new tab.
 const NEW_TAB: &str = "New tab";
 
+/// The label of the row that opens a tab in a new space.
+const NEW_SPACE: &str = "New space";
+
 /// The icon of what opens a new tab.
 pub(super) const NEW_TAB_ICON: &str = bold::PLUS;
 
-/// Tabs section: the open tabs (indices `0..tabs.len()`), each with a bookmark
-/// toggle and a close button, over the pinned New tab row.
+/// The shown space's tabs, each with a bookmark toggle and a close button,
+/// over the pinned New tab row.
 fn add_tabs_section(
     ui: &mut egui::Ui,
     screen: egui::Rect,
@@ -249,12 +269,14 @@ fn add_tabs_section(
     commands: &mut Vec<AppCommand>,
 ) {
     let dim = palette().dim;
-    let selected = hub.tab_selected();
+    let selected = hub.tabs.selected();
+    let shown = hub.tabs.shown_tabs();
     let full_w = screen.width() - SIDES;
     add_list(ui, screen, foot, Some(Pinned::Below), |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
-        for (i, tab) in tabs.iter().enumerate() {
-            let sel = selected == i;
+        let rows = shown.iter().filter_map(|&i| Some((i, tabs.get(i)?)));
+        for (place, (i, tab)) in rows.enumerate() {
+            let sel = selected == place;
             let resp = two_line_row(ui, full_w, sel);
             let icon = tab_icon(icons, tab);
             let home = tab.url == HOME_URL;
@@ -306,10 +328,10 @@ fn add_tabs_section(
             if delete_button(ui, action_slot(resp.rect, 0), sel, dim).clicked() {
                 commands.push(AppCommand::Hub(HubAction::CloseTab(i)));
             }
-            follow_pointer(&resp, &resp, sel, i, commands);
+            follow_pointer(&resp, &resp, sel, place, commands);
         }
     });
-    new_tab_row(ui, full_w, selected == tabs.len(), tabs.len(), commands);
+    new_tab_row(ui, full_w, hub, shown.len(), commands);
 }
 
 /// Narrowest a tab card gets before the grid drops a column.
@@ -337,8 +359,8 @@ const PICTURE_CORNERS: egui::CornerRadius = egui::CornerRadius {
     se: CARD_CORNER,
 };
 
-/// Tabs section as a grid of cards over the New tab row (selection index after
-/// the cards): the open tabs, each with a picture of its page and a close button.
+/// The shown space's tabs as a grid of cards over the New tab row (selection
+/// index after the cards), each with a picture of its page and a close button.
 fn add_tab_grid(
     ui: &mut egui::Ui,
     screen: egui::Rect,
@@ -351,7 +373,7 @@ fn add_tab_grid(
     let cols = ((full_w + CARD_GAP) / (CARD_MIN_W + CARD_GAP))
         .floor()
         .max(1.0) as usize;
-    hub.set_tab_cols(cols);
+    hub.tabs.set_cols(cols);
     let card_w = (full_w - (cols - 1) as f32 * CARD_GAP) / cols as f32;
     // The pictures' shape, else the screen's, which the page's is near.
     let aspect = view
@@ -362,32 +384,52 @@ fn add_tab_grid(
             thumb.height as f32 / thumb.width as f32
         });
     let size = egui::vec2(card_w, ROW_H + (card_w * aspect).round());
-    let selected = hub.tab_selected();
-    let count = view.tabs.len();
+    let selected = hub.tabs.selected();
+    let shown: Vec<(usize, &TabInfo)> = (hub.tabs.shown_tabs().into_iter())
+        .filter_map(|i| Some((i, view.tabs.get(i)?)))
+        .collect();
     add_list(ui, screen, foot, Some(Pinned::Below), |ui| {
         ui.spacing_mut().item_spacing = egui::vec2(CARD_GAP, CARD_GAP);
-        for row in 0..count.div_ceil(cols) {
+        for (row, cards) in shown.chunks(cols).enumerate() {
             ui.horizontal(|ui| {
-                for i in row * cols..count.min((row + 1) * cols) {
-                    let tab = (i, &view.tabs[i]);
-                    add_tab_card(ui, size, tab, i == selected, view, commands);
+                for (col, &tab) in cards.iter().enumerate() {
+                    let place = row * cols + col;
+                    let card = Card {
+                        tab,
+                        place,
+                        selected: place == selected,
+                    };
+                    add_tab_card(ui, size, card, view, commands);
                 }
             });
         }
     });
-    new_tab_row(ui, full_w, selected == count, count, commands);
+    new_tab_row(ui, full_w, hub, shown.len(), commands);
 }
 
-/// One card of the tab grid: a header with `tab`'s icon, title and close
+/// A tab's card in the grid.
+struct Card<'a> {
+    /// The tab, by its index among all.
+    tab: (usize, &'a TabInfo),
+    /// Its place among the shown space's tabs, where the highlight counts it.
+    place: usize,
+    selected: bool,
+}
+
+/// One card of the tab grid: a header with its tab's icon, title and close
 /// button over its picture.
 fn add_tab_card(
     ui: &mut egui::Ui,
     size: egui::Vec2,
-    (i, tab): (usize, &TabInfo),
-    selected: bool,
+    card: Card,
     view: &HubView,
     commands: &mut Vec<AppCommand>,
 ) {
+    let Card {
+        tab: (i, tab),
+        place,
+        selected,
+    } = card;
     let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
     let (head, picture) = rect.split_top_bottom_at_y(rect.top() + ROW_H);
     let head_fill = match selected {
@@ -417,7 +459,7 @@ fn add_tab_card(
     if selected {
         center_selected(&resp);
     }
-    follow_pointer(&resp, &resp, selected, i, commands);
+    follow_pointer(&resp, &resp, selected, place, commands);
     if resp.clicked() {
         commands.push(AppCommand::Hub(HubAction::OpenTab(i)));
     }

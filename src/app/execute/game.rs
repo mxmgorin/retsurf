@@ -19,7 +19,7 @@ use crate::overlay::game::map_edit::{
     self, CaptureFor, DIRECTIONS, Device, EditPress, Kind, LayerName, LayerRow, Modifier,
     NEW_LAYER_NAME, Row, Slot, Tail, Take, UNBOUND,
 };
-use crate::overlay::hub::Section;
+use crate::overlay::hub::{Screen, Section};
 use crate::overlay::osk::OskCommand;
 use crate::overlay::settings::{self, Settings, SettingsSection};
 use inputbind::Pad;
@@ -42,6 +42,12 @@ impl App {
     fn show_bookmarks(&mut self) {
         self.ui.drawers.close();
         self.ui.bookmarks_open();
+    }
+
+    /// Close the drawer for the tabs screen.
+    fn show_tabs(&mut self) {
+        self.ui.drawers.close();
+        self.open_tabs();
     }
 
     /// Close the drawer back to the page, asking to reload what it changed.
@@ -228,10 +234,14 @@ impl App {
         self.browser.open_tab_in(&home, space);
     }
 
-    /// Lay Quick Tabs out again on the tab shown, while it is up.
-    pub(in crate::app) fn refresh_quick_tabs(&mut self) {
+    /// Bring Quick Tabs or the tabs screen, while up, onto the tab shown.
+    pub(in crate::app) fn follow_shown_tab(&mut self) {
         if self.ui.drawers.visible && self.ui.drawers.drawer() == Drawer::QuickTabs {
             self.open_drawer(Drawer::QuickTabs);
+        }
+        if self.ui.hub.visible && self.ui.hub.screen() == Screen::Tabs {
+            let (tab, spaces) = (self.browser.active_tab(), self.browser.tab_spaces());
+            self.ui.hub.tabs.show_tab(tab, spaces);
         }
     }
 
@@ -362,7 +372,7 @@ impl App {
             }
             Entry::List(section) => self.open_list(section),
             Entry::Bookmarks => self.show_bookmarks(),
-            Entry::AllTabs => self.open_list(Section::Tabs),
+            Entry::Tabs | Entry::AllTabs => self.show_tabs(),
             Entry::Quit => self.ui.confirm.open(Ask::Quit),
             Entry::Settings => {
                 self.ui.drawers.close();

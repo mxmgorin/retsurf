@@ -205,6 +205,8 @@ pub enum Entry {
     List(Section),
     /// Open the bookmarks.
     Bookmarks,
+    /// Open the tabs screen.
+    Tabs,
     /// The input map Game Mode runs.
     InputMap,
     /// Summon the on-screen keyboard; it types into the page.
@@ -231,7 +233,7 @@ pub enum Entry {
     Tab(usize),
     /// Open a tab on Home.
     NewTab,
-    /// Show every open tab in the Hub.
+    /// Open the tabs screen, from a foot button with no label.
     AllTabs,
     /// Open a tab in a new space past the last; the section bar's `+` shows it.
     NewSpace,
@@ -286,7 +288,7 @@ const ACCESS_GAME: Layout = &[&[
 const ACCESS_HOME: Layout = &[&[Slot::QuickRows(Modes::Home), Slot::Row(Entry::Leave)]];
 
 const ACCESS_HUB: Layout = &[&[
-    Slot::Row(Entry::List(Section::Tabs)),
+    Slot::Row(Entry::Tabs),
     Slot::Row(Entry::Bookmarks),
     Slot::Row(Entry::List(Section::History)),
     Slot::Row(Entry::List(Section::Downloads)),
@@ -317,6 +319,7 @@ impl Entry {
             Entry::Run(action) => action.label(),
             Entry::List(section) => section.label(),
             Entry::Bookmarks => "Bookmarks",
+            Entry::Tabs => "Tabs",
             Entry::InputMap => "Input map",
             // Not "Keyboard": a map has a `[keyboard]` table of physical keys.
             Entry::Osk => "On-screen keyboard",
@@ -346,7 +349,7 @@ impl Entry {
     pub fn opens(self) -> bool {
         matches!(
             self,
-            Entry::InputMap | Entry::List(_) | Entry::Bookmarks | Entry::Settings
+            Entry::InputMap | Entry::List(_) | Entry::Bookmarks | Entry::Tabs | Entry::Settings
         )
     }
 
@@ -387,7 +390,7 @@ impl Entry {
         match self {
             Entry::Run(Action::Home) => page,
             // The Hub would leave the game.
-            Entry::List(_) | Entry::Bookmarks | Entry::AllTabs => !game,
+            Entry::List(_) | Entry::Bookmarks | Entry::Tabs | Entry::AllTabs => !game,
             // Leaving the game's page would leave the game.
             Entry::Back | Entry::Forward => page,
             Entry::Enter | Entry::Run(Action::Reader) => page,

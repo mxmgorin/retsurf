@@ -82,14 +82,14 @@ impl App {
             InputCommand::CycleTab(delta) => {
                 if !self.ui.prompt.visible() && self.switches_tabs(focus) {
                     self.browser.cycle_tab(delta);
-                    self.refresh_quick_tabs();
+                    self.follow_shown_tab();
                 }
                 return;
             }
             InputCommand::CycleSpace(delta) => {
                 if !self.ui.prompt.visible() && self.switches_tabs(focus) {
                     self.browser.cycle_space(delta);
-                    self.refresh_quick_tabs();
+                    self.follow_shown_tab();
                 }
                 return;
             }

@@ -189,7 +189,7 @@ struct ToolbarLayout {
 struct FrameInputs {
     /// Page-zoom chip percentage (`None` at the default zoom).
     zoom_pct: Option<u16>,
-    /// Tab snapshots for the Hub's Tabs section (empty unless the Hub is open).
+    /// Tab snapshots for the tabs screen and Quick Tabs (empty unless either is open).
     tab_infos: Vec<TabInfo>,
     osk_field: OskField,
     /// Where the OSK's caret sits, mirrored into each `TextEdit`.
@@ -216,7 +216,7 @@ fn page_icon_wants<'a>(
             (Screen::Bookmarks, _) => {
                 wanted.extend(hub.bookmarks.all().iter().map(|b| (b.url.as_str(), None)))
             }
-            (Screen::Hub, Section::Tabs) => {
+            (Screen::Tabs, _) => {
                 wanted.extend(tabs.iter().map(|t| (t.url.as_str(), t.favicon.as_ref())))
             }
             (Screen::Hub, Section::History) => wanted.extend(
@@ -686,7 +686,7 @@ impl AppUi {
     fn frame_snapshot(&mut self, browser: &mut AppBrowser) -> FrameInputs {
         let zoom_pct = browser.zoom_chip();
         let tab_infos = if self.hub.visible || self.drawers.visible {
-            self.hub.set_tab_count(browser.tab_count());
+            self.hub.tabs.set_spaces(browser.tab_spaces());
             browser.tabs()
         } else {
             Vec::new()
@@ -1068,7 +1068,7 @@ impl AppUi {
                 let wanted = page_icon_wants(&self.hub, self.home_active, drawer, &tab_infos);
                 self.page_icons.sync(ctx, wanted);
                 let tab_grid = self.hub.visible
-                    && self.hub.section() == Section::Tabs
+                    && self.hub.screen() == Screen::Tabs
                     && self.tab_layout == TabLayout::Grid;
                 let thumbs = tab_infos.iter().filter(|_| tab_grid);
                 self.tab_thumbs

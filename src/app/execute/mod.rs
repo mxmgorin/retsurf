@@ -132,13 +132,14 @@ impl App {
             HubAction::ToggleBookmark(url) => self.toggle_bookmark(url),
             HubAction::RemoveAt(index) => match self.ui.hub.screen() {
                 Screen::Bookmarks => self.remove_bookmark(*index),
-                Screen::Hub => self.ui.hub.remove_at(*index),
+                Screen::Hub | Screen::Tabs => self.ui.hub.remove_at(*index),
             },
             HubAction::OpenTab(index) => self.open_tab_at(*index),
             HubAction::CloseTab(index) => self.close_tab_at(*index),
+            HubAction::ShowSpace(stop) => self.ui.hub.tabs.show(*stop),
             HubAction::NewTab => match self.quick_tabs_active() {
                 true => self.new_tab_from_drawer(),
-                false => self.new_tab(),
+                false => self.hub_new_tab(),
             },
         }
     }
@@ -214,22 +215,27 @@ impl App {
     /// Open the Hub on the shown tab, taking its picture for the tab grid
     /// first.
     pub(super) fn open_hub(&mut self) {
-        self.browser.capture_thumbnail();
-        self.ui
-            .hub_open(self.browser.active_tab(), self.browser.tab_count());
+        self.ui.hub_open();
     }
 
-    /// The browser tab the Tabs section's highlight points at, or `None` on the
-    /// New tab row.
+    /// Open the tabs screen on the shown tab's space.
+    pub(super) fn open_tabs(&mut self) {
+        self.browser.capture_thumbnail();
+        let (tab, spaces) = (self.browser.active_tab(), self.browser.tab_spaces());
+        self.ui.tabs_open(tab, spaces);
+    }
+
+    /// The browser tab the tabs screen's highlight points at, or `None` on its
+    /// New tab row and other screens.
     fn selected_tab_index(&self) -> Option<usize> {
         self.ui.hub.selected_tab()
     }
 
-    /// Close the tab highlighted in Quick Tabs or the Hub's Tabs, as X there
+    /// Close the tab highlighted in Quick Tabs or on the tabs screen, as X there
     /// does; elsewhere the shown one.
     fn close_tab(&mut self, out: &mut Vec<AppCommand>) {
         let (drawers, hub) = (&self.ui.drawers, &self.ui.hub);
-        let hub_tabs = hub.screen() == Screen::Hub && hub.section() == Section::Tabs;
+        let hub_tabs = hub.screen() == Screen::Tabs;
         if self.quick_tabs_active() {
             if matches!(drawers.row(), Entry::Tab(_)) {
                 out.push(AppCommand::Drawer(DrawerAction::Remove));
@@ -265,8 +271,21 @@ impl App {
     /// the torn-down document frees.
     pub(super) fn close_tab_at(&mut self, index: usize) {
         self.browser.close_tab(index, &self.config.home.page);
-        self.ui.hub.set_tab_count(self.browser.tab_count());
+        self.ui.hub.tabs.set_spaces(self.browser.tab_spaces());
         self.heap_trim.schedule();
+    }
+
+    /// Open a new tab on Home and close the overlay: on the tabs screen in
+    /// the space shown, or on its `+` in a new one.
+    fn hub_new_tab(&mut self) {
+        if !self.ui.hub.visible || self.ui.hub.screen() != Screen::Tabs {
+            self.new_tab();
+            return;
+        }
+        let space = self.ui.hub.tabs.new_tab_space();
+        let home = self.config.home.page.clone();
+        self.browser.open_tab_in(&home, space);
+        self.ui.hub.close();
     }
 
     /// Open a new tab at the home page and close the Hub.
@@ -362,10 +381,10 @@ impl App {
             if let Some(at) = self.ui.hub.bookmarks.selected_index() {
                 self.open_bookmark(at, out);
             }
-        } else if self.ui.hub.section() == Section::Tabs {
+        } else if self.ui.hub.screen() == Screen::Tabs {
             match self.selected_tab_index() {
                 Some(index) => self.open_tab_at(index),
-                None => self.new_tab(),
+                None => self.hub_new_tab(),
             }
         } else if self.ui.hub.clear_selected() {
             self.ask_clear();
@@ -385,43 +404,46 @@ impl App {
     /// Delete the highlighted Hub entry (the **X** button / Delete). In Tabs this
     /// closes the tab; in the URL sections it removes the bookmark / history entry.
     pub(super) fn delete_hub_selection(&mut self) {
-        if self.ui.hub.screen() == Screen::Bookmarks {
-            if let Some(index) = self.ui.hub.bookmarks.selected_index() {
-                self.remove_bookmark(index);
+        match self.ui.hub.screen() {
+            Screen::Bookmarks => {
+                if let Some(index) = self.ui.hub.bookmarks.selected_index() {
+                    self.remove_bookmark(index);
+                }
             }
-            return;
-        }
-        match self.ui.hub.section() {
-            Section::Tabs => {
+            Screen::Tabs => {
                 if let Some(index) = self.selected_tab_index() {
                     self.close_tab_at(index);
                 }
             }
-            Section::History | Section::Downloads => self.ui.hub.remove_selected(),
+            Screen::Hub => self.ui.hub.remove_selected(),
         }
     }
 
     /// The selected entry's second action: bookmark it in History or Tabs,
     /// fetch a failed download again, or open a bookmark's options.
     pub(super) fn hub_y_action(&mut self) {
-        if self.ui.hub.screen() == Screen::Bookmarks {
-            if let Some(at) = self.ui.hub.bookmarks.selected_index() {
-                self.open_bookmark_options(at);
-            }
-            return;
-        }
-        match self.ui.hub.section() {
-            Section::History => {
-                if let Some(url) = self.ui.hub.selected_url() {
-                    self.toggle_bookmark(&url);
+        match self.ui.hub.screen() {
+            Screen::Bookmarks => {
+                if let Some(at) = self.ui.hub.bookmarks.selected_index() {
+                    self.open_bookmark_options(at);
                 }
+                return;
             }
-            Section::Tabs => {
+            Screen::Tabs => {
                 let tab = self
                     .selected_tab_index()
                     .and_then(|index| self.browser.tabs().into_iter().nth(index));
                 if let Some(tab) = tab.filter(|tab| self.ui.hub.can_toggle_bookmark(tab)) {
                     self.toggle_bookmark(&tab.url);
+                }
+                return;
+            }
+            Screen::Hub => {}
+        }
+        match self.ui.hub.section() {
+            Section::History => {
+                if let Some(url) = self.ui.hub.selected_url() {
+                    self.toggle_bookmark(&url);
                 }
             }
             Section::Downloads => {
