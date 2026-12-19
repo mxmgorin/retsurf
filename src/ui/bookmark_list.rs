@@ -3,6 +3,7 @@
 //! the filter admits, in the Hub's rows.
 
 use super::favicon::PageIcons;
+use super::home::launch_glyph;
 use super::hub::RowVerbs;
 use super::labels;
 use super::list_rows::{
@@ -14,6 +15,7 @@ use super::theme::{self, palette};
 use crate::app::command::{AppCommand, HubAction};
 use crate::data::bookmarks::{Bookmarks, Filter, Launch};
 use crate::overlay::hub::Hub;
+use egui_phosphor::bold;
 use egui_sdl2::egui;
 
 /// The filters offered, as the screen's section bar.
@@ -26,11 +28,10 @@ pub(super) fn add_filter_bar(
     let bookmarks = &hub.bookmarks;
     let filters = bookmarks.filters();
     let labels: Vec<String> = filters.iter().map(Filter::label).collect();
-    let items: Vec<BarItem> = labels
-        .iter()
-        .map(|label| BarItem {
+    let items: Vec<BarItem> = (filters.iter().zip(&labels))
+        .map(|(filter, label)| BarItem {
             label,
-            icon: None,
+            icon: Some(filter_glyph(filter)),
             mark: None,
         })
         .collect();
@@ -42,6 +43,15 @@ pub(super) fn add_filter_bar(
         commands.push(AppCommand::Hub(HubAction::FilterBookmarks(
             filters[at].clone(),
         )));
+    }
+}
+
+/// A filter's glyph on a section bar.
+pub(super) fn filter_glyph(filter: &Filter) -> &'static str {
+    match filter {
+        Filter::All => bold::SQUARES_FOUR,
+        Filter::Launch(launch) => launch_glyph(*launch).0,
+        Filter::Tag(_) => bold::HASH,
     }
 }
 

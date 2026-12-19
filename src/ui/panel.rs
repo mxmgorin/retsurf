@@ -730,8 +730,8 @@ const SECTION_GLYPH: f32 = 18.0;
 /// One button of a [`section_bar_of`].
 pub(super) struct BarItem<'a> {
     pub label: &'a str,
-    /// Its glyph; an item without one keeps its label where the bar is short of
-    /// room.
+    /// Its glyph; an item without one, or with one another item shares, keeps
+    /// its label where the bar is short of room.
     pub icon: Option<&'static str>,
     /// Painted in place of the glyph.
     pub mark: Option<Mark>,
@@ -812,10 +812,15 @@ pub(super) fn section_bar_of(
         BarRoom::Spread(stretch) => stretch.span(),
     };
     let fits = wanted <= width;
-    let labelled = |at: usize| {
-        let item = &items[at];
-        !item.label.is_empty() && (fits || at == active || !item.has_glyph())
+    let keeps_label = |at: usize| {
+        let icon = items[at].icon;
+        let sharing = items
+            .iter()
+            .filter(|item| icon.is_some() && item.icon == icon);
+        !items[at].has_glyph() || sharing.count() > 1
     };
+    let labelled =
+        |at: usize| !items[at].label.is_empty() && (fits || at == active || keeps_label(at));
     // The active item lit, its glyph filled in the accent; the others muted.
     let words = |text: String, on: bool| {
         let color = match on {
@@ -880,12 +885,12 @@ pub(super) fn section_bar_of(
         BarRoom::Left(_) => {
             let mut x = 0.0;
             let mut spans = Vec::new();
-            for (at, item) in items.iter().enumerate() {
-                let least = match (fits || !item.has_glyph(), at == active) {
+            for (at, label_w) in label_ws.iter().enumerate() {
+                let least = match (fits || keeps_label(at), at == active) {
                     (true, _) => ICON_SECTION_W,
                     // As much room either side of the active label as of
                     // the icons beside it.
-                    (false, true) => ICON_SECTION_W + label_ws[at],
+                    (false, true) => ICON_SECTION_W + label_w,
                     (false, false) => ICON_SECTION_W,
                 };
                 let w = least.max(content(at) + 2.0 * padding);
