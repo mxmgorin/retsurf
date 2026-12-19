@@ -29,6 +29,7 @@ mod prompt;
 mod scale;
 mod search_picker;
 mod settings;
+mod space_bar;
 mod svg;
 mod tab_thumbs;
 pub mod theme;

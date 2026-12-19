@@ -483,11 +483,6 @@ pub struct Held {
     pub space: SpaceId,
 }
 
-/// A space's name: its number, counted from 1.
-pub fn space_label(number: usize) -> String {
-    (number + 1).to_string()
-}
-
 /// A section's runs of entries; no section on a drawer without them.
 type Listing = (Option<DrawerSection>, Vec<Vec<Entry>>);
 

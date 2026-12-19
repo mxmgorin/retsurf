@@ -7,9 +7,10 @@ use crate::config::FaceLabels;
 use crate::data::session::TabInfo;
 use crate::event::bindings::Action;
 use crate::overlay::drawer::{
-    AccessSection, Drawer, DrawerSection, Drawers, Entry, OptionsRow, Row, space_label,
+    AccessSection, Drawer, DrawerSection, Drawers, Entry, OptionsRow, Row,
 };
 use crate::overlay::settings::Settings;
+use crate::overlay::space_bar::SpaceStop;
 use crate::ui::download_chip::Chip;
 use crate::ui::favicon::PageIcons;
 use crate::ui::hub;
@@ -20,6 +21,7 @@ use crate::ui::panel::{
     self, ActionIcon, BarItem, DIVIDER_H, EPSILON, Lead, ROW_GAP, ROW_H, ROW_RADIUS, RowIcon, Tone,
     Trail, center_selected,
 };
+use crate::ui::space_bar::add_space_bar;
 use crate::ui::theme::{self, ROW_FONT, palette, text_size};
 use egui_phosphor::{bold, fill};
 use egui_sdl2::egui;
@@ -275,44 +277,63 @@ fn add_rows(
 }
 
 /// The drawer's section bar: Quick Access's sections, or Quick Tabs' spaces
-/// by number and the `+` that makes the next.
+/// and the `+` that makes the next.
 fn add_section_bar(
     ui: &mut egui::Ui,
     room: panel::BarRoom,
     panel: &Drawers,
     commands: &mut Vec<AppCommand>,
 ) {
-    let sections: Vec<DrawerSection> = panel.bar().collect();
-    let labels: Vec<String> = sections
-        .iter()
-        .map(|&section| match section {
-            DrawerSection::Access(section) => section.label().to_string(),
-            DrawerSection::Space(number) => space_label(number),
-            DrawerSection::NewSpace => String::new(),
-        })
-        .collect();
+    let clicked = match panel.drawer() {
+        Drawer::QuickAccess => add_access_bar(ui, room, panel),
+        Drawer::QuickTabs => add_spaces(ui, room, panel),
+    };
+    if let Some(section) = clicked {
+        commands.push(AppCommand::Drawer(DrawerAction::Section(section)));
+        // Its section shows nothing more to click.
+        if section == DrawerSection::NewSpace {
+            commands.push(AppCommand::Drawer(DrawerAction::Activate));
+        }
+    }
+}
+
+/// Quick Access's sections by icon and label; returns the one clicked.
+fn add_access_bar(
+    ui: &mut egui::Ui,
+    room: panel::BarRoom,
+    panel: &Drawers,
+) -> Option<DrawerSection> {
+    let access = |section| match section {
+        DrawerSection::Access(section) => Some(section),
+        DrawerSection::Space(_) | DrawerSection::NewSpace => None,
+    };
+    let sections: Vec<AccessSection> = panel.bar().filter_map(access).collect();
     let items: Vec<BarItem> = sections
         .iter()
-        .zip(&labels)
-        .map(|(&section, label)| BarItem {
-            label,
-            icon: match section {
-                DrawerSection::Access(section) => Some(section_glyph(section)),
-                DrawerSection::Space(_) => None,
-                DrawerSection::NewSpace => Some(hub::NEW_TAB_ICON),
-            },
+        .map(|&section| BarItem {
+            label: section.label(),
+            icon: Some(section_glyph(section)),
             mark: None,
         })
         .collect();
-    let shown = panel.shown_section();
+    let shown = panel.section();
     let active = sections.iter().position(|&section| Some(section) == shown);
-    let clicked = panel::section_bar_of(ui, room, &items, active.unwrap_or(0));
-    if let Some(at) = clicked {
-        commands.push(AppCommand::Drawer(DrawerAction::Section(sections[at])));
-        // Its section shows nothing more to click.
-        if sections[at] == DrawerSection::NewSpace {
-            commands.push(AppCommand::Drawer(DrawerAction::Activate));
-        }
+    let at = panel::section_bar_of(ui, room, &items, active.unwrap_or(0))?;
+    Some(DrawerSection::Access(sections[at]))
+}
+
+/// Quick Tabs' spaces on the space bar; returns the one clicked.
+fn add_spaces(ui: &mut egui::Ui, room: panel::BarRoom, panel: &Drawers) -> Option<DrawerSection> {
+    let spaces = panel
+        .bar()
+        .filter(|section| matches!(section, DrawerSection::Space(_)));
+    let shown = match panel.shown_section() {
+        Some(DrawerSection::Space(number)) => SpaceStop::Space(number),
+        _ => SpaceStop::New,
+    };
+    match add_space_bar(ui, room, spaces.count(), shown)? {
+        SpaceStop::Space(number) => Some(DrawerSection::Space(number)),
+        SpaceStop::New => Some(DrawerSection::NewSpace),
     }
 }
 
