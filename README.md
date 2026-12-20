@@ -32,12 +32,12 @@ Built on [Servo](https://servo.org/), retsurf is an independent, open-source, pr
 
 <table>
   <tr>
-    <td width="50%"><img src="resources/images/retsurf-game-mode.png" alt="Quick Access over the WebGL racer HexGL through the zfast CRT shader, the browser chrome hidden, on its Game section: exit game mode, scaling, shader, shader resolution, cursor, JS preset and the input map in use"></td>
+    <td width="50%"><img src="resources/images/retsurf-game-mode.png" alt="Quick Access over the WebGL racer HexGL through the zfast CRT shader, the browser chrome hidden, on its Game section: scaling, shader, shader resolution, cursor, JS preset and the input map in use"></td>
     <td width="50%"><img src="resources/images/retsurf-hints.webp" alt="Vimium-style link hints over Wikipedia's Servo article: every link is labeled with the gamepad buttons that open it, pressing Y fades the codes that do not start with Y, and Up completes the Rust link's code, which opens the Rust article"></td>
   </tr>
   <tr>
-    <td width="50%"><img src="resources/images/retsurf-themes.webp" alt="Home cycling through the color schemes: Surf, DOS, Amber, Shell and DMG in the Retro theme with its VGA font and block logo, then Sand, Woodgrain, Night, Dusk and OLED in the Modern theme with the sun setting; each shows the retsurf banner over filters, a grid of bookmarks marked as sites, apps or games, and the search field and button hints at the bottom"></td>
-    <td width="50%"><img src="resources/images/retsurf-quick-access.png" alt="Quick Access at the right edge over Hacker News on its View section: the reader view switch, theme, zoom, font size, user agent, the ad blocker switch and launch mode, under a bar of the Page, View, Game and More sections, with button hints below"></td>
+    <td width="50%"><img src="resources/images/retsurf-themes.webp" alt="Home cycling through the color schemes: Surf, DOS, Amber, Shell and DMG in the Retro theme with its VGA font and block logo, then Sand, Woodgrain, Night, Dusk and OLED in the Modern theme with the sun setting; each shows the retsurf banner over a bar of filters, a grid of bookmarks marked as sites, apps or games, and the search field and button hints at the bottom"></td>
+    <td width="50%"><img src="resources/images/retsurf-quick-access.png" alt="Quick Access at the right edge over Hacker News on its Page section: the reader view switch, page theme, zoom, font size, user agent, the ad blocker switch, JS preset and launch mode, under a bar of the Tab, Page and Hub sections, with Settings, Quit and button hints below"></td>
   </tr>
 </table>
 
