@@ -277,6 +277,10 @@ fn on_key_down(
     // Home routes the gamepad's own intents. While its search field
     // holds focus the editor keeps them, and the arrow toward the grid leaves it.
     if ui.focus() == Focus::Home {
+        // Tab / Shift+Tab cycle the grid's filter, as L1/R1 do.
+        if tab_step(key, commands) {
+            return;
+        }
         if ui.home_field_editing() {
             // The field answers these itself, so they only stay off the page.
             if matches!(
@@ -287,10 +291,6 @@ fn on_key_down(
             }
         } else {
             if enter_confirms(key, commands) {
-                return;
-            }
-            // Tab / Shift+Tab cycle the grid's filter, as L1/R1 do.
-            if tab_step(key, commands) {
                 return;
             }
         }

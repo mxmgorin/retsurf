@@ -739,6 +739,8 @@ impl AppEventHandler {
         // A shortcut key stays ours: egui reports *every* key consumed while a
         // text field has focus. Game Mode's keys belong to the page, not egui.
         let egui_first = !self.is_pad_as_keys(&event) && !(self.routing() && is_key(&event));
+        // Home steps its filters on Tab, out of its search field too, which egui would leave.
+        let egui_first = egui_first && !(ui.focus() == Focus::Home && is_tab(&event));
         if egui_first && ui.handle_event(window, &event) && !is_shortcut_key(&event) {
             return;
         }
@@ -996,6 +998,20 @@ fn is_key(event: &Event) -> bool {
             | Event::KeyUp { .. }
             | Event::TextInput { .. }
             | Event::TextEditing { .. }
+    )
+}
+
+/// A Tab key edge.
+fn is_tab(event: &Event) -> bool {
+    matches!(
+        event,
+        Event::KeyDown {
+            keycode: Some(Keycode::Tab),
+            ..
+        } | Event::KeyUp {
+            keycode: Some(Keycode::Tab),
+            ..
+        }
     )
 }
 
