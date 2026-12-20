@@ -12,11 +12,13 @@
 
 use super::super::{App, AppCommand};
 use crate::config::{AppConfig, HomeSort, js_preset, overlay};
-use crate::data::bookmarks::{self, Launch};
+use crate::data::bookmarks::{Filter, Launch};
+use crate::data::tags;
+use crate::overlay::confirm::Ask;
 use crate::overlay::drawer::{Drawer, Entry, HomeTile, OptionsRow, OptionsText};
 use crate::overlay::osk::OskCommand;
 use crate::overlay::settings::{self, Kind};
-use crate::ui::{Toast, bookmark_label};
+use crate::ui::{TAG_ICON, Toast, bookmark_label};
 use egui_phosphor::bold;
 
 /// The inputs the active tab's site is picked from; while none changes, neither
@@ -294,6 +296,7 @@ impl App {
             id: bookmark.id.clone(),
             manual: false,
             game: bookmark.launch == Launch::Game,
+            tags: self.offered_tags(&bookmark.id),
         };
         self.ui.drawers.open_options(tile, &self.config);
         self.refresh_options();
@@ -330,6 +333,33 @@ impl App {
             id: bookmark.id.clone(),
             manual: self.config.home.bookmarks.sort == HomeSort::Manual,
             game: bookmark.launch == Launch::Game,
+            tags: self.offered_tags(&bookmark.id),
+        }
+    }
+
+    /// The tags the list of tags offers on bookmark `id`: those it offers on
+    /// it already, in place, then the rest, the most carried first.
+    fn offered_tags(&self, id: &str) -> Vec<String> {
+        let offered = match self.ui.drawers.bookmark_id() == Some(id) {
+            true => self.ui.drawers.tags(),
+            false => &[],
+        };
+        let all = self.ui.hub.bookmarks.all().iter().map(|b| &b.tags);
+        let rest: Vec<String> = (tags::counts(all).into_iter())
+            .map(|(tag, _)| tag.to_string())
+            .collect();
+        tags::merged(offered, &rest)
+    }
+
+    /// The tag the list of tags offers at `row`.
+    fn offered_tag(&self, row: usize) -> Option<String> {
+        self.ui.drawers.tag(row).map(str::to_string)
+    }
+
+    /// Point Home's filter at `to` where it shows tag `from`.
+    fn follow_tag_filter(&mut self, from: &str, to: Filter) {
+        if Filter::parse(&self.config.home.bookmarks.filter) == Filter::Tag(from.to_string()) {
+            self.set_home_view(|view| view.filter = to.token());
         }
     }
 
@@ -344,16 +374,28 @@ impl App {
         let Some(at) = self.options_bookmark() else {
             return;
         };
-        let bookmark = &self.ui.hub.bookmarks.all()[at];
+        let store = &self.ui.hub.bookmarks;
+        let bookmark = &store.all()[at];
         let (tags, launch, reader) = (
             bookmark.tags.join(", "),
             bookmark.launch.label(),
             bookmark.reader,
         );
+        let offered: Vec<(bool, usize)> = (self.ui.drawers.tags().iter())
+            .map(|tag| (bookmark.has_tag(tag), store.carrying(tag)))
+            .collect();
         let menu = &mut self.ui.drawers;
         menu.set_value(Entry::Options(OptionsRow::Tags), tags);
         menu.set_value(Entry::Options(OptionsRow::LaunchAs), launch.to_string());
         menu.set_flag(Entry::Options(OptionsRow::Reader), reader);
+        for (row, (on, count)) in offered.into_iter().enumerate() {
+            menu.set_flag(Entry::Tag(row), on);
+            let count = match count {
+                0 => String::new(),
+                n => n.to_string(),
+            };
+            menu.set_value(Entry::Tag(row), count);
+        }
     }
 
     /// Step a value row of the bookmark's options by `dx`. Over its site's page
@@ -408,8 +450,8 @@ impl App {
                 self.ask_options_text(OptionsText::Name, name, out);
             }
             OptionsRow::Tags => {
-                let tags = bookmark.tags.join(", ");
-                self.ask_options_text(OptionsText::Tags, tags, out);
+                self.ui.drawers.show_tags();
+                self.refresh_options();
             }
             OptionsRow::MoveLeft => self.move_bookmark(at, -1),
             OptionsRow::MoveRight => self.move_bookmark(at, 1),
@@ -418,25 +460,102 @@ impl App {
     }
 
     /// Hand the keyboard `text` to edit for the bookmark's `what`.
-    fn ask_options_text(&mut self, what: OptionsText, text: String, out: &mut Vec<AppCommand>) {
+    pub(super) fn ask_options_text(
+        &mut self,
+        what: OptionsText,
+        text: String,
+        out: &mut Vec<AppCommand>,
+    ) {
         self.ui.drawers.start_naming(what, text);
         self.ui.osk(OskCommand::Show, &self.browser, out);
     }
 
-    /// Apply `text` as the name or the tags the bookmark's options asked for.
+    /// Apply `text` as what the bookmark's options asked for: its name, tags
+    /// to put on it, or a tag's new spelling.
     pub(super) fn options_text(&mut self, text: &str) {
         let (Some(what), Some(at)) = (self.ui.drawers.take_naming(), self.options_bookmark())
         else {
             return;
         };
-        let store = &mut self.ui.hub.bookmarks;
         match what {
-            OptionsText::Name => {
-                store.rename(at, text.to_string());
-            }
-            OptionsText::Tags => store.set_tags(at, bookmarks::split_tags(text)),
+            OptionsText::Name => self.ui.hub.bookmarks.rename(at, text.to_string()),
+            OptionsText::NewTag => self.add_tags(at, tags::split(text)),
+            OptionsText::Tag(row) => self.rename_tag(row, text),
         }
         self.refresh_options();
+    }
+
+    /// Put `added` on the bookmark at `at` and offer each in the list of tags,
+    /// the highlight staying on the row that types more.
+    fn add_tags(&mut self, at: usize, added: Vec<String>) {
+        if added.is_empty() {
+            return;
+        }
+        let store = &mut self.ui.hub.bookmarks;
+        store.set_tags(at, tags::merged(&store.all()[at].tags, &added));
+        let offered = tags::merged(self.ui.drawers.tags(), &added);
+        self.ui.drawers.set_tags(offered);
+        self.ui.drawers.select_entry(Entry::NewTag);
+    }
+
+    /// Respell the tag offered at `row` as `to` on every bookmark and in the
+    /// list of tags, merging it into a tag spelled `to` already; Home's filter
+    /// follows it.
+    fn rename_tag(&mut self, row: usize, to: &str) {
+        let Some(from) = self.offered_tag(row) else {
+            return;
+        };
+        if to.is_empty() || to == from {
+            return;
+        }
+        self.ui.hub.bookmarks.rename_tag(&from, to);
+        self.follow_tag_filter(&from, Filter::Tag(to.to_string()));
+        let offered = tags::renamed(self.ui.drawers.tags(), &from, to);
+        let focus = offered.iter().position(|tag| tags::same(tag, to));
+        self.ui.drawers.set_tags(offered);
+        if let Some(focus) = focus {
+            self.ui.drawers.select_entry(Entry::Tag(focus));
+        }
+    }
+
+    /// Put the tag offered at `row` on the bookmark the options are open on,
+    /// or take it off.
+    pub(super) fn toggle_tag(&mut self, row: usize) {
+        let (Some(at), Some(tag)) = (self.options_bookmark(), self.offered_tag(row)) else {
+            return;
+        };
+        self.ui.hub.bookmarks.toggle_tag(at, &tag);
+        self.refresh_options();
+    }
+
+    /// Hand the keyboard the tag offered at `row` to respell everywhere.
+    pub(super) fn ask_tag_name(&mut self, row: usize, out: &mut Vec<AppCommand>) {
+        if let Some(tag) = self.offered_tag(row) {
+            self.ask_options_text(OptionsText::Tag(row), tag, out);
+        }
+    }
+
+    /// Take the tag offered at `row` off every bookmark, asking first when any
+    /// carries it.
+    pub(super) fn remove_tag(&mut self, row: usize) {
+        let Some(tag) = self.offered_tag(row) else {
+            return;
+        };
+        match self.ui.hub.bookmarks.carrying(&tag) {
+            0 => self.drop_tag(&tag),
+            count => self.ui.confirm.open(Ask::RemoveTag { tag, count }),
+        }
+    }
+
+    /// Take `tag` off every bookmark and out of the list of tags; Home's filter
+    /// on it falls back to All.
+    pub(super) fn drop_tag(&mut self, tag: &str) {
+        self.ui.hub.bookmarks.remove_tag(tag);
+        self.follow_tag_filter(tag, Filter::All);
+        let offered = tags::without(self.ui.drawers.tags(), tag);
+        self.ui.drawers.set_tags(offered);
+        self.refresh_options();
+        self.ui.toast(Toast::new(TAG_ICON, "Tag removed"));
     }
 
     /// Put the grid's focus on the bookmark at `at`, where the view shows it.

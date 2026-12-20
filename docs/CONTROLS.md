@@ -103,11 +103,21 @@ In the tab grid Left / Right move across the cards.
 | Y on a tile | right-click | Quick Access on the bookmark: launch as, reader view, rename, tags, move left / right, remove |
 | L1 / R1 | click a filter | previous / next filter |
 
-Move left / right shows only in the manual sort. Tags are typed comma-separated. Quick
+Move left / right shows only in the manual sort. Quick
 Access on Home opens on the focused bookmark's rows; its Home section holds Sort, Layout
 and Size. Without the toolbar
 (`[home] toolbar = false`) the ends of the search bar (of the filters, with no search
 field) open Quick Tabs and Quick Access; with a pad, the footer names what the buttons do.
+
+Tags in Quick Access on a bookmark lists every tag in place of its rows:
+
+| Pad | Mouse | Effect |
+| --- | --- | --- |
+| A on a tag | click | put it on the bookmark or take it off |
+| X on a tag | | remove it from every bookmark |
+| Y on a tag | | rename it on every bookmark |
+| A on New tag | click | type tags to put on the bookmark, comma-separated |
+| B | click Tile | back to the bookmark's rows |
 
 ## Game Mode input maps (`input_maps/*.toml`)
 

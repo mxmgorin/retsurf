@@ -3,7 +3,7 @@
 use super::ScreenInput;
 use crate::app::App;
 use crate::app::command::{AppCommand, DrawerAction};
-use crate::overlay::drawer::Drawer;
+use crate::overlay::drawer::{Drawer, Entry};
 
 impl App {
     /// Act on a screen input while a drawer has focus.
@@ -23,6 +23,9 @@ impl App {
         }
         match input {
             ScreenInput::Confirm(true) => out.push(AppCommand::Drawer(DrawerAction::Activate)),
+            ScreenInput::Cancel if self.ui.drawers.nested().is_some() => {
+                out.push(AppCommand::Drawer(DrawerAction::CloseNested))
+            }
             // B resumes the game; leaving Game Mode is a row of its own.
             ScreenInput::Cancel => self.close_drawer(),
             // X sets a site's own value back to the global one, or closes a tab.
@@ -41,7 +44,14 @@ impl App {
                 }
             }
             ScreenInput::Shoulder(delta) => self.ui.drawers.switch_section(delta),
-            ScreenInput::Hints => out.push(AppCommand::Drawer(DrawerAction::Hold)),
+            // Y is the row's second action.
+            ScreenInput::Hints => {
+                let action = match self.ui.drawers.row() {
+                    Entry::Tag(_) => DrawerAction::RenameTag,
+                    _ => DrawerAction::Hold,
+                };
+                out.push(AppCommand::Drawer(action));
+            }
             ScreenInput::Confirm(false) => {}
         }
     }

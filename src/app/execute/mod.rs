@@ -199,6 +199,7 @@ impl App {
                     self.drop_bookmark(at);
                 }
             }
+            Ask::RemoveTag { tag, .. } => self.drop_tag(&tag),
             // A JS preset takes a fresh runtime; the rest, a reload.
             Ask::ReloadPage { stale, .. } if stale.contains(&PageValue::JsPreset) => {
                 self.reopen_page();

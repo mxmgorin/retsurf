@@ -11,6 +11,7 @@ use crate::overlay::drawer::{
 };
 use crate::overlay::settings::Settings;
 use crate::overlay::space_bar::SpaceStop;
+use crate::ui::bookmark_list::TAG_ICON;
 use crate::ui::download_chip::Chip;
 use crate::ui::favicon::PageIcons;
 use crate::ui::hub;
@@ -215,6 +216,12 @@ fn add_rows(
         let value = panel.value(index);
         let pending = panel.pending(index);
         let trail = match flag {
+            // A tag counts the bookmarks carrying it beside its switch.
+            Some(_) if matches!(entry, Entry::Tag(_)) => Trail {
+                value,
+                after: None,
+                room: panel::switch_width(ui) + ROW_GAP,
+            },
             Some(_) => Trail::default(),
             None => Trail {
                 value,
@@ -569,7 +576,8 @@ fn glyph(entry: Entry) -> &'static str {
         Entry::Options(OptionsRow::LaunchAs) => bold::APP_WINDOW,
         Entry::Options(OptionsRow::Reader) => bold::BOOK_OPEN,
         Entry::Options(OptionsRow::Rename) => bold::PENCIL_SIMPLE,
-        Entry::Options(OptionsRow::Tags) => bold::TAG,
+        Entry::Options(OptionsRow::Tags) | Entry::Tag(_) => TAG_ICON,
+        Entry::NewTag => bold::PLUS,
         Entry::Options(OptionsRow::MoveLeft) => bold::ARROW_LEFT,
         Entry::Options(OptionsRow::MoveRight) => bold::ARROW_RIGHT,
         Entry::Options(OptionsRow::Remove) => bold::TRASH,
@@ -640,6 +648,7 @@ mod tests {
             id: "a".into(),
             manual: true,
             game: false,
+            tags: vec!["rpg".into()],
         };
         panel.open_home(Some(tile), None, &AppConfig::default());
         for row in panel.rows() {

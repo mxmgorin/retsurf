@@ -37,6 +37,7 @@ mod toast;
 mod toolbar;
 mod update_notice;
 
+pub use self::bookmark_list::TAG_ICON;
 pub use self::brand::splash::add_splash;
 pub use self::game::mode::game_mode_hint;
 pub use self::labels::bookmark_label;

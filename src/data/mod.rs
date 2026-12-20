@@ -10,6 +10,7 @@ pub mod history;
 pub mod list;
 pub mod page_icons;
 pub mod session;
+pub mod tags;
 
 use crate::config;
 use crate::data::list::ListCursor;

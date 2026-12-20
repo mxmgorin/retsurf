@@ -12,7 +12,7 @@ use crate::event::game::input_map::{
 };
 use crate::overlay::confirm::Ask;
 use crate::overlay::drawer::{
-    Drawer, DrawerSection, Entry, Held, Opening, OptionsRow, Over, SiteHead, TabRow,
+    Drawer, DrawerSection, Entry, Held, Opening, OptionsRow, OptionsText, Over, SiteHead, TabRow,
 };
 use crate::overlay::game::input_maps::{MapAction, MapRow, NEW_MAP_NAME, NameFor, Press};
 use crate::overlay::game::map_edit::{
@@ -184,7 +184,18 @@ impl App {
                 Entry::Options(row) => self.step_options_row(row, *dx, out),
                 _ => {}
             },
+            // A nested list's own section leads back out of it.
+            DrawerAction::Section(section)
+                if self
+                    .ui
+                    .drawers
+                    .nested()
+                    .is_some_and(|nesting| nesting.section == *section) =>
+            {
+                self.close_nested()
+            }
             DrawerAction::Section(section) => self.ui.drawers.show(*section),
+            DrawerAction::CloseNested => self.close_nested(),
             DrawerAction::Click(index) => {
                 let panel = &mut self.ui.drawers;
                 let activate = panel.selected() == *index || !panel.stepper(*index);
@@ -200,6 +211,11 @@ impl App {
             }
             DrawerAction::Text(text) => self.options_text(text),
             DrawerAction::Hold => self.hold_tab(),
+            DrawerAction::RenameTag => {
+                if let Entry::Tag(row) = self.ui.drawers.row() {
+                    self.ask_tag_name(row, out);
+                }
+            }
             DrawerAction::MoveHeld(dy) => {
                 if let Some(held) = self.ui.drawers.held() {
                     let to = self.browser.move_tab(held.tab, *dy);
@@ -245,6 +261,12 @@ impl App {
         }
     }
 
+    /// Show the nested list's section's own rows again, with their values.
+    fn close_nested(&mut self) {
+        self.ui.drawers.close_nested();
+        self.refresh_access();
+    }
+
     /// Hold the focused tab to move it, or drop the one held where it is.
     fn hold_tab(&mut self) {
         if self.ui.drawers.release().is_some() {
@@ -271,8 +293,8 @@ impl App {
     }
 
     /// X on the focused row: an open tab closed, the drawer staying on the row
-    /// that takes its place; else what the shown site holds as its own, back
-    /// to the global value.
+    /// that takes its place; a tag taken off every bookmark; else what the
+    /// shown site holds as its own, back to the global value.
     fn remove_quick_row(&mut self, out: &mut Vec<AppCommand>) {
         let panel = &self.ui.drawers;
         let (row, at, own) = (panel.row(), panel.selected(), panel.own(panel.selected()));
@@ -286,6 +308,10 @@ impl App {
             let panel = &mut self.ui.drawers;
             // The last tab closed, the one above it takes its place.
             panel.select(at.min(panel.list().end.saturating_sub(1)));
+            return;
+        }
+        if let Entry::Tag(row) = row {
+            self.remove_tag(row);
             return;
         }
         let Some(global) = self.global_config().filter(|_| own) else {
@@ -394,6 +420,8 @@ impl App {
                 }
             }
             Entry::Options(row) => self.options_row(row, out),
+            Entry::Tag(row) => self.toggle_tag(row),
+            Entry::NewTag => self.ask_options_text(OptionsText::NewTag, String::new(), out),
         }
     }
 

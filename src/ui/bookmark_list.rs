@@ -57,12 +57,15 @@ pub(super) fn filter_bar(
     panel::section_bar_of(ui, room, &items, active)
 }
 
+/// What marks a tag wherever one shows.
+pub const TAG_ICON: &str = bold::HASH;
+
 /// A filter's glyph on a section bar.
 fn filter_glyph(filter: &Filter) -> &'static str {
     match filter {
         Filter::All => bold::SQUARES_FOUR,
         Filter::Launch(launch) => launch_glyph(*launch).0,
-        Filter::Tag(_) => bold::HASH,
+        Filter::Tag(_) => TAG_ICON,
     }
 }
 

@@ -26,6 +26,11 @@ pub enum Ask {
         id: String,
         name: String,
     },
+    /// Take `tag` off the `count` bookmarks carrying it.
+    RemoveTag {
+        tag: String,
+        count: usize,
+    },
     /// Settings' Clear browsing data.
     ClearData,
     /// Settings' Restore defaults.
@@ -49,6 +54,7 @@ impl Ask {
             Ask::ResetSite { name } if name.is_empty() => "Reset the site's settings?".to_string(),
             Ask::ResetSite { name } => format!("Reset the settings of {name}?"),
             Ask::RemoveBookmark { name, .. } => format!("Remove {name}?"),
+            Ask::RemoveTag { tag, .. } => format!("Remove tag {tag}?"),
             Ask::ClearData => "Clear browsing data?".to_string(),
             Ask::RestoreDefaults => "Restore the default settings?".to_string(),
             Ask::ReloadPage { .. } => "Reload to apply?".to_string(),
@@ -63,6 +69,10 @@ impl Ask {
             Ask::ReloadGame => GAME_LOSS,
             Ask::ResetSite { .. } => "The global settings apply again.",
             Ask::RemoveBookmark { .. } => "Its tags and settings go with it.",
+            Ask::RemoveTag { count: 1, .. } => "It comes off 1 bookmark.",
+            Ask::RemoveTag { count, .. } => {
+                return Some(format!("It comes off {count} bookmarks."));
+            }
             Ask::ClearData => "History, site data, the cache and the open tabs go; bookmarks stay.",
             Ask::RestoreDefaults => "The settings and controls go back to how they ship.",
             Ask::ReloadPage { stale, game } => {
@@ -85,7 +95,7 @@ impl Ask {
             Ask::Quit => "Quit",
             Ask::ReloadGame => "Reload",
             Ask::ResetSite { .. } => "Reset",
-            Ask::RemoveBookmark { .. } => "Remove",
+            Ask::RemoveBookmark { .. } | Ask::RemoveTag { .. } => "Remove",
             Ask::ClearData => "Clear",
             Ask::RestoreDefaults => "Restore",
             Ask::ReloadPage { .. } => "Reload",

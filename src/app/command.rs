@@ -148,8 +148,8 @@ pub enum DrawerAction {
     Adjust(i32),
     /// Show a section of the drawer.
     Section(DrawerSection),
-    /// X on the focused row: take away what it holds, a site's own value or
-    /// an open tab.
+    /// X on the focused row: take away what it holds, a site's own value, an
+    /// open tab or a tag.
     Remove,
     /// X on row `index`, focused first.
     RemoveAt(usize),
@@ -157,6 +157,10 @@ pub enum DrawerAction {
     Text(String),
     /// Y in Quick Tabs: hold the focused tab to move it, or drop the one held.
     Hold,
+    /// Y on a tag: type its new spelling for every bookmark.
+    RenameTag,
+    /// B over a nested list: its section's own rows again.
+    CloseNested,
     /// Move the held tab by this many places in its space.
     MoveHeld(i32),
     /// Carry the held tab by this many spaces.

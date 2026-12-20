@@ -58,6 +58,7 @@ pub enum OptionsRow {
     /// Whether its site's articles open in reader view; not for a game.
     Reader,
     Rename,
+    /// Its tags, shown; the row lists every tag in place of the options.
     Tags,
     /// One place earlier in the manual order.
     MoveLeft,
@@ -70,16 +71,19 @@ pub enum OptionsRow {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum OptionsText {
     Name,
-    /// Comma-separated.
-    Tags,
+    /// Tags to put on it, comma-separated.
+    NewTag,
+    /// A new spelling of the tag offered at this place in the list of tags.
+    Tag(usize),
 }
 
 impl OptionsText {
     /// The row that asks for it.
-    pub fn row(self) -> OptionsRow {
+    pub fn entry(self) -> Entry {
         match self {
-            OptionsText::Name => OptionsRow::Rename,
-            OptionsText::Tags => OptionsRow::Tags,
+            OptionsText::Name => Entry::Options(OptionsRow::Rename),
+            OptionsText::NewTag => Entry::NewTag,
+            OptionsText::Tag(at) => Entry::Tag(at),
         }
     }
 }
@@ -91,6 +95,8 @@ pub struct HomeTile {
     pub manual: bool,
     /// Whether it opens as a game, which has no reader view.
     pub game: bool,
+    /// The tags its list of tags offers, in row order.
+    pub tags: Vec<String>,
 }
 
 /// The bookmark whose settings apply to the tab a drawer opens over.
@@ -110,6 +116,24 @@ struct OptionsBookmark {
     id: String,
     /// The text being typed, and for what.
     naming: Option<(OptionsText, String)>,
+    /// The tags its list of tags offers, in row order.
+    tags: Vec<String>,
+}
+
+/// A list a row opened in place of its section's rows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Nesting {
+    /// The section it shows in.
+    pub section: DrawerSection,
+    /// The row that opened it, focused again once it closes.
+    pub from: Entry,
+}
+
+/// A nested list with the rows it stands in for.
+struct Nested {
+    nesting: Nesting,
+    /// The section's own rows, put aside while it shows.
+    kept: Vec<Row>,
 }
 
 /// What a drawer opens over: a tab in its mode, or Home.
@@ -152,7 +176,7 @@ pub enum AccessSection {
     Page,
     /// What sets Game Mode.
     Game,
-    /// A Home tile's options.
+    /// A Home tile's options, or the tags its bookmark may carry.
     Bookmark,
     /// How Home shows its bookmarks.
     Home,
@@ -230,6 +254,11 @@ pub enum Entry {
     Quit,
     /// A row of a bookmark's options.
     Options(OptionsRow),
+    /// A tag the list of tags offers, by its place there; its switch says
+    /// whether the bookmark carries it.
+    Tag(usize),
+    /// Type tags to put on the bookmark.
+    NewTag,
     /// An open tab, by its index: A shows it, X closes it.
     Tab(usize),
     /// Open a tab on Home.
@@ -335,10 +364,12 @@ impl Entry {
             Entry::Options(OptionsRow::LaunchAs) => "Launch as",
             Entry::Options(OptionsRow::Reader) => "Reader view",
             Entry::Options(OptionsRow::Rename) => "Rename...",
-            Entry::Options(OptionsRow::Tags) => "Tags...",
+            Entry::Options(OptionsRow::Tags) => "Tags",
             Entry::Options(OptionsRow::MoveLeft) => "Move left",
             Entry::Options(OptionsRow::MoveRight) => "Move right",
             Entry::Options(OptionsRow::Remove) => "Remove",
+            Entry::Tag(_) => "Tag",
+            Entry::NewTag => "New tag...",
             Entry::Tab(_) => "Tab",
             Entry::NewTab => "New tab",
             Entry::NewSpace => "New space",
@@ -346,11 +377,16 @@ impl Entry {
         }
     }
 
-    /// Whether A opens a screen of the row's own.
+    /// Whether A opens a screen or a section of the row's own.
     pub fn opens(self) -> bool {
         matches!(
             self,
-            Entry::InputMap | Entry::List(_) | Entry::Bookmarks | Entry::Tabs | Entry::Settings
+            Entry::InputMap
+                | Entry::List(_)
+                | Entry::Bookmarks
+                | Entry::Tabs
+                | Entry::Settings
+                | Entry::Options(OptionsRow::Tags)
         )
     }
 
@@ -370,10 +406,12 @@ impl Entry {
             Entry::Quick(i) if matches!(Settings::fields()[i].kind, Kind::Bool { .. }) => {
                 Press::Toggle
             }
-            Entry::Run(Action::Reader) | Entry::Options(OptionsRow::Reader) => Press::Toggle,
+            Entry::Run(Action::Reader) | Entry::Options(OptionsRow::Reader) | Entry::Tag(_) => {
+                Press::Toggle
+            }
             Entry::Quick(_) | Entry::Options(OptionsRow::LaunchAs) => Press::Next,
-            Entry::Options(OptionsRow::Rename | OptionsRow::Tags) => Press::Edit,
-            Entry::Run(Action::Address) => Press::Type,
+            Entry::Options(OptionsRow::Rename) => Press::Edit,
+            Entry::Run(Action::Address) | Entry::NewTag => Press::Type,
             Entry::Tab(_) => Press::Show,
             Entry::NewTab => Press::NewTab,
             Entry::AllTabs => Press::AllTabs,
@@ -599,6 +637,21 @@ fn leave_label(launched: Option<&str>) -> String {
     }
 }
 
+/// The section a focused `tile` leads Quick Access with: its options.
+fn tile_listing(tile: &HomeTile) -> Listing {
+    let rows = options_rows(tile.manual, tile.game);
+    (
+        Some(DrawerSection::Access(AccessSection::Bookmark)),
+        vec![rows],
+    )
+}
+
+/// The list of tags' runs: a row for each of `n` tags offered, then the row
+/// that types a new one.
+fn tag_runs(n: usize) -> Vec<Vec<Entry>> {
+    vec![(0..n).map(Entry::Tag).collect(), vec![Entry::NewTag]]
+}
+
 /// A bookmark's options rows: `manual` offers the moves, which mean nothing in
 /// another order, and `game` drops the reader view, which a game cannot open in.
 fn options_rows(manual: bool, game: bool) -> Vec<Entry> {
@@ -771,6 +824,8 @@ pub struct Drawers {
     stale: Vec<PageValue>,
     /// The tab held to move; it stays held as the drawer opens again on it.
     held: Option<Held>,
+    /// The list a row opened in place of its section's rows.
+    nested: Option<Nested>,
 }
 
 impl Drawers {
@@ -795,6 +850,7 @@ impl Drawers {
             page: None,
             stale: Vec::new(),
             held: None,
+            nested: None,
         }
     }
 
@@ -848,6 +904,7 @@ impl Drawers {
             self.bookmark = Some(OptionsBookmark {
                 id: site.id.to_string(),
                 naming: None,
+                tags: Vec::new(),
             });
         }
         self.page = opening.page.cloned();
@@ -893,6 +950,7 @@ impl Drawers {
         self.selected = 0;
         self.global = None;
         self.space_tabs.clear();
+        self.nested = None;
         self.head = head;
         self.foot = rows.len() - foot;
         self.rows = rows;
@@ -912,13 +970,7 @@ impl Drawers {
         launched: Option<&str>,
         config: &AppConfig,
     ) {
-        let options = tile.as_ref().map(|tile| {
-            let rows = options_rows(tile.manual, tile.game);
-            (
-                Some(DrawerSection::Access(AccessSection::Bookmark)),
-                vec![rows],
-            )
-        });
+        let options = tile.as_ref().map(tile_listing);
         let listings = listings(Drawer::QuickAccess, Over::Home, launched.is_some(), &[]);
         self.lay_out(
             Drawer::QuickAccess,
@@ -936,23 +988,121 @@ impl Drawers {
             self.bookmark = Some(OptionsBookmark {
                 id: tile.id,
                 naming: None,
+                tags: tile.tags,
             });
         }
     }
 
     /// Show Quick Access on `tile`'s options alone.
     pub fn open_options(&mut self, tile: HomeTile, config: &AppConfig) {
-        let rows = options_rows(tile.manual, tile.game);
-        let listing = (
-            Some(DrawerSection::Access(AccessSection::Bookmark)),
-            vec![rows],
+        self.lay_out(
+            Drawer::QuickAccess,
+            Over::Home,
+            false,
+            vec![tile_listing(&tile)],
         );
-        self.lay_out(Drawer::QuickAccess, Over::Home, false, vec![listing]);
         self.refresh(config);
         self.bookmark = Some(OptionsBookmark {
             id: tile.id,
             naming: None,
+            tags: tile.tags,
         });
+    }
+
+    /// The tags the list of tags offers, in row order.
+    pub fn tags(&self) -> &[String] {
+        self.bookmark.as_ref().map_or(&[], |b| &b.tags)
+    }
+
+    /// The tag the list of tags offers at `at`.
+    pub fn tag(&self, at: usize) -> Option<&str> {
+        self.tags().get(at).map(String::as_str)
+    }
+
+    /// Show the tile's tags in place of its options, the first focused.
+    pub fn show_tags(&mut self) {
+        self.open_nested(tag_runs(self.tags().len()));
+    }
+
+    /// Offer `tags` in the list of tags in place of those it offers; the
+    /// highlight stays at its place, within the rows left.
+    pub fn set_tags(&mut self, tags: Vec<String>) {
+        let Some(bookmark) = self.bookmark.as_mut() else {
+            return;
+        };
+        bookmark.tags = tags;
+        let from = Entry::Options(OptionsRow::Tags);
+        if self.nested().is_some_and(|nesting| nesting.from == from) {
+            self.relay_nested(tag_runs(self.tags().len()));
+        }
+    }
+
+    /// Show `groups` as rows in place of the shown section's, the first
+    /// focused; the focused row comes back into focus once they close. One
+    /// level deep: a list open already stays.
+    pub fn open_nested(&mut self, groups: Vec<Vec<Entry>>) {
+        let Some(section) = self.shown_section().filter(|_| self.nested.is_none()) else {
+            return;
+        };
+        let from = self.row();
+        let kept = self.replace_rows(self.section, runs(groups));
+        self.nested = Some(Nested {
+            nesting: Nesting { section, from },
+            kept,
+        });
+        self.show_section(self.section);
+    }
+
+    /// Show the nested list's section's own rows again, on the row that
+    /// opened it.
+    pub fn close_nested(&mut self) {
+        let Some(Nested { nesting, kept }) = self.nested.take() else {
+            return;
+        };
+        if let Some(at) = self.place_of(nesting.section) {
+            self.replace_rows(at, kept);
+            self.select_entry(nesting.from);
+        }
+    }
+
+    /// The list a row opened, while one shows.
+    pub fn nested(&self) -> Option<Nesting> {
+        self.nested.as_ref().map(|nested| nested.nesting)
+    }
+
+    /// Show `groups` as the nested list's rows in place of those it shows.
+    fn relay_nested(&mut self, groups: Vec<Vec<Entry>>) {
+        let at = self
+            .nested()
+            .and_then(|nesting| self.place_of(nesting.section));
+        if let Some(at) = at {
+            self.replace_rows(at, runs(groups));
+        }
+    }
+
+    /// `section`'s place in the section bar.
+    fn place_of(&self, section: DrawerSection) -> Option<usize> {
+        self.bar().position(|shown| shown == section)
+    }
+
+    /// Show `rows` as the section at `at`'s; returns those it showed. The
+    /// highlight stays at its place, within the rows left.
+    fn replace_rows(&mut self, at: usize, rows: Vec<Row>) -> Vec<Row> {
+        let range = self.list_of(at);
+        let (start, end) = (range.start, range.end);
+        let added = rows.len() as isize - range.len() as isize;
+        let old = self.rows.splice(range, rows).collect();
+        for (_, from) in &mut self.sections[at + 1..] {
+            *from = from.saturating_add_signed(added);
+        }
+        if self.selected >= start {
+            let last = self.list_of(at).end - 1;
+            self.selected = match self.selected < end {
+                true => self.selected.min(last),
+                false => self.selected.saturating_add_signed(added),
+            };
+        }
+        old
     }
 
     /// Show `entry` as a switch in state `on`.
@@ -1067,6 +1217,7 @@ impl Drawers {
         }
         match self.row() {
             Entry::Tab(_) => Some("close"),
+            Entry::Tag(_) => Some("remove"),
             _ if self.own(self.selected) => Some("reset"),
             _ => None,
         }
@@ -1133,6 +1284,7 @@ impl Drawers {
         self.visible = false;
         self.bookmark = None;
         self.held = None;
+        self.nested = None;
     }
 
     /// Hold a tab to move it.
@@ -1157,11 +1309,13 @@ impl Drawers {
         self.held.take()
     }
 
-    /// What Y does on the focused row: hold a tab to move it, or drop it.
+    /// What Y does on the focused row: hold a tab to move it, or drop it;
+    /// rename a tag.
     pub fn y_verb(&self) -> Option<&'static str> {
         match (self.held, self.row()) {
             (Some(_), _) => Some("drop"),
             (None, Entry::Tab(_)) => Some("move"),
+            (None, Entry::Tag(_)) => Some("rename"),
             (None, _) => None,
         }
     }
@@ -1207,10 +1361,15 @@ impl Drawers {
     /// The rows the list shows: the shown section's, else all of them; never
     /// the head's nor the foot's.
     pub fn list(&self) -> std::ops::Range<usize> {
+        self.list_of(self.section)
+    }
+
+    /// The rows of the section at `at` in the section bar, else all of them.
+    fn list_of(&self, at: usize) -> std::ops::Range<usize> {
         let end = self.foot().start;
         let start = |at: usize| self.sections.get(at).map(|&(_, start)| start);
-        match start(self.section) {
-            Some(from) => from..start(self.section + 1).unwrap_or(end),
+        match start(at) {
+            Some(from) => from..start(at + 1).unwrap_or(end),
             None => self.head..end,
         }
     }
@@ -1322,7 +1481,13 @@ impl Drawers {
             .filter(|_| row.entry == Entry::Run(Action::Address))
             .map(|tab| tab.address.as_str())
             .filter(|address| !address.is_empty());
+        // A tag being renamed shows the new spelling in its place.
+        let tag = match row.entry {
+            Entry::Tag(at) => self.typed(row.entry).or(self.tag(at)),
+            _ => None,
+        };
         address
+            .or(tag)
             .or(row.label.as_deref())
             .unwrap_or(row.entry.label())
     }
@@ -1331,13 +1496,16 @@ impl Drawers {
         let Some(row) = self.rows.get(index) else {
             return "";
         };
-        self.typed(row.entry).unwrap_or(&row.value)
+        match row.entry {
+            Entry::Tag(_) => &row.value,
+            entry => self.typed(entry).unwrap_or(&row.value),
+        }
     }
 
     /// What the keyboard is typing, when it types for `entry`'s row.
     fn typed(&self, entry: Entry) -> Option<&str> {
         let (what, text) = self.bookmark.as_ref()?.naming.as_ref()?;
-        (entry == Entry::Options(what.row())).then_some(text.as_str())
+        (entry == what.entry()).then_some(text.as_str())
     }
 
     /// The row's on/off state, or `None` for a row with a text value.
@@ -1883,7 +2051,13 @@ mod tests {
             id: "a".into(),
             manual,
             game,
+            tags: Vec::new(),
         }
+    }
+
+    /// The entries `panel`'s list shows.
+    fn list_entries(panel: &Drawers) -> Vec<Entry> {
+        panel.list().map(|at| panel.rows()[at].entry).collect()
     }
 
     /// Over Home a focused tile's rows are a section of their own, shown
@@ -1904,6 +2078,60 @@ mod tests {
         assert_eq!(rules_of(&panel), [panel.foot().start]);
         panel.open_home(None, None, &AppConfig::default());
         assert_eq!(sections_of(&panel), sections[1..]);
+    }
+
+    /// The tile's tags show in place of its options: a switch per tag offered,
+    /// then the row that types a new one; offering others lays them out again,
+    /// moving the sections after, and the options come back on their Tags row.
+    #[test]
+    fn the_tags_show_in_place_of_the_options() {
+        let mut panel = Drawers::new();
+        let tags = |list: &[&str]| list.iter().map(|t| t.to_string()).collect::<Vec<_>>();
+        let tile = HomeTile {
+            tags: tags(&["rpg", "co-op"]),
+            ..tile(true, false)
+        };
+        panel.open_home(Some(tile), None, &AppConfig::default());
+        panel.select_entry(Entry::Options(OptionsRow::Tags));
+        assert_eq!(panel.press(), Press::Open);
+        panel.show_tags();
+        let nesting = Nesting {
+            section: DrawerSection::Access(AccessSection::Bookmark),
+            from: Entry::Options(OptionsRow::Tags),
+        };
+        assert_eq!(panel.nested(), Some(nesting));
+        assert_eq!(panel.section(), Some(AccessSection::Bookmark));
+        assert_eq!(
+            list_entries(&panel),
+            [Entry::Tag(0), Entry::Tag(1), Entry::NewTag]
+        );
+        assert_eq!(panel.row(), Entry::Tag(0));
+        let new_tag = panel.list().end - 1;
+        assert!(panel.rows()[new_tag].rule_above);
+        assert_eq!(panel.label(new_tag - 1), "co-op");
+        assert_eq!(panel.press(), Press::Toggle);
+        assert_eq!(
+            (panel.x_verb(), panel.y_verb()),
+            (Some("remove"), Some("rename"))
+        );
+        panel.start_naming(OptionsText::Tag(1), "Co-op".into());
+        assert_eq!(panel.label(new_tag - 1), "Co-op");
+        panel.take_naming();
+        panel.set_tags(tags(&["rpg", "co-op", "arcade"]));
+        assert_eq!(panel.tag(2), Some("arcade"));
+        assert_eq!(list_entries(&panel).len(), 4);
+        panel.select_entry(Entry::NewTag);
+        panel.set_tags(Vec::new());
+        assert_eq!(list_entries(&panel), [Entry::NewTag]);
+        assert_eq!(panel.row(), Entry::NewTag);
+        assert!(!panel.rows()[panel.selected()].rule_above);
+        panel.switch_section(1);
+        assert_eq!(panel.section(), Some(AccessSection::Home));
+        assert!(!list_entries(&panel).contains(&Entry::NewTag));
+        panel.close_nested();
+        assert_eq!(panel.nested(), None);
+        assert_eq!(list_entries(&panel), options_rows(true, false));
+        assert_eq!(panel.row(), Entry::Options(OptionsRow::Tags));
     }
 
     /// Over the bookmarks Quick Access shows a bookmark's options alone.

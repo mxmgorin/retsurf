@@ -11,7 +11,7 @@
 
 use crate::config::token_enum::token_enum;
 use crate::config::{HomeSort, overlay};
-use crate::data::clock;
+use crate::data::{clock, tags};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use toml::value::{Date, Datetime, Offset, Time};
@@ -62,7 +62,7 @@ impl PartialEq for Filter {
         match (self, other) {
             (Filter::All, Filter::All) => true,
             (Filter::Launch(a), Filter::Launch(b)) => a == b,
-            (Filter::Tag(a), Filter::Tag(b)) => same_tag(a, b),
+            (Filter::Tag(a), Filter::Tag(b)) => tags::same(a, b),
             (Filter::All | Filter::Launch(_) | Filter::Tag(_), _) => false,
         }
     }
@@ -121,7 +121,7 @@ impl Filter {
         match self {
             Filter::All => true,
             Filter::Launch(launch) => bookmark.launch == *launch,
-            Filter::Tag(tag) => bookmark.tags.iter().any(|t| same_tag(t, tag)),
+            Filter::Tag(tag) => bookmark.has_tag(tag),
         }
     }
 
@@ -151,16 +151,9 @@ pub fn filters(all: &[Bookmark], current: &Filter) -> Vec<Filter> {
             .into_iter()
             .filter(narrows),
     );
-    let mut tags: Vec<(&str, usize)> = Vec::new();
-    for tag in all.iter().flat_map(|b| &b.tags) {
-        match tags.iter_mut().find(|(t, _)| same_tag(t, tag)) {
-            Some((_, n)) => *n += 1,
-            None => tags.push((tag, 1)),
-        }
-    }
-    tags.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
     out.extend(
-        tags.into_iter()
+        tags::counts(all.iter().map(|b| &b.tags))
+            .into_iter()
             .map(|(tag, _)| Filter::parse(tag))
             .filter(|f| matches!(f, Filter::Tag(_)) && narrows(f)),
     );
@@ -275,6 +268,10 @@ pub struct Bookmark {
 }
 
 impl Bookmark {
+    pub fn has_tag(&self, tag: &str) -> bool {
+        self.tags.iter().any(|t| tags::same(t, tag))
+    }
+
     /// Whether removing it would lose more than the address.
     pub fn has_settings(&self) -> bool {
         !self.tags.is_empty()
@@ -289,7 +286,7 @@ impl Bookmark {
             id,
             name: raw.name,
             url: normalize(&raw.url),
-            tags: clean_tags(raw.tags),
+            tags: tags::clean(raw.tags),
             launch: raw.launch,
             reader: raw.reader,
             order: raw.order,
@@ -488,7 +485,53 @@ impl Bookmarks {
     /// Replace the tags of the bookmark at `index`. Writes its file.
     pub fn set_tags(&mut self, index: usize, tags: Vec<String>) {
         if let Some(bookmark) = self.items.get_mut(index) {
-            bookmark.tags = clean_tags(tags);
+            bookmark.tags = tags::clean(tags);
+            bookmark.save();
+        }
+    }
+
+    /// Put `tag` on the bookmark at `index`, or take it off one carrying it.
+    /// Writes its file.
+    pub fn toggle_tag(&mut self, index: usize, tag: &str) {
+        if let Some(bookmark) = self.items.get_mut(index) {
+            bookmark.tags = match bookmark.has_tag(tag) {
+                true => tags::without(&bookmark.tags, tag),
+                false => tags::merged(&bookmark.tags, &[tag.to_string()]),
+            };
+            bookmark.save();
+        }
+    }
+
+    /// Respell tag `from` as `to` on every bookmark carrying it, merging it
+    /// into a tag spelled `to` already. Writes their files; the Hub's filter
+    /// follows.
+    pub fn rename_tag(&mut self, from: &str, to: &str) {
+        self.retag(from, |list| tags::renamed(list, from, to));
+        if self.filter == Filter::Tag(from.to_string()) {
+            self.filter = Filter::Tag(to.to_string());
+        }
+    }
+
+    /// Take `tag` off every bookmark. Writes their files; a filter left with
+    /// nothing to list falls back to All.
+    pub fn remove_tag(&mut self, tag: &str) {
+        self.retag(tag, |list| tags::without(list, tag));
+        if !self.items.iter().any(|b| self.filter.admits(b)) {
+            self.filter = Filter::All;
+        }
+        self.cursor.clamp(self.shown().len());
+    }
+
+    /// How many bookmarks carry `tag`.
+    pub fn carrying(&self, tag: &str) -> usize {
+        self.items.iter().filter(|b| b.has_tag(tag)).count()
+    }
+
+    /// Replace the tags of every bookmark carrying `tag` by what `change`
+    /// makes of them, writing their files.
+    fn retag(&mut self, tag: &str, change: impl Fn(&[String]) -> Vec<String>) {
+        for bookmark in self.items.iter_mut().filter(|b| b.has_tag(tag)) {
+            bookmark.tags = change(&bookmark.tags);
             bookmark.save();
         }
     }
@@ -625,29 +668,6 @@ fn manual_order(a: &Bookmark, b: &Bookmark) -> std::cmp::Ordering {
 /// so an exact match finds a page's bookmark; as given when it does not parse.
 fn normalize(url: &str) -> String {
     url::Url::parse(url).map_or_else(|_| url.to_string(), |parsed| parsed.to_string())
-}
-
-/// Tags typed as one comma-separated line.
-pub fn split_tags(text: &str) -> Vec<String> {
-    clean_tags(text.split(',').map(str::to_string).collect())
-}
-
-fn clean_tags(tags: Vec<String>) -> Vec<String> {
-    let mut out: Vec<String> = Vec::with_capacity(tags.len());
-    for tag in tags {
-        let tag = tag.trim();
-        if !tag.is_empty() && !out.iter().any(|t| same_tag(t, tag)) {
-            out.push(tag.to_string());
-        }
-    }
-    out
-}
-
-/// Whether `a` and `b` are one tag, spelled in either case.
-fn same_tag(a: &str, b: &str) -> bool {
-    a.chars()
-        .flat_map(char::to_lowercase)
-        .eq(b.chars().flat_map(char::to_lowercase))
 }
 
 fn dir() -> String {
@@ -990,7 +1010,6 @@ mod tests {
         let offered = filters(&all, &news);
         assert_eq!(offered.len(), 2);
         assert_eq!(offered[1].label(), "News");
-        assert_eq!(split_tags("News, news"), ["News"]);
     }
 
     #[test]
@@ -1010,12 +1029,6 @@ mod tests {
         assert_eq!(store.selected_index(), Some(0));
         store.step_filter(-1);
         assert_eq!(store.filter(), &Filter::Tag("news".to_string()));
-    }
-
-    #[test]
-    fn tags_split_on_commas() {
-        assert_eq!(split_tags(" arcade, ,co-op ,arcade"), ["arcade", "co-op"]);
-        assert!(split_tags("  ").is_empty());
     }
 
     #[test]

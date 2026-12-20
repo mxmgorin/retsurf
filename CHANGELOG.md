@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings: sections and rows wrap, as in the Hub and Quick Access
 - Bookmarks are a screen of their own, out of the Hub, opened from Quick Access's Hub section: its sections are the filters, Y opens a bookmark's options, X removes it
 - Home: X removes the focused bookmark and Y opens its options, as in Bookmarks; Quick Access's Sort row steps the sort
+- Tags in a bookmark's Quick Access rows lists every tag, a switch each and New tag to type more, in place of one comma-separated line; X removes a tag from every bookmark, Y renames it on every bookmark, B goes back
 - History and Downloads: Clear all and Clear finished sit centred under the list
 - Page theme, Font size, User agent, Ad blocker and JS preset apply on a reload: a changed row wears ↻ in Quick Access and Settings, and closing either asks to reload, Later leaving them for the page's next load
 - Section bars: the shown section's icon is filled and lit, the others muted; icons are larger

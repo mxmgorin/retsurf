@@ -141,7 +141,7 @@ pub(super) fn paint_pending_switch(ui: &egui::Ui, row: egui::Rect, selected: boo
 }
 
 /// The width [`paint_switch`] takes at a row's trailing edge.
-fn switch_width(ui: &egui::Ui) -> f32 {
+pub(super) fn switch_width(ui: &egui::Ui) -> f32 {
     let Switch::Marks { on, off } = &style().switch else {
         return SWITCH_W;
     };
