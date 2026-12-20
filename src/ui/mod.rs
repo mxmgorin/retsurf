@@ -141,6 +141,16 @@ fn drop_egui_focus(ctx: &egui::Context) {
     });
 }
 
+/// Drop egui's keyboard focus unless a text field holds it; returns whether
+/// any was dropped.
+fn drop_focus_off_fields(ctx: &egui::Context) -> bool {
+    let off_field = ctx.memory(|m| m.focused().is_some()) && !ctx.text_edit_focused();
+    if off_field {
+        drop_egui_focus(ctx);
+    }
+    off_field
+}
+
 /// The OSK's selection anchor and caret, as char indices; equal when nothing is
 /// selected.
 pub(super) type OskCaret = (usize, usize);
@@ -1283,6 +1293,11 @@ impl AppUi {
                     && let Some(summary) = &self.memory_summary
                 {
                     memory::add_memory(ctx, summary);
+                }
+
+                // Focus Tab parks on a button would take every key from the app.
+                if drop_focus_off_fields(ctx) {
+                    self.request_repaint();
                 }
             });
         }

@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `close_tab` closes the highlighted tab in Quick Tabs and on the Tabs screen
 - Quick Tabs: `new_tab` opens a tab in the space shown; `tab_next` / `tab_prev` and `space_next` / `space_prev` switch with it open
 - Gamepad shortcuts no longer act behind the confirmation popup, the intro and the update notice
+- Tab no longer leaves the keyboard stuck on a button until Esc
 
 ## [0.13.0] - 2026-12-12
 
