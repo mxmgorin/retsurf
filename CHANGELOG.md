@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Tabs and the Tabs screen: New tab is a + button pinned under the tabs, labelled on the Tabs screen
 - Quick Tabs: beside +, the tab count opens the Tabs screen; Left / Right move between the two
 - Quick Access: Settings and Quit are buttons under every section, as + is in Quick Tabs; Left / Right move between the two
-- Quick Access sections: Page is Tab, View is Page, More is Hub
+- Quick Access sections: Page is Tab, View is Page, More is Hub, Bookmark is Tile
 - Quick Access: the Game section shows only in Game Mode; Enter and Exit game mode sit in the Tab section, JS preset in the Page section over a page
 - The Hub's lists and the tab grid wrap: Up from the top reaches the bottom row
 - The Hub's sections are History and Downloads

@@ -175,7 +175,7 @@ impl AccessSection {
             AccessSection::Tab => "Tab",
             AccessSection::Page => "Page",
             AccessSection::Game => "Game",
-            AccessSection::Bookmark => "Bookmark",
+            AccessSection::Bookmark => "Tile",
             AccessSection::Home => "Home",
             AccessSection::Hub => "Hub",
         }

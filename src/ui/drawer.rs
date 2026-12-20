@@ -537,7 +537,7 @@ fn section_glyph(section: AccessSection) -> &'static str {
         AccessSection::Tab => bold::BROWSER,
         AccessSection::Page => bold::SLIDERS_HORIZONTAL,
         AccessSection::Game => bold::GAME_CONTROLLER,
-        AccessSection::Bookmark => bold::BOOKMARK_SIMPLE,
+        AccessSection::Bookmark => bold::SQUARE_LOGO,
         AccessSection::Home => bold::HOUSE,
         AccessSection::Hub => bold::LIST_BULLETS,
     }
