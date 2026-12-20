@@ -35,12 +35,13 @@ mod tab_thumbs;
 pub mod theme;
 mod toast;
 mod toolbar;
+mod unloaded;
 mod update_notice;
 
 pub use self::bookmark_list::TAG_ICON;
 pub use self::brand::splash::add_splash;
 pub use self::game::mode::game_mode_hint;
-pub use self::labels::bookmark_label;
+pub use self::labels::{bookmark_label, site_label};
 pub use self::overlays::Focus;
 pub use self::toast::{NOTICE, Toast, browser_toast};
 
@@ -65,6 +66,7 @@ use crate::{
     overlay::osk::Osk,
     overlay::prompt::Prompt,
     overlay::settings::Settings,
+    overlay::unloaded::UnloadedCard,
     overlay::update_notice::UpdateNotice,
     platform::window::AppWindow,
     update::Updater,
@@ -204,6 +206,7 @@ struct FrameInputs {
     zoom_pct: Option<u16>,
     /// Tab snapshots for the tabs screen and Quick Tabs (empty unless either is open).
     tab_infos: Vec<TabInfo>,
+    tab_count: usize,
     osk_field: OskField,
     /// Where the OSK's caret sits, mirrored into each `TextEdit`.
     osk_caret: OskCaret,
@@ -392,6 +395,8 @@ pub struct AppUi {
     /// Whether the active tab is on Home (mirrored each frame from
     /// [`crate::browser::AppBrowser::on_home_page`]); drives [`Focus::Home`].
     home_active: bool,
+    /// The card over the shown tab's placeholder; drives [`Focus::Unloaded`].
+    pub unloaded: UnloadedCard,
     /// `[home]`, and the banner it may draw, rasterized on first use.
     home_config: HomeConfig,
     /// Whether Home's footer names pad buttons.
@@ -500,6 +505,7 @@ impl AppUi {
             intro: Intro::default(),
             home: Home::new(search_field(home_config.search)),
             home_active: false,
+            unloaded: UnloadedCard::default(),
             page_icons: favicon::PageIcons::new(interface.page_icons.shown()),
             tab_thumbs: tab_thumbs::TabThumbs::default(),
             tab_layout: interface.tab_layout,
@@ -710,6 +716,7 @@ impl AppUi {
         FrameInputs {
             zoom_pct,
             tab_infos,
+            tab_count: browser.tab_count(),
             osk_field: self.osk_target_field(),
             osk_caret: self.osk.caret(),
             chrome_hidden: ChromeHidden {
@@ -938,7 +945,7 @@ impl AppUi {
             self.home.clamp(list.visible.len());
         }
         // A startup find waits for a calm screen: nothing open over the page, no game.
-        if matches!(self.focus(), Focus::Page | Focus::Home)
+        if matches!(self.focus(), Focus::Page | Focus::Home | Focus::Unloaded)
             && !browser.in_game_mode()
             && let Some(version) = self.update.take_startup_offer()
         {
@@ -955,6 +962,7 @@ impl AppUi {
             let FrameInputs {
                 zoom_pct,
                 tab_infos,
+                tab_count,
                 osk_field,
                 osk_caret,
                 chrome_hidden,
@@ -1078,7 +1086,7 @@ impl AppUi {
                 let edge_alone = state.is_loading()
                     && !self.kiosk
                     && !self.toolbar_rect.is_positive()
-                    && matches!(self.focus(), Focus::Page | Focus::Home);
+                    && matches!(self.focus(), Focus::Page | Focus::Home | Focus::Unloaded);
                 if edge_alone {
                     toolbar::paint_screen_loading_edge(ctx, position);
                 }
@@ -1136,6 +1144,11 @@ impl AppUi {
                     // The on-screen share: a pushed page hangs off the bottom.
                     let area = self.webview_rect.intersect(ctx.content_rect());
                     home::add_home(ctx, &mut self.home, view, area, home_caret, commands);
+                }
+                if self.unloaded.visible() {
+                    let area = self.webview_rect.intersect(ctx.content_rect());
+                    let other_tabs = tab_count > 1;
+                    unloaded::add_unloaded(ctx, &self.unloaded, area, other_tabs, commands);
                 }
 
                 let row_caret = caret_for(OskField::Row);

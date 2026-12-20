@@ -6,7 +6,8 @@ use super::tab_order::{
     cap_victim, carry_to, focus_after_close, insert_at, nth_space, space_numbers, step_in_space,
     step_space,
 };
-use super::{AppBrowser, MAX_SPACES, SpaceId, Tab, pages::home};
+use super::{AppBrowser, MAX_SPACES, SpaceId, Tab, TabMode, Unloaded, pages::home};
+use crate::config::AppConfig;
 use crate::data::session::{SavedTabs, TabInfo};
 use ::url::Url;
 
@@ -87,26 +88,65 @@ impl AppBrowser {
     /// runtimes with the JS preset of now; the tab keeps its state, but not its
     /// history. `false` when `url` won't parse.
     pub fn reopen_active(&self, url: &str) -> bool {
+        self.reopen_tab(self.inner.active.get(), url)
+    }
+
+    /// Unload the tab at `index` into a placeholder for `page`, out of Game
+    /// Mode; see [`Self::reopen_active`]. `false` when there is no such tab.
+    pub fn unload_tab(&self, index: usize, page: &Unloaded) -> bool {
+        if !self.reopen_tab(index, &page.link()) {
+            return false;
+        }
+        if let Some(tab) = self.inner.tabs.borrow_mut().get_mut(index) {
+            let state = &mut tab.state;
+            state.mode = TabMode::Page;
+            // Ahead of the placeholder's commit: a session saved now must not
+            // reopen the page.
+            state.page_url = page.link();
+            state.unloaded = Some(page.clone());
+            state.heading = None;
+        }
+        true
+    }
+
+    /// Load the page the shown tab's placeholder stands for again, in a fresh
+    /// webview; `false` off a placeholder.
+    pub fn retry_unloaded(&self, config: &AppConfig) -> bool {
+        let Some(page) = self.unloaded() else {
+            return false;
+        };
+        if !self.reopen_active(&page.url) {
+            return false;
+        }
+        self.set_active_zoom(config.browser.page_zoom);
+        true
+    }
+
+    /// [`Self::reopen_active`] for the tab at `index`, shown or not.
+    fn reopen_tab(&self, index: usize, url: &str) -> bool {
         let Some(webview) = self.build_tab(url) else {
             return false;
         };
         let now = self.inner.in_force();
+        let shown = index == self.inner.active.get();
         let mut tabs = self.inner.tabs.borrow_mut();
-        let Some(tab) = tabs.get_mut(self.inner.active.get()) else {
+        let Some(tab) = tabs.get_mut(index) else {
             return false;
         };
-        tab.webview.hide();
-        tab.webview.set_focused(false);
-        webview.show();
-        webview.set_focused(true);
+        if shown {
+            tab.webview.hide();
+            tab.webview.set_focused(false);
+            webview.show();
+            webview.set_focused(true);
+        }
         let old = std::mem::replace(&mut tab.webview, webview);
         let state = &mut tab.state;
         state.loading = true;
         state.heading = Some(url.to_string());
         state.loaded = Some(now);
         state.reader_checked.clear();
-        if state.mode == super::TabMode::Reader {
-            state.mode = super::TabMode::Page;
+        if state.mode == TabMode::Reader {
+            state.mode = TabMode::Page;
         }
         drop(tabs);
         // Dropping the webview closes it in Servo, which may call back in.

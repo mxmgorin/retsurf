@@ -13,7 +13,7 @@ use super::{
     App, AppCommand, HomeAction, HubAction, InputCommand, PromptAction, SettingsAction,
     UpdateNoticeAction,
 };
-use crate::app::command::{ConfirmAction, DrawerAction};
+use crate::app::command::{ConfirmAction, DrawerAction, UnloadedAction};
 use crate::browser::{BrowserCommand, PageValue, PageValues};
 use crate::config::{AppConfig, HomeBookmarksConfig};
 use crate::data::bookmarks::{Filter, Launch};
@@ -21,7 +21,8 @@ use crate::overlay::confirm::Ask;
 use crate::overlay::drawer::{Drawer, Entry};
 use crate::overlay::hub::{Screen, Section};
 use crate::overlay::osk::{Edit, OskCommand};
-use crate::overlay::settings::{Door, Task};
+use crate::overlay::settings::{Door, SettingsSection, Task};
+use crate::overlay::unloaded;
 use crate::overlay::update_notice::Choice;
 use crate::ui::{Focus, Toast, bookmark_label};
 use crate::update::UpdateState;
@@ -88,6 +89,7 @@ impl App {
             AppCommand::Confirm(action) => self.confirm_action(*action, out),
             AppCommand::Settings(action) => self.settings_action(action, out),
             AppCommand::UpdateNotice(action) => self.update_notice_action(action, out),
+            AppCommand::Unloaded(action) => self.unloaded_action(action),
             AppCommand::Intro(action) => self.intro_action(action, out),
             AppCommand::Home(action) => self.home_action(action, out),
             AppCommand::UseSearchEngine(i) => self.use_search_engine(*i),
@@ -307,7 +309,7 @@ impl App {
     /// Bookmark the current page, or remove its bookmark; never the start
     /// page, and never the bookmark the tab runs.
     pub(super) fn toggle_current_bookmark(&mut self) {
-        let url = self.browser.state().page_url().to_string();
+        let url = self.browser.state().shown_url().to_string();
         if url.is_empty() || url == crate::browser::HOME_URL {
             return;
         }
@@ -325,7 +327,7 @@ impl App {
             return None;
         }
         let state = self.browser.state();
-        let url = state.page_url();
+        let url = state.shown_url();
         self.ui
             .hub
             .bookmarks
@@ -593,6 +595,25 @@ impl App {
         }
     }
 
+    /// Press a button on the card over an unloaded page.
+    fn unloaded_action(&mut self, action: &UnloadedAction) {
+        if !self.ui.unloaded.visible() {
+            return;
+        }
+        let choice = match action {
+            UnloadedAction::Activate => self.ui.unloaded.selected(),
+            UnloadedAction::Choose(choice) => *choice,
+        };
+        self.ui.unloaded.focus(choice);
+        match choice {
+            unloaded::Choice::TryAgain => {
+                self.browser.retry_unloaded(&self.config);
+            }
+            unloaded::Choice::Settings => self.open_settings(Some(SettingsSection::System)),
+            unloaded::Choice::Close => self.close_shown_tab(),
+        }
+    }
+
     /// Wipe the browsing data: history, the icons only it referenced, the
     /// finished downloads, the saved session and the open tabs, plus Servo's
     /// cookies, web storage and HTTP cache. Bookmarks and the settings stay.
@@ -724,7 +745,7 @@ impl App {
         }
         match self.ui.focus() {
             Focus::Home if self.config.home.search.shown() => self.ui.home.focus_search(),
-            Focus::Home | Focus::Page | Focus::Hints => {
+            Focus::Home | Focus::Unloaded | Focus::Page | Focus::Hints => {
                 self.ui.hints.hide();
                 self.ui.focus_address_bar(&self.browser);
             }

@@ -211,11 +211,11 @@ fn motion_steps(
 }
 
 /// Whether what has `focus` takes overlay navigation: anything but the page, and
-/// Home while nothing is `typing`.
+/// Home or the card over an unloaded page while nothing is `typing`.
 fn navigable(focus: Focus, typing: bool) -> bool {
     match focus {
         Focus::Page => false,
-        Focus::Home => !typing,
+        Focus::Home | Focus::Unloaded => !typing,
         _ => true,
     }
 }
@@ -294,6 +294,11 @@ fn on_key_down(
                 return;
             }
         }
+    }
+
+    // The card over an unloaded page presses its button, unless the address bar types.
+    if ui.focus() == Focus::Unloaded && !typing(ui, browser) && enter_confirms(key, commands) {
+        return;
     }
 
     if ui.focus() == Focus::Settings {

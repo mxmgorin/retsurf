@@ -41,6 +41,7 @@ pub use page_values::{PageValue, PageValues};
 pub use pages::about::ABOUT_URL;
 pub use pages::home::HOME_URL;
 pub use pages::junk_surfer::inline_game;
+pub use pages::unloaded::{Reason as UnloadReason, Unloaded};
 pub use thumbnail::Thumbnail;
 pub use url::try_into_url;
 
@@ -99,7 +100,8 @@ pub struct AppBrowser {
 pub struct BrowserState {
     /// What is being typed into the address bar; `None` while it shows the site.
     pub draft: Option<String>,
-    /// The tab's loaded URL, written only by [`delegate`] on real navigations.
+    /// The tab's loaded URL, written by [`delegate`] on real navigations and
+    /// by an unload ahead of its placeholder's.
     page_url: String,
     /// Where a load of ours is taking the tab, until its URL commits or the
     /// load ends.
@@ -119,6 +121,8 @@ pub struct BrowserState {
     launched: Option<String>,
     /// The page URL reader view last acted on or looked at.
     reader_checked: String,
+    /// The page the tab's placeholder stands for, while it shows one.
+    unloaded: Option<Unloaded>,
 }
 
 /// What a tab shows over its page. One field, so the views exclude each other.
@@ -144,10 +148,23 @@ impl BrowserState {
         &self.page_url
     }
 
-    /// The site the tab is on: where a load of ours is taking it, else what
+    /// The page the tab is on: the one its placeholder stands for, else what
     /// it has loaded.
+    pub fn shown_url(&self) -> &str {
+        self.unloaded
+            .as_ref()
+            .map_or(&self.page_url, |page| &page.url)
+    }
+
+    /// The site the tab is on: where a load of ours is taking it, else
+    /// [`Self::shown_url`].
     pub fn site_url(&self) -> &str {
-        self.heading.as_deref().unwrap_or(&self.page_url)
+        self.heading.as_deref().unwrap_or_else(|| self.shown_url())
+    }
+
+    /// The page the tab's placeholder stands for, while it shows one.
+    pub fn unloaded(&self) -> Option<&Unloaded> {
+        self.unloaded.as_ref()
     }
 
     /// What the address bar shows: the draft being typed, else the site.
@@ -184,6 +201,7 @@ impl Default for BrowserState {
             mode: TabMode::Page,
             launched: None,
             reader_checked: String::new(),
+            unloaded: None,
         }
     }
 }
@@ -625,13 +643,15 @@ impl AppBrowserInner {
     }
 
     /// Keep the shown tab's frame as its thumbnail, while thumbnails are on and
-    /// the rendering context holds its frame; Home keeps none.
+    /// the rendering context holds its frame; Home keeps none, and a placeholder
+    /// keeps its page's.
     fn capture_active(&self) {
         if !self.thumbnails.get() {
             return;
         }
         let index = self.active.get();
         let (painted, home) = match self.tabs.borrow().get(index) {
+            Some(tab) if tab.state.unloaded.is_some() => return,
             Some(tab) => (
                 tab.painted.get(),
                 tab.state.page_url == pages::home::HOME_URL,
@@ -803,6 +823,11 @@ impl AppBrowser {
     pub fn on_home_page(&self) -> bool {
         let tabs = self.inner.tabs.borrow();
         tabs.get(self.inner.active.get()).is_some_and(Tab::on_home)
+    }
+
+    /// The page the shown tab's placeholder stands for, while it shows one.
+    pub fn unloaded(&self) -> Option<Unloaded> {
+        self.state().unloaded().cloned()
     }
 
     /// The active tab's toolbar state (address bar text + load status). Panics if

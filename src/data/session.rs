@@ -273,7 +273,7 @@ mod tests {
     /// A tab that never finished a load has no URL to save; the active index
     /// must follow the tabs that survive, not their old positions.
     #[test]
-    fn snapshot_drops_unloaded_tabs_and_remaps_active() {
+    fn snapshot_drops_tabs_without_a_url_and_remaps_active() {
         let tabs = [
             tab("", false),
             tab("https://a", false),

@@ -344,14 +344,15 @@ impl App {
         self.pacer.pace(drew, waited, self.window.frame_interval());
     }
 
-    /// Mirror whether the shown tab is on Home into the UI; returns whether it
-    /// changed.
+    /// Mirror whether the shown tab is on Home or a placeholder into the UI;
+    /// returns whether either changed.
     fn sync_home(&mut self) -> bool {
         let changed = self.ui.set_home_active(self.browser.on_home_page());
         if changed {
             self.ui.set_home_pad(self.event_handler.has_pad());
         }
-        changed
+        let unloaded = self.ui.unloaded.sync(self.browser.unloaded());
+        changed || unloaded
     }
 
     /// Take in what the pages reported since the last pass: visits, titles,

@@ -9,7 +9,7 @@
 //! [`crate::overlay::settings`] rows flagged `quick`, applied as they step.
 //! [`crate::app`] drives the drawers and [`crate::ui`] renders them.
 
-use crate::browser::{HOME_URL, PageValue, PageValues, SpaceId, TabMode};
+use crate::browser::{HOME_URL, PageValue, PageValues, SpaceId, TabMode, Unloaded};
 use crate::config::AppConfig;
 use crate::event::bindings::Action;
 use crate::overlay::hub::Section;
@@ -767,7 +767,7 @@ fn space_tabs(tabs: &[TabRow], shown: Option<usize>) -> Vec<SpaceTab> {
             // Home's search field starts empty, so its row keeps the hint.
             address: match tab.url == HOME_URL {
                 true => String::new(),
-                false => tab.url.to_string(),
+                false => Unloaded::parse(tab.url).map_or_else(|| tab.url.to_string(), |p| p.url),
             },
             // A launched bookmark has no address bar to type into.
             typeable: !tab.launched,

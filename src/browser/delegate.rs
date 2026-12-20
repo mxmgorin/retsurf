@@ -111,6 +111,7 @@ impl servo::WebViewDelegate for AppBrowserInner {
         // only log to history when it's the tab the user is actually viewing.
         if let Some(i) = self.tab_index(webview.id()) {
             let visit = self.visit_url(&url);
+            let unloaded = super::pages::unloaded::Unloaded::from_url(&url);
             let url = url.to_string();
             let now = self.in_force();
             let mut tabs = self.tabs.borrow_mut();
@@ -132,8 +133,11 @@ impl servo::WebViewDelegate for AppBrowserInner {
             }
             tabs[i].state.page_url = url.clone();
             tabs[i].state.heading = None;
+            // A placeholder is no visit.
+            let visited = unloaded.is_none();
+            tabs[i].state.unloaded = unloaded;
             drop(tabs);
-            if i == self.active.get() {
+            if i == self.active.get() && visited {
                 self.visited.push(visit);
             }
         }
@@ -395,6 +399,9 @@ impl servo::WebViewDelegate for AppBrowserInner {
                 Some(super::pages::junk_surfer::render())
             }
             true if super::pages::about::is_about(&url) => Some(super::pages::about::render()),
+            true if super::pages::unloaded::is_unloaded(&url) => {
+                Some(super::pages::unloaded::render(&url))
+            }
             _ => None,
         };
 

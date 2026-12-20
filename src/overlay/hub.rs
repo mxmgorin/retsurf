@@ -10,7 +10,7 @@
 
 use super::confirm::Ask;
 use super::tab_list::TabList;
-use crate::browser::{HOME_URL, SpaceId};
+use crate::browser::{HOME_URL, SpaceId, Unloaded};
 use crate::config::{DownloadsConfig, HistoryConfig};
 use crate::data::bookmarks::Bookmarks;
 use crate::data::downloads::Downloads;
@@ -294,10 +294,11 @@ impl Hub {
     }
 
     /// Whether `tab`'s page can be bookmarked or unbookmarked: never the start
-    /// page, and never the bookmark the tab runs.
+    /// page or a placeholder, and never the bookmark the tab runs.
     pub fn can_toggle_bookmark(&self, tab: &TabInfo) -> bool {
         let runs_it = tab.launched && self.is_bookmarked(&tab.url);
-        !tab.url.is_empty() && tab.url != HOME_URL && !runs_it
+        let placeholder = Unloaded::parse(&tab.url).is_some();
+        !tab.url.is_empty() && tab.url != HOME_URL && !placeholder && !runs_it
     }
 
     /// Whether `url` is a saved bookmark (drives the toolbar bookmark icon).

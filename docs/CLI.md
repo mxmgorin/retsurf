@@ -19,7 +19,7 @@ IndexedDB); names differing only in case or punctuation share them. `.br` and `.
 are decompressed.
 
 In a kiosk the page cannot open new windows, download files or go to another site. Start +
-Select quits, as does a key bound to `quit`; the memory guard quits too, instead of closing
+Select quits, as does a key bound to `quit`; the memory guard quits too, instead of unloading
 the page. The saved tabs are left as they were.
 
 ## Examples

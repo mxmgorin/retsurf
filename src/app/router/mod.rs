@@ -18,6 +18,7 @@ mod osk;
 mod page;
 mod prompt;
 mod settings;
+mod unloaded;
 mod update_notice;
 
 pub(super) use analog::Sticks;
@@ -155,6 +156,7 @@ impl App {
             Focus::GameMapEdit => self.route_map_edit(input, out),
             Focus::Settings => self.route_settings(input, out),
             Focus::Home => self.route_home(input, out),
+            Focus::Unloaded => self.route_unloaded(input, out),
             Focus::Hints | Focus::Page => self.route_page(input, out),
         }
     }

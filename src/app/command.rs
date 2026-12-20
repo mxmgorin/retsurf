@@ -10,6 +10,7 @@ use crate::overlay::hub::Section;
 use crate::overlay::osk::{OskCommand, PadInput};
 use crate::overlay::settings::SettingsSection;
 use crate::overlay::space_bar::SpaceStop;
+use crate::overlay::unloaded;
 use crate::overlay::update_notice::Choice;
 use inputbind::Pad;
 
@@ -26,6 +27,8 @@ pub enum AppCommand {
     Input(InputCommand),
     Hub(HubAction),
     UpdateNotice(UpdateNoticeAction),
+    /// An action on the card over an unloaded page (see [`crate::overlay::unloaded`]).
+    Unloaded(UnloadedAction),
     /// An action on the intro (see [`crate::overlay::intro`]).
     Intro(IntroAction),
     ToggleBookmark,
@@ -70,6 +73,7 @@ impl AppCommand {
             | AppCommand::GameMapEdit(_) => true,
             AppCommand::Browser(_)
             | AppCommand::Hub(_)
+            | AppCommand::Unloaded(_)
             | AppCommand::ToggleBookmark
             | AppCommand::FocusAddressBar
             | AppCommand::CloseTab
@@ -92,6 +96,7 @@ impl AppCommand {
             | AppCommand::Hub(_)
             | AppCommand::Confirm(_)
             | AppCommand::UpdateNotice(_)
+            | AppCommand::Unloaded(_)
             | AppCommand::Intro(_)
             | AppCommand::ToggleBookmark
             | AppCommand::FocusAddressBar
@@ -273,6 +278,15 @@ pub enum UpdateNoticeAction {
     Choose(Choice),
     /// Dismiss, as Later does.
     Cancel,
+}
+
+/// Actions on the card over an unloaded page (see [`crate::overlay::unloaded`]).
+#[derive(Clone)]
+pub enum UnloadedAction {
+    /// Press the focused button.
+    Activate,
+    /// Press `choice` directly, as a click does.
+    Choose(unloaded::Choice),
 }
 
 /// Actions on the intro (see [`crate::overlay::intro`]).

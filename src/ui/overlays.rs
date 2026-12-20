@@ -43,6 +43,9 @@ pub enum Focus {
     Hints,
     /// The Home overlay (active tab is on `retsurf:home`).
     Home,
+    /// The card over a page unloaded to free memory (active tab is on
+    /// `retsurf:unloaded`).
+    Unloaded,
     /// No overlay: input goes to the page or the toolbar.
     Page,
 }
@@ -63,6 +66,7 @@ impl Focus {
             | Focus::Settings
             | Focus::Hints
             | Focus::Home
+            | Focus::Unloaded
             | Focus::Page => false,
         }
     }
@@ -78,9 +82,13 @@ impl Focus {
             | Focus::Drawer
             | Focus::GameInputMaps
             | Focus::GameMapEdit => true,
-            Focus::Osk | Focus::Prompt | Focus::Hub | Focus::Hints | Focus::Home | Focus::Page => {
-                false
-            }
+            Focus::Osk
+            | Focus::Prompt
+            | Focus::Hub
+            | Focus::Hints
+            | Focus::Home
+            | Focus::Unloaded
+            | Focus::Page => false,
         }
     }
 
@@ -102,6 +110,7 @@ impl Focus {
             | Focus::GameMapEdit
             | Focus::Hints
             | Focus::Home
+            | Focus::Unloaded
             | Focus::Page => false,
         }
     }
@@ -160,6 +169,8 @@ impl AppUi {
             Focus::Hints
         } else if self.home_active {
             Focus::Home
+        } else if self.unloaded.visible() {
+            Focus::Unloaded
         } else {
             Focus::Page
         }

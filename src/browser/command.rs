@@ -35,6 +35,8 @@ impl AppBrowser {
         match command {
             BrowserCommand::Back => _ = self.inner.active_webview().map(|x| x.go_back(1)),
             BrowserCommand::Forward => _ = self.inner.active_webview().map(|x| x.go_forward(1)),
+            // A placeholder reloads the page it stands for.
+            BrowserCommand::Reload if self.retry_unloaded(config) => {}
             BrowserCommand::Reload => {
                 if let Some(webview) = self.inner.active_webview() {
                     self.mark_loading();

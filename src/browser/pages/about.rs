@@ -2,6 +2,7 @@
 //! the build and its components, the source link, the NOTICE, the README's
 //! Credits list and the full GPL text.
 
+use super::escape;
 use crate::overlay::settings::{NOTICE, about_info};
 
 /// The internal URL the page lives at.
@@ -78,13 +79,6 @@ fn link_markdown(text: &str) -> String {
     }
     html.push_str(&escape(rest));
     html
-}
-
-fn escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }
 
 #[cfg(test)]

@@ -102,7 +102,7 @@ impl App {
             true => Over::Home,
             false => Over::Tab(self.browser.mode()),
         };
-        let url = self.browser.state().page_url().to_string();
+        let url = self.browser.state().shown_url().to_string();
         let page = self.browser.page_values();
         let infos = self.browser.tabs();
         let tabs: Vec<TabRow> = infos

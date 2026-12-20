@@ -1,21 +1,22 @@
 //! The memory guard (`[performance] memory_guard`): when the [`MemoryGuard`]
-//! trips, close the tab holding the most memory. Servo cannot suspend or
-//! shrink a page, so closing its webview is the only lever.
+//! trips, unload the tab holding the most memory into a placeholder naming its
+//! page. Servo cannot suspend or shrink a page, so closing its webview is the
+//! only lever.
 //!
 //! [`Guard`] judges a trip and the report it waits on into a [`Verdict`];
 //! [`App`] carries the verdict out.
 
 use super::App;
-use crate::browser::HOME_URL;
+use crate::browser::{HOME_URL, UnloadReason, Unloaded};
 use crate::data::session::TabInfo;
 use crate::event::user::UserEventSender;
 use crate::platform::memory_guard::{MemoryGuard, Trip};
-use crate::ui::{NOTICE, Toast};
+use crate::ui::{NOTICE, Toast, site_label};
 use servo::profile_traits::mem::MemoryReportResult;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-/// How long a trip waits for the memory report before closing the active tab.
+/// How long a trip waits for the memory report before unloading the active tab.
 /// A debug build took 4.3 s on a heavy page.
 const REPORT_WAIT: Duration = Duration::from_secs(5);
 
@@ -25,8 +26,8 @@ pub(super) enum Verdict {
     Idle,
     /// Drop any report already in and ask for a fresh one.
     AskReport,
-    /// Close the tab at this index.
-    Close(usize),
+    /// Unload the tab at this index.
+    Unload(usize, UnloadReason),
     Quit,
 }
 
@@ -44,8 +45,8 @@ pub(super) struct Context {
 pub(super) struct Guard {
     /// `None` where system memory cannot be read.
     worker: Option<MemoryGuard>,
-    /// When a trip requested the report naming the tab to close.
-    asked: Option<Instant>,
+    /// When a trip requested the report naming the tab to unload, and why.
+    asked: Option<(Instant, UnloadReason)>,
 }
 
 impl Guard {
@@ -85,15 +86,15 @@ impl Guard {
                 return Verdict::Quit;
             } else if cx.tab_count > 1 {
                 log::warn!("memory guard: {trip}; finding the heaviest tab");
-                self.asked = Some(cx.now);
+                self.asked = Some((cx.now, reason(trip)));
                 return Verdict::AskReport;
             } else {
                 log::warn!("memory guard: {trip}");
-                return Verdict::Close(cx.active_tab);
+                return Verdict::Unload(cx.active_tab, reason(trip));
             }
         }
 
-        let Some(asked) = self.asked else {
+        let Some((asked, why)) = self.asked else {
             return Verdict::Idle;
         };
         let waited = cx.now.saturating_duration_since(asked);
@@ -103,13 +104,21 @@ impl Guard {
                 heaviest_tab(&report, &tabs)
             }
             None if waited >= REPORT_WAIT => {
-                log::warn!("memory guard: no report in time, closing the active tab");
+                log::warn!("memory guard: no report in time, unloading the active tab");
                 None
             }
             None => return Verdict::Idle,
         };
         self.asked = None;
-        Verdict::Close(index.unwrap_or(cx.active_tab))
+        Verdict::Unload(index.unwrap_or(cx.active_tab), why)
+    }
+}
+
+/// What the placeholder says of `trip`.
+fn reason(trip: Trip) -> UnloadReason {
+    match trip {
+        Trip::LowMemory { .. } => UnloadReason::LowMemory,
+        Trip::Pressure { .. } => UnloadReason::Pressure,
     }
 }
 
@@ -137,32 +146,38 @@ impl App {
                 let _ = self.browser.take_memory_report();
                 self.browser.request_memory_report();
             }
-            Verdict::Close(index) => self.close_for_memory(index),
+            Verdict::Unload(index, reason) => self.unload_for_memory(index, reason),
             Verdict::Quit => self.shutdown(),
         }
     }
 
-    /// Close the tab at `index`, except Home, which would only reopen.
-    fn close_for_memory(&mut self, index: usize) {
-        let Some(url) = self.browser.tabs().get(index).map(|t| t.url.clone()) else {
+    /// Unload the tab at `index` into a placeholder naming its page and
+    /// `reason`. Home and a placeholder hold no page to unload.
+    fn unload_for_memory(&mut self, index: usize, reason: UnloadReason) {
+        let Some(tab) = self.browser.tabs().into_iter().nth(index) else {
             return;
         };
-        if url == HOME_URL {
-            log::warn!("memory guard: Home is the tab to close; left open");
+        if tab.url == HOME_URL || Unloaded::parse(&tab.url).is_some() {
+            log::warn!("memory guard: tab {index} holds no page to unload; left open");
             return;
         }
-        log::warn!("memory guard: closing tab {index} ({url})");
-        self.close_tab_at(index);
+        log::warn!("memory guard: unloading tab {index} ({})", tab.url);
+        let page = Unloaded {
+            url: tab.url,
+            title: tab.title,
+            reason,
+        };
+        if !self.browser.unload_tab(index, &page) {
+            return;
+        }
+        self.heap_trim.schedule();
         // Now, so a freeze or a kill cannot restore the page.
         self.save_session();
-        let host = url::Url::parse(&url)
-            .ok()
-            .and_then(|u| u.host_str().map(str::to_string))
-            .unwrap_or(url);
-        self.ui.toast_for(
-            Toast::warn(format!("{host} needed more memory than this device has")),
-            NOTICE,
-        );
+        // The shown tab's placeholder explains itself.
+        if index != self.browser.active_tab() {
+            let text = format!("{} unloaded to free memory", site_label(&page.url));
+            self.ui.toast_for(Toast::warn(text), NOTICE);
+        }
     }
 }
 
@@ -325,7 +340,7 @@ mod tests {
     }
 
     #[test]
-    fn a_lone_tab_closes_at_once() {
+    fn a_lone_tab_unloads_at_once() {
         let mut guard = guard();
         let cx = Context {
             active_tab: 3,
@@ -333,12 +348,12 @@ mod tests {
         };
         assert_eq!(
             guard.decide(Some(TRIP), &cx, never_asked),
-            Verdict::Close(3)
+            Verdict::Unload(3, UnloadReason::Pressure)
         );
     }
 
     #[test]
-    fn several_tabs_close_the_one_the_report_names() {
+    fn several_tabs_unload_the_one_the_report_names() {
         let mut guard = guard();
         let now = Instant::now();
         assert_eq!(
@@ -350,21 +365,52 @@ mod tests {
             let report = report(&[("url(https://a.test/)", 10), ("url(https://b.test/)", 300)]);
             Some((report, tabs(&["https://a.test/", "https://b.test/"])))
         };
-        assert_eq!(guard.decide(None, &cx(2, now), take), Verdict::Close(1));
+        assert_eq!(
+            guard.decide(None, &cx(2, now), take),
+            Verdict::Unload(1, UnloadReason::Pressure)
+        );
         assert_eq!(guard.decide(None, &cx(2, now), never_asked), Verdict::Idle);
     }
 
+    /// The reason a trip gives survives the wait for the report.
     #[test]
-    fn a_report_naming_no_tab_closes_the_active_one() {
+    fn the_unload_carries_the_trips_reason() {
+        let mut guard = guard();
+        let now = Instant::now();
+        let low = Trip::LowMemory {
+            free: Headroom {
+                ram_kb: 0,
+                swap_kb: 0,
+            },
+            floor_kb: 0,
+        };
+        guard.decide(Some(low), &cx(2, now), never_asked);
+        let take = || {
+            Some((
+                report(&[("url(https://a.test/)", 10)]),
+                tabs(&["https://a.test/"]),
+            ))
+        };
+        assert_eq!(
+            guard.decide(None, &cx(2, now), take),
+            Verdict::Unload(0, UnloadReason::LowMemory)
+        );
+    }
+
+    #[test]
+    fn a_report_naming_no_tab_unloads_the_active_one() {
         let mut guard = guard();
         let now = Instant::now();
         guard.decide(Some(TRIP), &cx(2, now), never_asked);
         let take = || Some((report(&[("image-cache", 1000)]), tabs(&["https://a.test/"])));
-        assert_eq!(guard.decide(None, &cx(2, now), take), Verdict::Close(0));
+        assert_eq!(
+            guard.decide(None, &cx(2, now), take),
+            Verdict::Unload(0, UnloadReason::Pressure)
+        );
     }
 
     #[test]
-    fn no_report_in_time_closes_the_active_tab() {
+    fn no_report_in_time_unloads_the_active_tab() {
         let mut guard = guard();
         let now = Instant::now();
         guard.decide(Some(TRIP), &cx(2, now), never_asked);
@@ -372,7 +418,7 @@ mod tests {
         assert_eq!(guard.decide(None, &cx(2, short), no_report), Verdict::Idle);
         assert_eq!(
             guard.decide(None, &cx(2, now + REPORT_WAIT), no_report),
-            Verdict::Close(0)
+            Verdict::Unload(0, UnloadReason::Pressure)
         );
         assert_eq!(guard.asked, None);
     }

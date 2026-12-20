@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - What cannot be undone asks in a popup, A pressing the lit button, Left / Right moving it and B cancelling: Clear all, Clear finished, Quit, Reset site settings, Reload over a game, removing a bookmark with tags or settings, Clear browsing data and Restore all defaults
 - New tagline: "Web browser for handhelds and beyond", in Settings > About, the package descriptions and the cover
 - Memory guard: memory pressure trips it only while the system is swapping, not whenever swap is in use
+- Memory guard: the tab stays open with a card in place of its page, saying why it went and what helps, with Try again, Memory settings and Close tab; Reload loads the page again; restarting keeps the card
 - Memory guard: the log names the free RAM and swap when it trips
 
 ### Removed
