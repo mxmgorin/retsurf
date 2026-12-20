@@ -2,12 +2,13 @@
 //! [`crate::overlay::settings`]: a section bar like the Hub's over the shown
 //! section's rows.
 
+use super::OskCaret;
 use super::keys;
 use super::panel::{self, ROW_GAP, ROW_RADIUS, SIDES, Tone, center_selected, section_scroll};
 use super::svg::SvgTexture;
 use super::theme::{self, palette, text_size};
 use crate::app::command::{AppCommand, SettingsAction};
-use crate::config::FaceLabels;
+use crate::config::{FaceLabels, QUERY_MARK};
 use crate::data::downloads::format_size;
 use crate::overlay::settings::{
     AboutLink, Door, EngineAction, EngineRow, EngineTitle, Kind, RESET_ROWS, Settings,
@@ -214,6 +215,17 @@ pub(super) struct AboutView<'a> {
     pub update: &'a UpdateState,
     /// The app icon; `None` when it does not rasterize.
     pub icon: Option<&'a egui::TextureHandle>,
+}
+
+/// What the settings overlay draws besides its own state.
+pub(super) struct SettingsView<'a> {
+    pub about: AboutView<'a>,
+    pub input_map_name: &'a str,
+    pub face: FaceLabels,
+    /// Whether a footer names what the buttons do.
+    pub button_hints: bool,
+    /// The keyboard's selection in a row it types into, while it does.
+    pub caret: Option<OskCaret>,
 }
 
 /// The app icon heading the About section, rasterized on first use.
@@ -426,12 +438,14 @@ fn add_controls(
 }
 
 /// The search-engine list or one engine's rows, under a title naming the
-/// level. State lives in [`crate::overlay::settings::Settings`].
+/// level, a name or URL being typed under the keyboard's `caret`. State lives
+/// in [`crate::overlay::settings::Settings`].
 fn add_engines(
     ui: &mut egui::Ui,
     settings: &Settings,
     screen: egui::Rect,
     foot: f32,
+    caret: Option<OskCaret>,
     commands: &mut Vec<AppCommand>,
 ) {
     let Some((title, rows)) = settings.engine_screen() else {
@@ -454,19 +468,44 @@ fn add_engines(
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         for (i, row) in rows.into_iter().enumerate() {
             let new = matches!(row, EngineRow::New { .. });
+            let focused = i == sel;
+            let field = match &row {
+                EngineRow::New {
+                    url_for,
+                    typed: Some(text),
+                } => Some((Some(bold::PLUS), text, field_hint(url_for.is_some()))),
+                EngineRow::Typed(action, text) => {
+                    Some((None, text, field_hint(*action == EngineAction::Url)))
+                }
+                _ => None,
+            };
+            if let Some((icon, text, hint)) = field {
+                let resp = panel::field_row(ui, full_w, icon, text, &hint, caret);
+                if focused {
+                    center_selected(&resp);
+                }
+                if new {
+                    panel::divider(ui, full_w);
+                }
+                continue;
+            }
             let (label, value, tone) = match row {
-                EngineRow::New { url_for, typed } => {
+                EngineRow::New { url_for, .. } => {
                     let label = match url_for {
                         Some(name) => format!("URL of {name}"),
                         None => "New engine".to_string(),
                     };
-                    (format!("{}  {label}", bold::PLUS), typed, Tone::Action)
+                    (
+                        format!("{}  {label}", bold::PLUS),
+                        String::new(),
+                        Tone::Action,
+                    )
                 }
                 EngineRow::Engine { name, in_use } => {
                     let value = if in_use { "in use" } else { "" };
                     (name, value.to_string(), Tone::Plain)
                 }
-                EngineRow::Take(action, value) => {
+                EngineRow::Take(action, value) | EngineRow::Typed(action, value) => {
                     let tone = match action {
                         EngineAction::Delete => Tone::Danger,
                         _ => Tone::Plain,
@@ -479,7 +518,6 @@ fn add_engines(
                 }
                 EngineRow::Answer(false) => ("Cancel".to_string(), String::new(), Tone::Plain),
             };
-            let focused = i == sel;
             let resp = panel::toned_named_row(ui, full_w, focused, &label, &value, tone);
             if focused {
                 center_selected(&resp);
@@ -493,6 +531,14 @@ fn add_engines(
             }
         }
     });
+}
+
+/// What a search engine's name field shows while empty, or its URL's.
+fn field_hint(url: bool) -> String {
+    match url {
+        true => format!("URL, {QUERY_MARK} for the search"),
+        false => "Engine name".to_string(),
+    }
 }
 
 /// A settings section's icon.
@@ -517,12 +563,16 @@ const PANEL_ID: &str = "settings";
 pub(super) fn add_settings(
     ctx: &egui::Context,
     settings: &Settings,
-    about: AboutView,
-    input_map_name: &str,
-    face: FaceLabels,
-    button_hints: bool,
+    view: SettingsView,
     commands: &mut Vec<AppCommand>,
 ) {
+    let SettingsView {
+        about,
+        input_map_name,
+        face,
+        button_hints,
+        caret,
+    } = view;
     let screen = ctx.content_rect();
     let dim = palette().dim;
     let closed = panel::panel(ctx, PANEL_ID, screen, |ui| {
@@ -593,7 +643,7 @@ pub(super) fn add_settings(
             return;
         }
         if settings.engines_open() {
-            add_engines(ui, settings, screen, foot, commands);
+            add_engines(ui, settings, screen, foot, caret, commands);
             footer(ui);
             return;
         }

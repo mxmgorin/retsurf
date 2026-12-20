@@ -11,6 +11,7 @@ use crate::overlay::drawer::{
 };
 use crate::overlay::settings::Settings;
 use crate::overlay::space_bar::SpaceStop;
+use crate::ui::OskCaret;
 use crate::ui::bookmark_list::TAG_ICON;
 use crate::ui::download_chip::Chip;
 use crate::ui::favicon::PageIcons;
@@ -57,6 +58,11 @@ pub(in crate::ui) struct DrawerView<'a> {
     /// Whether it opens over the full-screen lists, which it must cover.
     pub over_lists: bool,
     pub space_style: SpaceStyle,
+    /// The keyboard's selection in the row it types into, while it does.
+    pub caret: Option<OskCaret>,
+    /// The top of the keyboard's keys while it types into a row, which the
+    /// drawer's rows end above.
+    pub keys_top: Option<f32>,
 }
 
 pub(in crate::ui) fn add_drawer(
@@ -68,6 +74,8 @@ pub(in crate::ui) fn add_drawer(
     let DrawerView {
         face, button_hints, ..
     } = *view;
+    // The keys name what the buttons do while they type.
+    let button_hints = button_hints && view.keys_top.is_none();
     let screen = ctx.content_rect();
     let toward_page: i8 = match panel.drawer() {
         Drawer::QuickAccess => -1,
@@ -122,7 +130,9 @@ pub(in crate::ui) fn add_drawer(
                     panel::divider(ui, width);
                 }
                 let list_top = ui.cursor().top();
-                let room = screen.bottom() - frame.inner_margin.bottom as f32 - list_top;
+                let bottom = screen.bottom() - frame.inner_margin.bottom as f32;
+                let bottom = view.keys_top.map_or(bottom, |top| top.min(bottom));
+                let room = (bottom - list_top).max(0.0);
                 let column = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(width, room));
                 ui.scope_builder(egui::UiBuilder::new().max_rect(column), |ui| {
                     // A bar that shows unhovered: a pad has no pointer to wake it.
@@ -211,6 +221,14 @@ fn add_rows(
         }
         let entry = row.entry;
         let selected = index == panel.selected();
+        if let Some((text, hint)) = panel.typed(index) {
+            let resp = panel::field_row(ui, width, Some(glyph(entry)), text, hint, view.caret);
+            // The list shrinks over the keys after the row is first shown.
+            if panel.scrolls(index) && !ui.clip_rect().contains_rect(resp.rect) {
+                resp.scroll_to_me(None);
+            }
+            continue;
+        }
         let icon = row_icon(entry, panel, view);
         let flag = panel.flag(index);
         let value = panel.value(index);

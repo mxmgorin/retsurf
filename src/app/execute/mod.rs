@@ -20,7 +20,7 @@ use crate::data::bookmarks::{Filter, Launch};
 use crate::overlay::confirm::Ask;
 use crate::overlay::drawer::{Drawer, Entry};
 use crate::overlay::hub::{Screen, Section};
-use crate::overlay::osk::OskCommand;
+use crate::overlay::osk::{Edit, OskCommand};
 use crate::overlay::settings::{Door, Task};
 use crate::overlay::update_notice::Choice;
 use crate::ui::{Focus, Toast, bookmark_label};
@@ -211,6 +211,14 @@ impl App {
             Ask::ClearData => self.run_task(Task::ClearData),
             Ask::RestoreDefaults => self.run_task(Task::RestoreDefaults),
         }
+    }
+
+    /// Bring the keyboard up on the text it is to edit, selected whole so
+    /// typing replaces it.
+    pub(super) fn show_osk_selected(&mut self, out: &mut Vec<AppCommand>) {
+        self.ui.osk(OskCommand::Show, &self.browser, out);
+        self.ui
+            .osk(OskCommand::Edit(Edit::SelectAll), &self.browser, out);
     }
 
     /// Open the Hub on the shown tab, taking its picture for the tab grid
@@ -526,7 +534,7 @@ impl App {
             self.ui.settings.controls_activate();
         } else if self.ui.settings.engines_open() {
             if self.ui.settings.engines_activate() {
-                self.ui.osk(OskCommand::Show, &self.browser, out);
+                self.show_osk_selected(out);
             }
         } else if let Some(door) = self.ui.settings.open_door() {
             if door == Door::InputMaps {

@@ -86,6 +86,14 @@ impl OptionsText {
             OptionsText::Tag(at) => Entry::Tag(at),
         }
     }
+
+    /// What its field shows while empty.
+    pub fn hint(self) -> &'static str {
+        match self {
+            OptionsText::Name => "Name",
+            OptionsText::NewTag | OptionsText::Tag(_) => "Tag name",
+        }
+    }
 }
 
 /// The Home tile whose rows Quick Access opens on.
@@ -1481,9 +1489,8 @@ impl Drawers {
             .filter(|_| row.entry == Entry::Run(Action::Address))
             .map(|tab| tab.address.as_str())
             .filter(|address| !address.is_empty());
-        // A tag being renamed shows the new spelling in its place.
         let tag = match row.entry {
-            Entry::Tag(at) => self.typed(row.entry).or(self.tag(at)),
+            Entry::Tag(at) => self.tag(at),
             _ => None,
         };
         address
@@ -1493,19 +1500,15 @@ impl Drawers {
     }
 
     pub fn value(&self, index: usize) -> &str {
-        let Some(row) = self.rows.get(index) else {
-            return "";
-        };
-        match row.entry {
-            Entry::Tag(_) => &row.value,
-            entry => self.typed(entry).unwrap_or(&row.value),
-        }
+        self.rows.get(index).map_or("", |row| &row.value)
     }
 
-    /// What the keyboard is typing, when it types for `entry`'s row.
-    fn typed(&self, entry: Entry) -> Option<&str> {
+    /// The text typed for row `index` and what its field shows while empty,
+    /// while the keyboard types for it.
+    pub fn typed(&self, index: usize) -> Option<(&str, &'static str)> {
+        let row = self.rows.get(index)?;
         let (what, text) = self.bookmark.as_ref()?.naming.as_ref()?;
-        (entry == what.entry()).then_some(text.as_str())
+        (row.entry == what.entry()).then_some((text.as_str(), what.hint()))
     }
 
     /// The row's on/off state, or `None` for a row with a text value.
@@ -2115,7 +2118,8 @@ mod tests {
             (Some("remove"), Some("rename"))
         );
         panel.start_naming(OptionsText::Tag(1), "Co-op".into());
-        assert_eq!(panel.label(new_tag - 1), "Co-op");
+        assert_eq!(panel.typed(new_tag - 1), Some(("Co-op", "Tag name")));
+        assert_eq!(panel.typed(new_tag), None);
         panel.take_naming();
         panel.set_tags(tags(&["rpg", "co-op", "arcade"]));
         assert_eq!(panel.tag(2), Some("arcade"));
@@ -2162,9 +2166,9 @@ mod tests {
             .position(|row| row.entry == Entry::Options(OptionsRow::Rename))
             .expect("every options drawer renames");
         panel.start_naming(OptionsText::Name, "Typed".into());
-        assert_eq!(panel.value(rename), "Typed");
+        assert_eq!(panel.typed(rename), Some(("Typed", "Name")));
         panel.take_naming();
-        assert_eq!(panel.value(rename), "");
+        assert_eq!(panel.typed(rename), None);
         panel.close();
         assert_eq!(panel.bookmark_id(), None);
     }

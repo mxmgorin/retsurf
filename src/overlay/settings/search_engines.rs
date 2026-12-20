@@ -31,10 +31,10 @@ impl EngineAction {
 #[derive(Clone, PartialEq, Debug)]
 pub enum EngineRow {
     /// The list's row that adds an engine, with the name whose URL is being
-    /// asked for, if any, and what is typed.
+    /// asked for, if any, and what is typed while the keyboard types it.
     New {
         url_for: Option<String>,
-        typed: String,
+        typed: Option<String>,
     },
     Engine {
         name: String,
@@ -42,6 +42,8 @@ pub enum EngineRow {
     },
     /// An open engine's row, with the value it shows.
     Take(EngineAction, String),
+    /// An open engine's row the keyboard types into, with the text so far.
+    Typed(EngineAction, String),
     /// The confirmation's answers: `true` deletes.
     Answer(bool),
 }
@@ -236,9 +238,9 @@ impl Engines {
         };
         let Some(i) = self.open else {
             let (url_for, typed) = match &self.typing {
-                Some((Typing::NewUrl(name), text)) => (Some(name.clone()), text.clone()),
-                Some((Typing::NewName, text)) => (None, text.clone()),
-                _ => (None, String::new()),
+                Some((Typing::NewUrl(name), text)) => (Some(name.clone()), Some(text.clone())),
+                Some((Typing::NewName, text)) => (None, Some(text.clone())),
+                _ => (None, None),
             };
             let in_use = browser.search_index();
             let engines = browser.search_engines.iter().enumerate().map(|(at, e)| {
@@ -261,10 +263,17 @@ impl Engines {
         let rows = actions(browser, i)
             .into_iter()
             .map(|action| {
+                let typing = match action {
+                    EngineAction::Rename => Some(Typing::Rename),
+                    EngineAction::Url => Some(Typing::Url),
+                    EngineAction::Use | EngineAction::Delete => None,
+                };
+                if let Some(text) = typing.and_then(|what| typed(&what)) {
+                    return EngineRow::Typed(action, text);
+                }
                 let value = match action {
-                    EngineAction::Rename => typed(&Typing::Rename).unwrap_or_default(),
-                    EngineAction::Url => typed(&Typing::Url).unwrap_or(engine.url.clone()),
-                    EngineAction::Use | EngineAction::Delete => String::new(),
+                    EngineAction::Url => engine.url.clone(),
+                    _ => String::new(),
                 };
                 EngineRow::Take(action, value)
             })

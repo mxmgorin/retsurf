@@ -9,23 +9,29 @@ use crate::overlay::game::map_edit::{
     CaptureFor, Device, Kind, KindGroup, LayerName, LayerRow, MapEdit, Modifier, MouseKind, Slot,
     Tail, held_label, mods_label, pad_label, target_label,
 };
-use crate::ui::panel::{self, ListItem, Tone};
+use crate::ui::OskCaret;
+use crate::ui::panel::{self, Field, ListItem, Tone};
 use egui_phosphor::bold;
 use egui_sdl2::egui;
 use inputbind::Pad;
 
-/// `osk_height` is the keyboard's, when it is up over the editor.
+/// What a layer's name field shows while empty.
+const NAME_HINT: &str = "Layer name";
+
+/// `osk_height` is the keyboard's, when it is up over the editor, and `caret`
+/// its selection in a name being typed.
 pub(in crate::ui) fn add_map_edit(
     ctx: &egui::Context,
     edit: &MapEdit,
+    caret: Option<OskCaret>,
     osk_height: f32,
     commands: &mut Vec<AppCommand>,
 ) {
-    let closed = panel::grouped_row_list_above(
+    let closed = panel::grouped_row_list(
         ctx,
         "map_edit",
         &title(edit),
-        items(edit),
+        items(edit, caret),
         edit.selected(),
         osk_height,
         |index| commands.push(AppCommand::GameMapEdit(GameMapEditAction::Click(index))),
@@ -107,7 +113,7 @@ const MODIFIERS_INDENT: &str = "    ";
 /// Whichever list is up. The sources arrive grouped by the table that holds
 /// them, so a heading goes in wherever the group changes; the tail follows,
 /// the row that asked carrying whatever its last capture had to say.
-fn items(edit: &MapEdit) -> Vec<ListItem> {
+fn items(edit: &MapEdit, caret: Option<OskCaret>) -> Vec<ListItem> {
     if edit.confirming() {
         return edit
             .confirm_rows()
@@ -194,6 +200,20 @@ fn items(edit: &MapEdit) -> Vec<ListItem> {
         items.push(ListItem::Divider);
     }
     for tail in edit.tail() {
+        let name = match tail {
+            Tail::NewLayer => typed(LayerName::New),
+            Tail::Rename => typed(LayerName::Rename),
+            _ => None,
+        };
+        if let Some(text) = name {
+            items.push(ListItem::Field(Field {
+                icon: Some(tail_icon(tail)),
+                text,
+                hint: NAME_HINT,
+                caret,
+            }));
+            continue;
+        }
         let (value, tone) = match tail {
             Tail::New => (
                 edit.note(CaptureFor::Source).map(str::to_string),
@@ -214,8 +234,7 @@ fn items(edit: &MapEdit) -> Vec<ListItem> {
                     .or_else(|| edit.scoped_layer().map(LayerRow::held_by_label)),
                 Tone::Plain,
             ),
-            Tail::NewLayer => (typed(LayerName::New), Tone::Action),
-            Tail::Rename => (typed(LayerName::Rename), Tone::Action),
+            Tail::NewLayer | Tail::Rename => (None, Tone::Action),
             Tail::Delete => (None, Tone::Danger),
         };
         let label = match tail {

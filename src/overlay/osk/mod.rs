@@ -139,6 +139,8 @@ pub struct Osk {
     caret: usize,
     /// Where the selection started, as a char index; it runs to [`Self::caret`].
     anchor: Option<usize>,
+    /// Whether Enter put it away since it last came up.
+    submitted: bool,
     row: usize,
     col: usize,
     /// The enabled layouts in Lang-cycle order; never empty.
@@ -188,6 +190,7 @@ impl Osk {
             shift_once: false,
             caret: 0,
             anchor: None,
+            submitted: false,
             // Start on `a` (the home row's first letter), not the top-left
             // backtick; the cell then persists across hide/show.
             row: 2,
@@ -375,6 +378,7 @@ impl Osk {
                 // Caret to the buffer end, so typing continues from the text.
                 self.caret = target_char_len(&target, browser);
                 self.anchor = None;
+                self.submitted = false;
                 self.wheel.set_digits(false);
             }
             OskCommand::Hide => self.hide(),
@@ -393,6 +397,11 @@ impl Osk {
 
     pub fn selected(&self) -> (usize, usize) {
         (self.row, self.col)
+    }
+
+    /// Whether Enter put the keyboard away since it last came up.
+    pub fn submitted(&self) -> bool {
+        self.submitted
     }
 
     /// The selection's anchor and caret (char indices, equal when nothing is
@@ -649,6 +658,7 @@ impl Osk {
             OskTarget::Capture(slot) => *slot = Some("Enter".to_string()),
             OskTarget::Page => send_named(browser, NamedKey::Enter, Code::Enter),
         }
+        self.submitted = true;
         self.visible = false;
     }
 }
@@ -681,7 +691,14 @@ fn grid_command(input: PadInput) -> Option<OskCommand> {
 fn caret_field(target: &OskTarget) -> bool {
     matches!(
         target,
-        OskTarget::AddressBar | OskTarget::Prompt(_) | OskTarget::Home(_)
+        OskTarget::AddressBar
+            | OskTarget::Prompt(_)
+            | OskTarget::Home(_)
+            // A list row paints its own.
+            | OskTarget::OptionsText(_)
+            | OskTarget::GameName(_)
+            | OskTarget::LayerName(_)
+            | OskTarget::SearchEngine(_)
     )
 }
 

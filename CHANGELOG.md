@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bookmarks are a screen of their own, out of the Hub, opened from Quick Access's Hub section: its sections are the filters, Y opens a bookmark's options, X removes it
 - Home: X removes the focused bookmark and Y opens its options, as in Bookmarks; Quick Access's Sort row steps the sort
 - Tags in a bookmark's Quick Access rows lists every tag, a switch each and New tag to type more, in place of one comma-separated line; X removes a tag from every bookmark, Y renames it on every bookmark, B goes back
+- Names typed on the on-screen keyboard, a bookmark's, a tag's, an input map's, a layer's or a search engine's, go into a field in their row, with a caret and the old name selected
 - History and Downloads: Clear all and Clear finished sit centred under the list
 - Page theme, Font size, User agent, Ad blocker and JS preset apply on a reload: a changed row wears ↻ in Quick Access and Settings, and closing either asks to reload, Later leaving them for the page's next load
 - Section bars: the shown section's icon is filled and lit, the others muted; icons are larger
@@ -59,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gamepad shortcuts no longer act behind the confirmation popup, the intro and the update notice
 - Tab no longer leaves the keyboard stuck on a button until Esc
 - Home: Tab / Shift+Tab step the filters from the search field too
+- Putting the keyboard away while renaming a bookmark leaves its name as it was, and its Hide key calls off a map's name as B does
 
 ## [0.13.0] - 2026-12-12
 

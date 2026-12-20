@@ -124,6 +124,8 @@ pub(super) enum OskField {
     AddressBar,
     Prompt,
     Home,
+    /// A list row being typed; it paints the caret itself.
+    Row,
 }
 
 /// The egui ids of the chrome's text fields — spelled once, because the
@@ -1136,6 +1138,8 @@ impl AppUi {
                     home::add_home(ctx, &mut self.home, view, area, home_caret, commands);
                 }
 
+                let row_caret = caret_for(OskField::Row);
+
                 // Before the Hub/OSK chain, so the OSK can open on top of a field.
                 if self.settings.visible() {
                     // The overlay owns its row selection; an egui-focused row
@@ -1148,33 +1152,35 @@ impl AppUi {
                             false => None,
                         },
                     };
-                    settings::add_settings(
-                        ctx,
-                        &self.settings,
+                    let view = settings::SettingsView {
                         about,
-                        &self.input_map_name,
+                        input_map_name: &self.input_map_name,
                         face,
-                        self.button_hints,
-                        commands,
-                    );
+                        button_hints: self.button_hints,
+                        caret: row_caret,
+                    };
+                    settings::add_settings(ctx, &self.settings, view, commands);
                 }
+
+                // Last frame's height; the OSK is drawn after this.
+                let osk_height = match self.osk.visible {
+                    true => self.osk_height,
+                    false => 0.0,
+                };
 
                 // Its own block rather than the chain below, so the keyboard can
                 // open over it to pick a key for a row.
                 if self.map_edit.visible() {
                     drop_egui_focus(ctx);
-                    // Last frame's height; the OSK is drawn after this.
-                    let osk_height = match self.osk.visible {
-                        true => self.osk_height,
-                        false => 0.0,
-                    };
-                    game::map_edit::add_map_edit(ctx, &self.map_edit, osk_height, commands);
+                    let edit = &self.map_edit;
+                    game::map_edit::add_map_edit(ctx, edit, row_caret, osk_height, commands);
                 }
 
                 // Same, for the keyboard that types a map name.
                 if self.input_maps.visible() {
                     drop_egui_focus(ctx);
-                    game::input_maps::add_input_maps(ctx, &self.input_maps, commands);
+                    let maps = &self.input_maps;
+                    game::input_maps::add_input_maps(ctx, maps, row_caret, osk_height, commands);
                 }
 
                 // Its layer order puts it above whatever else is up.
@@ -1233,6 +1239,9 @@ impl AppUi {
                             button_hints: self.button_hints,
                             over_lists: self.hub.visible,
                             space_style: self.space_style,
+                            caret: row_caret,
+                            keys_top: row_caret
+                                .map(|_| ctx.content_rect().bottom() - self.osk_height),
                         };
                         drawer::add_drawer(ctx, &self.drawers, &view, commands);
                     }

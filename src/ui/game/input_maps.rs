@@ -5,21 +5,36 @@
 
 use crate::app::command::{AppCommand, GameInputMapsAction};
 use crate::overlay::game::input_maps::{InputMaps, MapAction, NEW_MAP_LABEL, NameFor};
-use crate::ui::panel::{self, ListItem, Tone};
+use crate::ui::OskCaret;
+use crate::ui::panel::{self, Field, ListItem, Tone};
 use egui_phosphor::bold;
 use egui_sdl2::egui;
 
+/// What a map's name field shows while empty.
+const NAME_HINT: &str = "Map name";
+
+/// What a row shows beside its label, or in its place while typed into.
+enum Value {
+    Shown(String),
+    Typed(String),
+}
+
+/// Draw the screens above a keyboard `osk_height` tall; a name being typed
+/// shows its `caret`.
 pub(in crate::ui) fn add_input_maps(
     ctx: &egui::Context,
     screens: &InputMaps,
+    caret: Option<OskCaret>,
+    osk_height: f32,
     commands: &mut Vec<AppCommand>,
 ) {
     let closed = panel::grouped_row_list(
         ctx,
         "input_maps",
         &title(screens),
-        items(screens),
+        items(screens, caret),
         screens.selected(),
+        osk_height,
         |index| commands.push(AppCommand::GameInputMaps(GameInputMapsAction::Click(index))),
     );
     if closed {
@@ -54,7 +69,7 @@ fn remove_label(screens: &InputMaps) -> &'static str {
 
 /// [`rows`] dressed for the list: the row that makes a map reads as a verb and
 /// stands apart from the maps, and a removal reads as one that destroys.
-fn items(screens: &InputMaps) -> Vec<ListItem> {
+fn items(screens: &InputMaps, caret: Option<OskCaret>) -> Vec<ListItem> {
     let removal = remove_label(screens);
     let list = screens.open_row().is_none() && !screens.confirming();
     let mut items = vec![];
@@ -64,7 +79,15 @@ fn items(screens: &InputMaps) -> Vec<ListItem> {
             _ if !list && label == removal => Tone::Danger,
             _ => Tone::Plain,
         };
-        items.push(ListItem::Toned(label, value, tone));
+        items.push(match value {
+            Value::Shown(value) => ListItem::Toned(label, value, tone),
+            Value::Typed(text) => ListItem::Field(Field {
+                icon: (list && index == 0).then_some(bold::PLUS),
+                text,
+                hint: NAME_HINT,
+                caret,
+            }),
+        });
         if list && index == 0 {
             items.push(ListItem::Divider);
         }
@@ -73,21 +96,29 @@ fn items(screens: &InputMaps) -> Vec<ListItem> {
 }
 
 /// The rows of whichever screen is up.
-fn rows(screens: &InputMaps) -> Vec<(String, String)> {
+fn rows(screens: &InputMaps) -> Vec<(String, Value)> {
     if screens.confirming() {
         return vec![
-            (remove_label(screens).to_string(), String::new()),
-            ("Cancel".to_string(), String::new()),
+            (
+                remove_label(screens).to_string(),
+                Value::Shown(String::new()),
+            ),
+            ("Cancel".to_string(), Value::Shown(String::new())),
         ];
     }
     // While the keyboard is up, the row it was opened from carries what is
     // being typed — there is nowhere else on screen the name would show.
     let naming = screens.naming();
+    let typed = |what: Option<NameFor>| {
+        let typed = naming.filter(|naming| Some(naming.what) == what);
+        typed.map_or(Value::Shown(String::new()), |naming| {
+            Value::Typed(naming.text.clone())
+        })
+    };
     if screens.open_row().is_none() {
-        let typed = naming.filter(|naming| naming.what == NameFor::New);
         let new = (
             format!("{}  {NEW_MAP_LABEL}", bold::PLUS),
-            typed.map(|naming| naming.text.clone()).unwrap_or_default(),
+            typed(Some(NameFor::New)),
         );
         return std::iter::once(new)
             .chain(screens.rows().iter().map(|row| {
@@ -95,7 +126,7 @@ fn rows(screens: &InputMaps) -> Vec<(String, String)> {
                     true => "in use",
                     false => "",
                 };
-                (row.name.clone(), value.to_string())
+                (row.name.clone(), Value::Shown(value.to_string()))
             }))
             .collect();
     }
@@ -103,13 +134,12 @@ fn rows(screens: &InputMaps) -> Vec<(String, String)> {
         .actions()
         .into_iter()
         .map(|action| {
-            let typed = naming.filter(|naming| match action {
-                MapAction::Rename => naming.what == NameFor::Rename,
-                MapAction::Duplicate => naming.what == NameFor::Duplicate,
-                _ => false,
-            });
-            let value = typed.map(|naming| naming.text.clone()).unwrap_or_default();
-            (action.label().to_string(), value)
+            let what = match action {
+                MapAction::Rename => Some(NameFor::Rename),
+                MapAction::Duplicate => Some(NameFor::Duplicate),
+                _ => None,
+            };
+            (action.label().to_string(), typed(what))
         })
         .collect()
 }

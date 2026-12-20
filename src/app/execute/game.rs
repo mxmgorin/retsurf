@@ -506,7 +506,7 @@ impl App {
             _ => row.name.clone(),
         };
         self.ui.input_maps.start_naming(what, text);
-        self.ui.osk(OskCommand::Show, &self.browser, out);
+        self.show_osk_selected(out);
     }
 
     /// The list's New row: a name first, since the map is a file under it.
@@ -514,7 +514,7 @@ impl App {
         self.ui
             .input_maps
             .start_naming(NameFor::New, NEW_MAP_NAME.to_string());
-        self.ui.osk(OskCommand::Show, &self.browser, out);
+        self.show_osk_selected(out);
     }
 
     /// The keyboard submitted a name. A new map and a copy both open their own
@@ -721,7 +721,7 @@ impl App {
             LayerName::Rename => self.ui.map_edit.layer().unwrap_or(NEW_LAYER_NAME),
         };
         self.ui.map_edit.start_naming(what, text.to_string());
-        self.ui.osk(OskCommand::Show, &self.browser, out);
+        self.show_osk_selected(out);
     }
 
     /// A captured gesture becomes the source a row is made for; what no row can

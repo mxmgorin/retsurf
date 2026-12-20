@@ -1,6 +1,7 @@
 //! Shared chrome for the Hub and settings overlays: panel metrics, the pinned
 //! frame with its close button, the section bar, the bounded section scroll.
 
+use super::OskCaret;
 use super::keys::{BUTTON_HINT_FONT, ButtonHint, centered_button_hints};
 use super::mark::{self, Mark};
 use super::theme::{
@@ -293,6 +294,80 @@ pub(super) fn marked_row(
     add_row_button(ui, width, button, mark, ink(selected, tone_color(tone))).response
 }
 
+/// A field's ring while it is typed into.
+const FIELD_STROKE: f32 = 2.0;
+/// The caret's width.
+const CARET_W: f32 = 2.0;
+
+/// A row being typed into: a ringed field `width` wide, any `icon` in the
+/// rows' icon column, then `text` under the keyboard's `caret` and selection,
+/// or `hint` while it is empty. The text slides to keep the caret in view.
+pub(super) fn field_row(
+    ui: &mut egui::Ui,
+    width: f32,
+    icon: Option<&str>,
+    text: &str,
+    hint: &str,
+    caret: Option<OskCaret>,
+) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, ROW_H), egui::Sense::click());
+    let stroke = egui::Stroke::new(FIELD_STROKE, palette().accent);
+    let radius = corner(ROW_RADIUS);
+    let painter = ui.painter();
+    painter.rect(
+        rect,
+        radius,
+        palette().field,
+        stroke,
+        egui::StrokeKind::Inside,
+    );
+    let font = egui::FontId::proportional(text_size(ROW_FONT));
+    let pad = ui.spacing().button_padding.x;
+    let mut left = rect.left() + pad;
+    if let Some(icon) = icon {
+        let column = egui::Rect::from_center_size(
+            egui::pos2(left + icon_column().x / 2.0, rect.center().y),
+            icon_column(),
+        );
+        let color = palette().text;
+        painter.text(
+            column.center(),
+            egui::Align2::CENTER_CENTER,
+            icon,
+            font.clone(),
+            color,
+        );
+        left = column.right() + ui.spacing().icon_spacing;
+    }
+    let room = egui::Rect::from_x_y_ranges(left..=rect.right() - pad, rect.y_range());
+    let painter = painter.with_clip_rect(room.intersect(painter.clip_rect()));
+    let (shown, color) = match text.is_empty() {
+        true => (hint, palette().dim),
+        false => (text, palette().text),
+    };
+    let galley = painter.layout_no_wrap(shown.to_string(), font, color);
+    let line = galley.size().y;
+    let len = text.chars().count();
+    let (anchor, at) = caret.map_or((len, len), |(a, c)| (a.min(len), c.min(len)));
+    let x_of = |i: usize| match text.is_empty() {
+        true => 0.0,
+        false => galley.pos_from_cursor(egui::text::CCursor::new(i)).min.x,
+    };
+    let (from, to, caret_x) = (x_of(anchor.min(at)), x_of(anchor.max(at)), x_of(at));
+    let slide = (caret_x + CARET_W - room.width()).max(0.0);
+    let origin = egui::pos2(room.left() - slide, rect.center().y - line / 2.0);
+    let rows = origin.y..=origin.y + line;
+    if anchor != at {
+        let marked = egui::Rect::from_x_y_ranges(origin.x + from..=origin.x + to, rows.clone());
+        painter.rect_filled(marked, 0.0, ui.visuals().selection.bg_fill);
+    }
+    painter.galley(origin, galley, color);
+    let x = origin.x + caret_x;
+    let bar = egui::Rect::from_x_y_ranges(x..=x + CARET_W, rows);
+    painter.rect_filled(bar, 0.0, ui.visuals().text_cursor.stroke.color);
+    resp
+}
+
 /// `button` with no frame at all unless `selected`: a pointer that selects what
 /// it moves onto would make a hover frame a second highlight.
 pub(super) fn unframed_unless(button: egui::Button<'_>, selected: bool) -> egui::Button<'_> {
@@ -555,27 +630,24 @@ pub(super) enum ListItem {
     Row(String, String),
     /// A row whose label is coloured by its [`Tone`].
     Toned(String, String, Tone),
+    /// A row being typed into, drawn as a [`field_row`].
+    Field(Field),
     /// A hairline between the rows above and below.
     Divider,
 }
 
-/// A titled full-screen panel over one scrolling list, which headings and
-/// dividers break into groups; `on_click` gets the index of a clicked row.
-/// Returns whether it was closed.
-pub(super) fn grouped_row_list(
-    ctx: &egui::Context,
-    id: &str,
-    title: &str,
-    items: Vec<ListItem>,
-    selected: usize,
-    on_click: impl FnMut(usize),
-) -> bool {
-    grouped_row_list_above(ctx, id, title, items, selected, 0.0, on_click)
+/// What a [`field_row`] shows.
+pub(super) struct Field {
+    pub icon: Option<&'static str>,
+    pub text: String,
+    pub hint: &'static str,
+    pub caret: Option<OskCaret>,
 }
 
-/// [`grouped_row_list`] ending `bottom` above the screen's edge, so a keyboard
-/// drawn there covers none of it and the highlight scrolls into what is left.
-pub(super) fn grouped_row_list_above(
+/// A titled full-screen panel over one scrolling list that headings and
+/// dividers break into groups, ending `bottom` above the screen's edge for a
+/// keyboard there; `on_click` gets a clicked row's index. Returns whether it closed.
+pub(super) fn grouped_row_list(
     ctx: &egui::Context,
     id: &str,
     title: &str,
@@ -608,7 +680,8 @@ pub(super) fn grouped_row_list_above(
         section_scroll(ui, screen, 0.0).show(ui, |ui| {
             let mut index = 0;
             for item in items {
-                let (label, value, tone) = match item {
+                let is_selected = index == selected;
+                let resp = match item {
                     ListItem::Heading(text) => {
                         heading(ui, &text);
                         continue;
@@ -617,11 +690,22 @@ pub(super) fn grouped_row_list_above(
                         divider(ui, width);
                         continue;
                     }
-                    ListItem::Row(label, value) => (label, value, Tone::Plain),
-                    ListItem::Toned(label, value, tone) => (label, value, tone),
+                    ListItem::Row(label, value) => {
+                        toned_row(ui, width, is_selected, &label, &value, Tone::Plain)
+                    }
+                    ListItem::Toned(label, value, tone) => {
+                        toned_row(ui, width, is_selected, &label, &value, tone)
+                    }
+                    ListItem::Field(field) => {
+                        let Field {
+                            icon,
+                            text,
+                            hint,
+                            caret,
+                        } = field;
+                        field_row(ui, width, icon, &text, hint, caret)
+                    }
                 };
-                let is_selected = index == selected;
-                let resp = toned_row(ui, width, is_selected, &label, &value, tone);
                 if is_selected {
                     center_selected(&resp);
                 }

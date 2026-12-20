@@ -32,7 +32,12 @@ impl Osk {
         let mut state = browser.get_state_mut();
         let buf = match target {
             OskTarget::AddressBar => state.draft_mut(),
-            OskTarget::Prompt(buf) | OskTarget::Home(buf) => buf,
+            OskTarget::Prompt(buf)
+            | OskTarget::Home(buf)
+            | OskTarget::OptionsText(buf)
+            | OskTarget::GameName(buf)
+            | OskTarget::LayerName(buf)
+            | OskTarget::SearchEngine(buf) => buf,
             _ => unreachable!("caret_field admits only the address bar and buffer fields"),
         };
         let len = buf.chars().count();

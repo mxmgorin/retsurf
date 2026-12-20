@@ -224,6 +224,7 @@ impl AppUi {
             OskDest::Page => OskTarget::Page,
         };
         let to_page = matches!(target, OskTarget::Page);
+        let shown = self.osk.visible;
         if matches!(cmd, OskCommand::Show) {
             self.osk_on_address_bar = matches!(target, OskTarget::AddressBar);
         }
@@ -235,10 +236,12 @@ impl AppUi {
         }
         // A map's name is committed by Enter, which writes a file; putting
         // the keyboard away is how that is called off.
-        if matches!(cmd, OskCommand::Hide) {
+        let dismissed = shown && !self.osk.visible && !self.osk.submitted();
+        if matches!(cmd, OskCommand::Hide) || dismissed {
             self.input_maps.take_naming();
             self.map_edit.take_naming();
             self.settings.drop_engine_typing();
+            self.drawers.take_naming();
         }
     }
 
@@ -296,13 +299,11 @@ impl AppUi {
             OskDest::Prompt => OskField::Prompt,
             OskDest::Home => OskField::Home,
             OskDest::AddressBar => OskField::AddressBar,
-            OskDest::Settings
-            | OskDest::Capture
+            OskDest::OptionsText
             | OskDest::GameName
-            | OskDest::OptionsText
             | OskDest::LayerName
-            | OskDest::SearchEngine
-            | OskDest::Page => OskField::None,
+            | OskDest::SearchEngine => OskField::Row,
+            OskDest::Settings | OskDest::Capture | OskDest::Page => OskField::None,
         }
     }
 

@@ -16,7 +16,6 @@ use crate::data::bookmarks::{Filter, Launch};
 use crate::data::tags;
 use crate::overlay::confirm::Ask;
 use crate::overlay::drawer::{Drawer, Entry, HomeTile, OptionsRow, OptionsText};
-use crate::overlay::osk::OskCommand;
 use crate::overlay::settings::{self, Kind};
 use crate::ui::{TAG_ICON, Toast, bookmark_label};
 use egui_phosphor::bold;
@@ -459,7 +458,8 @@ impl App {
         }
     }
 
-    /// Hand the keyboard `text` to edit for the bookmark's `what`.
+    /// Hand the keyboard `text` to edit for the bookmark's `what`, selected
+    /// whole so typing replaces it.
     pub(super) fn ask_options_text(
         &mut self,
         what: OptionsText,
@@ -467,7 +467,7 @@ impl App {
         out: &mut Vec<AppCommand>,
     ) {
         self.ui.drawers.start_naming(what, text);
-        self.ui.osk(OskCommand::Show, &self.browser, out);
+        self.show_osk_selected(out);
     }
 
     /// Apply `text` as what the bookmark's options asked for: its name, tags
