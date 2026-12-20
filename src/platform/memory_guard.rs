@@ -1,9 +1,10 @@
 //! Watching system memory, so the browser can drop a page before the kernel
 //! freezes or kills the device.
 //!
-//! A thread samples `/proc/meminfo` and PSI four times a second. It trips when RAM
-//! plus free swap falls under a floor, or on memory pressure while swapping:
-//! on a large zram a board freezes from thrashing before the OOM killer runs.
+//! A thread samples `/proc/meminfo`, the swap counters in `/proc/vmstat` and PSI
+//! four times a second. It trips when RAM plus free swap falls under a floor, or
+//! on memory pressure while swapping: on a large zram a board freezes from
+//! thrashing before the OOM killer runs.
 //! The main loop decides what to close; the thread then stays quiet for [`COOLDOWN`].
 
 use crate::event::user::{UserEvent, UserEventSender};
@@ -26,29 +27,47 @@ const FLOOR_MAX_KB: u64 = 512 * 1024;
 /// Samples in a row under the floor; one may be an allocation spike.
 const LOW_SAMPLES: u32 = 2;
 
+/// How recent swap traffic must be to count as swapping: PSI's `avg10` span.
+const SWAP_WINDOW: Duration = Duration::from_secs(10);
+
+/// `/proc/vmstat` counters of pages moved to and from swap, zswap included.
+const SWAP_COUNTERS: [&str; 4] = ["pswpin", "pswpout", "zswpin", "zswpout"];
+
 /// Why the guard tripped.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Trip {
     /// RAM plus free swap fell under the floor.
-    LowMemory { headroom_kb: u64, floor_kb: u64 },
+    LowMemory { free: Headroom, floor_kb: u64 },
     /// Memory stall share over the last ten seconds, while swapping.
-    Pressure { some_avg10: f32 },
+    Pressure { some_avg10: f32, free: Headroom },
+}
+
+/// The memory left when the guard tripped, in KB.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Headroom {
+    pub ram_kb: u64,
+    pub swap_kb: u64,
+}
+
+impl fmt::Display for Headroom {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} MB of RAM and {} MB of swap free",
+            self.ram_kb / 1024,
+            self.swap_kb / 1024
+        )
+    }
 }
 
 impl fmt::Display for Trip {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Trip::LowMemory {
-                headroom_kb,
-                floor_kb,
-            } => write!(
-                f,
-                "{} MB of RAM and swap left, floor {} MB",
-                headroom_kb / 1024,
-                floor_kb / 1024
-            ),
-            Trip::Pressure { some_avg10 } => {
-                write!(f, "memory pressure {some_avg10:.0}% while swapping")
+            Trip::LowMemory { free, floor_kb } => {
+                write!(f, "{free}, floor {} MB", floor_kb / 1024)
+            }
+            Trip::Pressure { some_avg10, free } => {
+                write!(f, "memory pressure {some_avg10:.0}% while swapping, {free}")
             }
         }
     }
@@ -60,6 +79,8 @@ struct Sample {
     available_kb: u64,
     swap_total_kb: u64,
     swap_free_kb: u64,
+    /// Pages moved to and from swap since boot; `None` without the counters.
+    swap_pages: Option<u64>,
     /// `None` without PSI.
     some_avg10: Option<f32>,
 }
@@ -71,6 +92,10 @@ struct Judge {
     pressure_pct: Option<f32>,
     low_samples: u32,
     quiet_until: Option<Instant>,
+    /// The swap counters at the last sample, the baseline for traffic.
+    swap_pages: Option<u64>,
+    /// When the swap counters last moved.
+    swapped_at: Option<Instant>,
 }
 
 impl Judge {
@@ -86,6 +111,8 @@ impl Judge {
             pressure_pct: (pressure_pct > 0).then_some(pressure_pct as f32),
             low_samples: 0,
             quiet_until: None,
+            swap_pages: None,
+            swapped_at: None,
         }
     }
 
@@ -95,29 +122,49 @@ impl Judge {
         }
         self.quiet_until = None;
 
-        let headroom_kb = sample.available_kb + sample.swap_free_kb;
-        self.low_samples = if headroom_kb < self.floor_kb {
+        let free = Headroom {
+            ram_kb: sample.available_kb,
+            swap_kb: sample.swap_free_kb,
+        };
+        self.low_samples = if free.ram_kb + free.swap_kb < self.floor_kb {
             self.low_samples + 1
         } else {
             0
         };
-        let swapping = sample.swap_total_kb > sample.swap_free_kb;
+        let swapping = self.swapping(sample, now);
         let trip = if self.low_samples >= LOW_SAMPLES {
             Some(Trip::LowMemory {
-                headroom_kb,
+                free,
                 floor_kb: self.floor_kb,
             })
         } else {
             sample
                 .some_avg10
                 .filter(|&avg| swapping && self.pressure_pct.is_some_and(|pct| avg >= pct))
-                .map(|some_avg10| Trip::Pressure { some_avg10 })
+                .map(|some_avg10| Trip::Pressure { some_avg10, free })
         };
         if trip.is_some() {
             self.low_samples = 0;
             self.quiet_until = Some(now + COOLDOWN);
+            // A delta across the cooldown would date its traffic to now.
+            self.swap_pages = None;
+            self.swapped_at = None;
         }
         trip
+    }
+
+    /// Whether pages moved to or from swap within [`SWAP_WINDOW`]; without the
+    /// counters, whether any swap is in use.
+    fn swapping(&mut self, sample: Sample, now: Instant) -> bool {
+        let Some(pages) = sample.swap_pages else {
+            return sample.swap_total_kb > sample.swap_free_kb;
+        };
+        if self.swap_pages.is_some_and(|before| pages > before) {
+            self.swapped_at = Some(now);
+        }
+        self.swap_pages = Some(pages);
+        self.swapped_at
+            .is_some_and(|at| now.saturating_duration_since(at) < SWAP_WINDOW)
     }
 
     fn quiet(&self, now: Instant) -> bool {
@@ -186,6 +233,7 @@ impl MemoryGuard {
 }
 
 const MEMINFO: &str = "/proc/meminfo";
+const VMSTAT: &str = "/proc/vmstat";
 const PRESSURE: &str = "/proc/pressure/memory";
 
 fn read_sample() -> Option<Sample> {
@@ -194,6 +242,9 @@ fn read_sample() -> Option<Sample> {
         available_kb: meminfo_kb(&text, "MemAvailable:")?,
         swap_total_kb: meminfo_kb(&text, "SwapTotal:").unwrap_or(0),
         swap_free_kb: meminfo_kb(&text, "SwapFree:").unwrap_or(0),
+        swap_pages: std::fs::read_to_string(VMSTAT)
+            .ok()
+            .and_then(|text| swap_pages(&text)),
         some_avg10: read_pressure(),
     })
 }
@@ -209,6 +260,16 @@ fn meminfo_kb(text: &str, key: &str) -> Option<u64> {
         .next()?
         .parse()
         .ok()
+}
+
+/// The sum of the [`SWAP_COUNTERS`] present in `/proc/vmstat`'s `name value`
+/// lines; `None` when none is.
+fn swap_pages(text: &str) -> Option<u64> {
+    text.lines()
+        .filter_map(|line| line.split_once(' '))
+        .filter(|(name, _)| SWAP_COUNTERS.contains(name))
+        .filter_map(|(_, value)| value.trim().parse::<u64>().ok())
+        .reduce(|sum, value| sum + value)
 }
 
 /// `avg10` of the `some` line: `some avg10=1.23 avg60=... total=...`.
@@ -238,7 +299,16 @@ mod tests {
             available_kb,
             swap_total_kb,
             swap_free_kb,
+            swap_pages: None,
             some_avg10: psi,
+        }
+    }
+
+    /// A sample at `psi` with swap in use and the swap counters at `pages`.
+    fn counted(pages: u64, psi: f32) -> Sample {
+        Sample {
+            swap_pages: Some(pages),
+            ..sample(500 * 1024, 256 * 1024, 100 * 1024, Some(psi))
         }
     }
 
@@ -250,6 +320,10 @@ mod tests {
         assert_eq!(meminfo_kb(meminfo, "SwapTotal:"), None);
         let psi = "some avg10=27.50 avg60=3.10 avg300=0.80 total=123\nfull avg10=9.00 avg60=1.00 avg300=0.20 total=45\n";
         assert_eq!(some_avg10(psi), Some(27.5));
+        let vmstat =
+            "nr_free_pages 1000\npswpin 340\npswpout 576\nzswpin 4\nzswpout 6\nzswpwb 99\n";
+        assert_eq!(swap_pages(vmstat), Some(340 + 576 + 4 + 6));
+        assert_eq!(swap_pages("nr_free_pages 1000\n"), None);
     }
 
     #[test]
@@ -295,7 +369,7 @@ mod tests {
         assert_eq!(judge.assess(on_swap, now), None);
     }
 
-    /// Pressure alone trips only once the device is swapping.
+    /// Without the swap counters, pressure trips once any swap is in use.
     #[test]
     fn pressure_trips_only_while_swapping() {
         let mut judge = Judge::new(GB_KB, 0, PRESSURE_PCT);
@@ -303,9 +377,61 @@ mod tests {
         let no_swap_used = sample(500 * 1024, 256 * 1024, 256 * 1024, Some(40.0));
         assert_eq!(judge.assess(no_swap_used, now), None);
         let swapping = sample(500 * 1024, 256 * 1024, 100 * 1024, Some(40.0));
+        let free = Headroom {
+            ram_kb: 500 * 1024,
+            swap_kb: 100 * 1024,
+        };
         assert_eq!(
             judge.assess(swapping, now),
-            Some(Trip::Pressure { some_avg10: 40.0 })
+            Some(Trip::Pressure {
+                some_avg10: 40.0,
+                free
+            })
+        );
+    }
+
+    /// Swap in use but idle is not swapping: the counters have to move.
+    #[test]
+    fn pressure_needs_swap_traffic() {
+        let mut judge = Judge::new(GB_KB, 0, PRESSURE_PCT);
+        let now = Instant::now();
+        assert_eq!(judge.assess(counted(100, 40.0), now), None);
+        let later = now + SAMPLE_INTERVAL;
+        assert_eq!(judge.assess(counted(100, 40.0), later), None);
+        assert!(matches!(
+            judge.assess(counted(101, 40.0), later + SAMPLE_INTERVAL),
+            Some(Trip::Pressure { .. })
+        ));
+    }
+
+    /// Traffic counts as swapping until [`SWAP_WINDOW`] after the counters last moved.
+    #[test]
+    fn swap_traffic_lasts_the_window() {
+        let now = Instant::now();
+        let moved = || {
+            let mut judge = Judge::new(GB_KB, 0, PRESSURE_PCT);
+            judge.assess(counted(100, 0.0), now);
+            judge.assess(counted(200, 0.0), now);
+            judge
+        };
+        let inside = now + SWAP_WINDOW - SAMPLE_INTERVAL;
+        assert!(moved().assess(counted(200, 40.0), inside).is_some());
+        assert_eq!(moved().assess(counted(200, 40.0), now + SWAP_WINDOW), None);
+    }
+
+    /// The first sample past the cooldown is a new baseline, not traffic.
+    #[test]
+    fn the_cooldown_resets_the_swap_baseline() {
+        let mut judge = Judge::new(GB_KB, 0, PRESSURE_PCT);
+        let now = Instant::now();
+        judge.assess(counted(100, 40.0), now);
+        assert!(judge.assess(counted(200, 40.0), now).is_some());
+        let after = now + COOLDOWN;
+        assert_eq!(judge.assess(counted(900, 40.0), after), None);
+        assert!(
+            judge
+                .assess(counted(901, 40.0), after + SAMPLE_INTERVAL)
+                .is_some()
         );
     }
 

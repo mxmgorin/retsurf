@@ -196,6 +196,7 @@ fn heaviest_tab(report: &MemoryReportResult, tabs: &[TabInfo]) -> Option<usize> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::platform::memory_guard::Headroom;
     use servo::profile_traits::mem::{MemoryReport, Report, ReportKind};
 
     fn report(entries: &[(&str, usize)]) -> MemoryReportResult {
@@ -260,7 +261,13 @@ mod tests {
         assert_eq!(heaviest_tab(&report, &tabs(&["https://a.test/"])), None);
     }
 
-    const TRIP: Trip = Trip::Pressure { some_avg10: 50.0 };
+    const TRIP: Trip = Trip::Pressure {
+        some_avg10: 50.0,
+        free: Headroom {
+            ram_kb: 0,
+            swap_kb: 0,
+        },
+    };
 
     fn guard() -> Guard {
         Guard {
