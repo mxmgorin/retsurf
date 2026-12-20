@@ -204,6 +204,8 @@ struct ToolbarLayout {
 struct FrameInputs {
     /// Page-zoom chip percentage (`None` at the default zoom).
     zoom_pct: Option<u16>,
+    /// Whether the shown tab can go back and forward.
+    history_steps: (bool, bool),
     /// Tab snapshots for the tabs screen and Quick Tabs (empty unless either is open).
     tab_infos: Vec<TabInfo>,
     tab_count: usize,
@@ -715,6 +717,7 @@ impl AppUi {
         };
         FrameInputs {
             zoom_pct,
+            history_steps: browser.history_steps(),
             tab_infos,
             tab_count: browser.tab_count(),
             osk_field: self.osk_target_field(),
@@ -961,6 +964,7 @@ impl AppUi {
             // one field the OSK types into.
             let FrameInputs {
                 zoom_pct,
+                history_steps,
                 tab_infos,
                 tab_count,
                 osk_field,
@@ -1004,6 +1008,7 @@ impl AppUi {
                 let inputs = toolbar::ToolbarInputs {
                     downloads: self.download_chip.shown(),
                     zoom_pct,
+                    history_steps,
                     osk_caret: caret_for(OskField::AddressBar),
                     editing,
                     position,

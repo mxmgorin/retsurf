@@ -330,6 +330,8 @@ pub(super) struct ToolbarInputs<'a> {
     pub downloads: Chip,
     /// Page zoom percent; `None` at the config default, where no chip shows.
     pub zoom_pct: Option<u16>,
+    /// Whether Back and Forward have a page to go to; off, they show disabled.
+    pub history_steps: (bool, bool),
     /// The OSK's caret, when it types here; egui's caret is parked on it.
     pub osk_caret: Option<OskCaret>,
     /// Whether the address is being typed, by keyboard or OSK.
@@ -361,11 +363,15 @@ fn toolbar_contents(
             if ui.add(new_toolbar_button(quick_tabs)).clicked() {
                 commands.push(AppCommand::Drawer(DrawerAction::Toggle(Drawer::QuickTabs)));
             }
-            if ui.add(new_toolbar_button(icon(bold::ARROW_LEFT))).clicked() {
+            let (back, forward) = inputs.history_steps;
+            if ui
+                .add_enabled(back, new_toolbar_button(icon(bold::ARROW_LEFT)))
+                .clicked()
+            {
                 commands.push(AppCommand::Browser(BrowserCommand::Back));
             }
             if ui
-                .add(new_toolbar_button(icon(bold::ARROW_RIGHT)))
+                .add_enabled(forward, new_toolbar_button(icon(bold::ARROW_RIGHT)))
                 .clicked()
             {
                 commands.push(AppCommand::Browser(BrowserCommand::Forward));

@@ -825,6 +825,13 @@ impl AppBrowser {
         tabs.get(self.inner.active.get()).is_some_and(Tab::on_home)
     }
 
+    /// Whether the shown tab has pages to go back to and forward to.
+    pub fn history_steps(&self) -> (bool, bool) {
+        self.inner
+            .active_webview()
+            .map_or((false, false), |w| (w.can_go_back(), w.can_go_forward()))
+    }
+
     /// The page the shown tab's placeholder stands for, while it shows one.
     pub fn unloaded(&self) -> Option<Unloaded> {
         self.state().unloaded().cloned()
