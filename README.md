@@ -18,9 +18,11 @@
   <a href="https://github.com/mxmgorin/retsurf/issues/new/choose">Report a problem</a>
 </p>
 
-retsurf is a web browser designed for hardware beyond the desktop. It brings full web browsing to low-powered and unconventional devices such as retro handhelds, QWERTY phones, and e-readers, without sacrificing web features. Its interface is optimized for small screens and gamepad navigation, while also supporting touch and keyboard input. Gaming-oriented features such as customizable input mapping and shaders make it suitable for browser-based games too.
+retsurf is a web browser designed for hardware beyond the desktop. It brings full web browsing to low-powered and unconventional devices such as retro handhelds, QWERTY phones, and e-readers, without compromising on web features.
 
-Built on [Servo](https://servo.org/), retsurf is an independent, open-source, privacy-focused browser. It runs even on a 128 MB Miyoo Mini with no GPU. See [supported platforms](#install).
+Its interface is optimized for small screens and gamepad navigation, with support for touch and keyboard input. Gaming features like customizable input mapping and shaders also make it well suited for browser-based games.
+
+Built on [Servo](https://servo.org/), retsurf is an open-source, privacy-focused browser.
 
 > **Work in progress.** Early development — expect bugs. See [Limitations](#limitations).
 
@@ -43,14 +45,13 @@ Built on [Servo](https://servo.org/), retsurf is an independent, open-source, pr
 
 More screenshots and device photos are on the [website](https://retsurf.app/).
 
-## Why retsurf?
+## Why?
 
-- **Bring the web to overlooked devices.** Make modern browsing available on retro handhelds, e-readers, and other unsupported hardware.
+retsurf aims to bring modern web browsing to overlooked devices, including retro handhelds, e-readers, and other hardware that lacks a modern browser.
 
-- **Make web gaming accessible.** Run browser games and local game folders fullscreen with dedicated controls.
+It also aims to make web gaming more accessible by supporting fullscreen browser games, local game folders, and dedicated controls.
 
-- **Diversify the web engine ecosystem.** Improve Servo through real-world testing, bug fixes, and upstream contributions.
-
+Beyond the browser itself, retsurf is a way to help diversify the web engine ecosystem by improving Servo through real-world testing, bug fixes, and upstream contributions.
 
 ## Features
 
