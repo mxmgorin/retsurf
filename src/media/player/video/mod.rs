@@ -1,30 +1,28 @@
 //! `<video>`: H.264 decode (openh264) and frame presentation for [`super::player`].
 //!
 //! The demux thread routes video packets here over a bounded channel; this
-//! module's thread decodes, reorders by PTS (openh264 outputs in decode order,
-//! so B-frames arrive out of presentation order) and presents against the
+//! module's thread decodes them and presents each picture against the
 //! player's clock. Frames are kept as YUV and converted to the BGRA8 WebRender
 //! wants only when actually shown.
+//!
+//! [`avcc`] turns MP4 samples into Annex-B access units, [`decoder`] decodes
+//! them into [`frame::Frame`]s, and [`present`] shows each one when it falls due.
 
-use std::cmp::Reverse;
-use std::collections::BinaryHeap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::Duration;
 
-use openh264::OpenH264API;
-use openh264::decoder::{DecodedYUV, Decoder, DecoderConfig, Flush};
-use openh264::formats::YUVSource;
 use servo_media::player::video::VideoFrameRenderer;
 
 mod avcc;
+mod decoder;
 mod frame;
 mod present;
 
 use self::avcc::AvccFormat;
-use self::frame::Frame;
+use self::decoder::H264Decoder;
 use self::present::{PACE_MIN, Pace, Presenter};
 use super::Shared;
 
@@ -168,16 +166,6 @@ impl VideoPipeline {
     }
 }
 
-/// Copies an openh264 picture into a frame shown at `pts` seconds.
-fn copy_picture(yuv: &DecodedYUV, pts: f64) -> Frame {
-    Frame::copy_i420(
-        pts,
-        yuv.dimensions(),
-        [yuv.y(), yuv.u(), yuv.v()],
-        yuv.strides().into(),
-    )
-}
-
 fn video_thread(
     shared: Arc<Shared>,
     renderer: Arc<Mutex<dyn VideoFrameRenderer>>,
@@ -186,11 +174,8 @@ fn video_thread(
     done: Arc<AtomicBool>,
     headers: Vec<u8>,
 ) {
-    let mut decoder: Option<Decoder> = None;
+    let mut decoder: Option<H264Decoder> = None;
     let mut epoch = 0u64;
-    // openh264 emits pictures in display order with a reorder delay, so each
-    // output gets the smallest PTS still outstanding, not its packet's.
-    let mut pending_pts: BinaryHeap<Reverse<i64>> = BinaryHeap::new();
     let mut presenter = Presenter::new(shared.clone(), renderer);
 
     while let Ok(msg) = rx.recv() {
@@ -207,7 +192,6 @@ fn video_thread(
             // A seek: resync at the next IDR, drop everything queued.
             epoch = msg_epoch;
             decoder = None;
-            pending_pts.clear();
             presenter.reset(flush.target());
             done.store(false, Ordering::SeqCst);
         }
@@ -224,16 +208,8 @@ fn video_thread(
                     if !keyframe {
                         continue;
                     }
-                    // Mid-stream flushing corrupts B-frame reordering; frames
-                    // are pulled out only by later packets and flush_remaining.
-                    let config = DecoderConfig::new().flush_after_decode(Flush::NoFlush);
-                    match Decoder::with_api_config(OpenH264API::from_source(), config) {
-                        Ok(mut fresh) => {
-                            if let Err(e) = fresh.decode(&headers) {
-                                log::warn!("video: stream headers rejected: {e}");
-                            }
-                            decoder = Some(fresh);
-                        }
+                    match H264Decoder::open(&headers) {
+                        Ok(fresh) => decoder = Some(fresh),
                         Err(e) => {
                             log::warn!("video: decoder init failed: {e}");
                             break;
@@ -243,37 +219,17 @@ fn video_thread(
                 let Some(active) = decoder.as_mut() else {
                     continue;
                 };
-                pending_pts.push(Reverse((pts * 1e6) as i64));
-                match active.decode(&annexb) {
-                    Ok(Some(yuv)) => {
-                        let stamp = pending_pts.pop().map_or(pts, |Reverse(us)| us as f64 / 1e6);
-                        presenter.queue(copy_picture(&yuv, stamp));
-                    }
-                    Ok(None) => {}
-                    // Corrupt bitstream: rebuild at the next keyframe.
-                    Err(e) => {
-                        log::debug!("video: decode failed: {e}");
-                        decoder = None;
-                        pending_pts.clear();
-                    }
+                // Corrupt bitstream: rebuild at the next keyframe.
+                if let Err(e) = active.decode(&annexb, pts, |frame| presenter.queue(frame)) {
+                    log::debug!("video: decode failed: {e}");
+                    decoder = None;
                 }
                 presenter.present_due(epoch, &flush, false);
             }
             VideoMsg::Eos { .. } => {
-                if let Some(active) = decoder.as_mut()
-                    && let Ok(frames) = active.flush_remaining()
-                {
-                    let mut last = 0.0;
-                    for yuv in frames {
-                        let stamp = pending_pts
-                            .pop()
-                            .map_or(last + 1.0 / 60.0, |Reverse(us)| us as f64 / 1e6);
-                        last = stamp;
-                        presenter.queue(copy_picture(&yuv, stamp));
-                    }
+                if let Some(active) = decoder.take() {
+                    active.finish(|frame| presenter.queue(frame));
                 }
-                decoder = None;
-                pending_pts.clear();
                 if matches!(presenter.present_due(epoch, &flush, true), Pace::Drained) {
                     done.store(true, Ordering::SeqCst);
                     shared.notify_work();
