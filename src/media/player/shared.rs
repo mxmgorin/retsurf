@@ -6,6 +6,8 @@ use std::time::Instant;
 use servo_base::generic_channel::GenericCallback;
 use servo_malloc_size_of::{MallocSizeOf, MallocSizeOfOps};
 use servo_media::player::PlayerEvent;
+use symphonia::core::formats::Track;
+use symphonia::core::units::{TimeBase, Timestamp};
 
 use crate::media::device::CHANNELS;
 use crate::media::mixer::{MixSource, mix_from};
@@ -32,6 +34,24 @@ pub(super) use crate::media::device::lock;
 pub(super) fn wait<'a, T>(cv: &Condvar, guard: MutexGuard<'a, T>) -> MutexGuard<'a, T> {
     cv.wait(guard)
         .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Duration in seconds from the track's own units.
+pub(super) fn track_duration_secs(track: &Track) -> Option<f64> {
+    let (tb, duration) = (track.time_base?, track.duration?);
+    Some(
+        tb.calc_time_saturating(Timestamp::new(duration.get() as i64))
+            .as_secs_f64(),
+    )
+}
+
+/// Converts a packet timestamp to seconds; `fallback_hz` stands in for a missing time base.
+pub(super) fn packet_secs(pts: &Timestamp, time_base: Option<TimeBase>, fallback_hz: f64) -> f64 {
+    match time_base {
+        Some(tb) => tb.calc_time_saturating(*pts).as_secs_f64(),
+        // Audio timebases are essentially always 1/rate; video 1/90000.
+        None => pts.get() as f64 / fallback_hz,
+    }
 }
 
 /// Where `PlayerEvent`s go; a trait so tests can collect them.

@@ -13,12 +13,14 @@ use symphonia::core::codecs::video::well_known::CODEC_ID_H264;
 use symphonia::core::codecs::video::well_known::extra_data::VIDEO_EXTRA_DATA_ID_AVC_DECODER_CONFIG;
 use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::probe::Hint;
-use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, Track, TrackType};
+use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::{MetadataOptions, StandardTag};
-use symphonia::core::units::{Time, TimeBase, Timestamp};
+use symphonia::core::units::{Time, TimeBase};
 
-use super::shared::{POSITION_EVENT_SECONDS, Pcm, Shared, lock, wait};
+use super::shared::{
+    POSITION_EVENT_SECONDS, Pcm, Shared, lock, packet_secs, track_duration_secs, wait,
+};
 use super::source::ByteReader;
 use super::video::VideoPipeline;
 use crate::media::device::CHANNELS;
@@ -82,15 +84,6 @@ struct VideoPipe {
     pipeline: VideoPipeline,
     /// The channel filled up; drop packets until the next IDR fits.
     lagging: bool,
-}
-
-/// Duration in seconds from the track's own units.
-fn track_duration_secs(track: &Track) -> Option<f64> {
-    let (tb, duration) = (track.time_base?, track.duration?);
-    Some(
-        tb.calc_time_saturating(Timestamp::new(duration.get() as i64))
-            .as_secs_f64(),
-    )
 }
 
 /// Probes the resource from its first byte; returns the format reader over it.
@@ -563,14 +556,6 @@ fn route_video_packet(
             );
         }
         v.lagging = !accepted;
-    }
-}
-
-fn packet_secs(pts: &Timestamp, time_base: Option<TimeBase>, fallback_hz: f64) -> f64 {
-    match time_base {
-        Some(tb) => tb.calc_time_saturating(*pts).as_secs_f64(),
-        // Audio timebases are essentially always 1/rate; video 1/90000.
-        None => pts.get() as f64 / fallback_hz,
     }
 }
 
