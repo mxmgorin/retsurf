@@ -95,7 +95,28 @@ pub fn reveal() -> Result<(), String> {
     let folder = path.parent().expect("an absolute file path has a parent");
     let url = url::Url::from_directory_path(folder)
         .map_err(|()| format!("`{}` has no file URL", folder.display()))?;
-    sdl2::url::open_url(url.as_str()).map_err(|e| e.to_string())
+    open_url(url.as_str())
+}
+
+/// Hands `url` to `xdg-open`: SDL_OpenURL is newer than the oldest system SDL
+/// the Linux builds link.
+#[cfg(target_os = "linux")]
+fn open_url(url: &str) -> Result<(), String> {
+    let mut child = std::process::Command::new("xdg-open")
+        .arg(url)
+        // As SDL_OpenURL does: a launcher's preload is not meant for the opened app.
+        .env_remove("LD_PRELOAD")
+        .spawn()
+        .map_err(|e| format!("xdg-open: {e}"))?;
+    // Reaped off-thread: the opener may block until the app it starts exits.
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
+/// Hands `url` to the system's opener.
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+fn open_url(url: &str) -> Result<(), String> {
+    sdl2::url::open_url(url).map_err(|e| e.to_string())
 }
 
 /// Opens this run's file, first moving the last run's aside when it is the
