@@ -9,8 +9,6 @@ use servo_media::player::{PlaybackState, PlayerEvent, StreamType};
 use symphonia::core::codecs::CodecParameters;
 use symphonia::core::codecs::audio::AudioDecoder as SymphoniaDecoder;
 use symphonia::core::codecs::audio::AudioDecoderOptions as SymphoniaOptions;
-use symphonia::core::codecs::video::well_known::CODEC_ID_H264;
-use symphonia::core::codecs::video::well_known::extra_data::VIDEO_EXTRA_DATA_ID_AVC_DECODER_CONFIG;
 use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
@@ -77,15 +75,6 @@ struct AudioPipe {
     discard_until: Option<f64>,
 }
 
-/// Video-track half: conversion and handoff to the video thread.
-struct VideoPipe {
-    track_id: u32,
-    time_base: Option<TimeBase>,
-    pipeline: VideoPipeline,
-    /// The channel filled up; drop packets until the next IDR fits.
-    lagging: bool,
-}
-
 /// Probes the resource from its first byte; returns the format reader over it.
 fn open_reader(
     shared: &Arc<Shared>,
@@ -135,42 +124,10 @@ fn run_pipeline(
             ))
         });
 
-    // Video setup: H.264 only, and only when the element renders pictures.
-    let video = video_renderer
+    // Video setup: only when the element renders pictures.
+    let mut video = video_renderer
         .filter(|_| crate::media::settings().video)
-        .and_then(|renderer| {
-            let track = reader.tracks().iter().find(|track| {
-                track
-                    .codec_params
-                    .as_ref()
-                    .and_then(CodecParameters::video)
-                    .is_some_and(|params| params.codec == CODEC_ID_H264)
-            })?;
-            let params = track
-                .codec_params
-                .as_ref()
-                .and_then(CodecParameters::video)?;
-            let extra = params
-                .extra_data
-                .iter()
-                .find(|data| data.id == VIDEO_EXTRA_DATA_ID_AVC_DECODER_CONFIG)?;
-            let pipeline = VideoPipeline::spawn(shared.clone(), renderer, &extra.data)?;
-            Some((
-                VideoPipe {
-                    track_id: track.id,
-                    time_base: track.time_base,
-                    pipeline,
-                    lagging: false,
-                },
-                (params.width.unwrap_or(0), params.height.unwrap_or(0)),
-                track_duration_secs(track),
-            ))
-        });
-    let (video_dims, video_duration) = match &video {
-        Some((_, dims, duration)) => (Some(*dims), *duration),
-        None => (None, None),
-    };
-    let mut video = video.map(|(pipe, ..)| pipe);
+        .and_then(|renderer| VideoPipeline::open(reader.tracks(), shared.clone(), renderer));
     if audio_track.is_none() && video.is_none() {
         return Err("no decodable track".into());
     }
@@ -193,7 +150,9 @@ fn run_pipeline(
             let packet = match reader.next_packet() {
                 Ok(Some(packet)) if packet.track_id == track_id => packet,
                 Ok(Some(packet)) => {
-                    route_video_packet(&mut video, &packet, true);
+                    if let Some(v) = &mut video {
+                        v.route(&packet, true);
+                    }
                     continue;
                 }
                 Ok(None) => return Err("stream ended before any audio decoded".into()),
@@ -236,7 +195,7 @@ fn run_pipeline(
             first_secs + interleaved.len() as f64 / channels as f64 / f64::from(rate);
     }
 
-    let duration_secs = match (audio_duration, video_duration) {
+    let duration_secs = match (audio_duration, video.as_ref().and_then(|v| v.duration_secs)) {
         (Some(a), Some(v)) => Some(a.max(v)),
         (a, v) => a.or(v),
     };
@@ -249,17 +208,14 @@ fn run_pipeline(
         let stream = lock(&shared.stream);
         (stream.response_seekable, stream.total_len.is_none())
     };
-    let (width, height) = video_dims.unwrap_or((0, 0));
+    let (width, height) = video.as_ref().map_or((0, 0), |v| (v.width, v.height));
     shared.events.send(PlayerEvent::MetadataUpdated(Metadata {
         duration: duration_secs.map(std::time::Duration::from_secs_f64),
         width: u32::from(width),
         height: u32::from(height),
         format: if video.is_some() { "video" } else { "audio" }.into(),
         is_seekable: seekable && response_seekable,
-        video_tracks: video
-            .iter()
-            .map(|_| format!("video/h264/{width}x{height}"))
-            .collect(),
+        video_tracks: video.iter().map(VideoPipeline::label).collect(),
         audio_tracks: audio
             .iter()
             .map(|a| format!("audio/{}ch/{}Hz", a.channels, a.rate))
@@ -305,8 +261,7 @@ fn run_pipeline(
             }
             shared.clock_jump(target);
             if let Some(v) = &mut video {
-                v.pipeline.flush.flush_to(target);
-                v.lagging = false;
+                v.flush_to(target);
             }
             match seek_to(&mut *reader, target, &audio, &mut video) {
                 Ok(()) => {
@@ -347,7 +302,7 @@ fn run_pipeline(
             if !eos_sent {
                 eos_sent = true;
                 if let Some(v) = &video {
-                    v.pipeline.send_eos();
+                    v.send_eos();
                 }
             }
             let mut pcm = lock(&shared.pcm);
@@ -356,7 +311,7 @@ fn run_pipeline(
                 let playing = !(shared.paused.load(Ordering::SeqCst) || (at_eof && audio_drained));
                 emit_position(shared, &mut pcm, a.rate, playing);
             }
-            let video_done = video.as_ref().is_none_or(|v| v.pipeline.is_done());
+            let video_done = video.as_ref().is_none_or(VideoPipeline::is_done);
             if audio_drained && video_done && !eos_announced {
                 eos_announced = true;
                 if audio.is_some() {
@@ -414,12 +369,8 @@ fn run_pipeline(
             }
         };
 
-        if video
-            .as_ref()
-            .is_some_and(|v| v.track_id == packet.track_id)
-        {
-            let has_audio = audio.is_some();
-            route_video_packet(&mut video, &packet, has_audio);
+        if let Some(v) = video.as_mut().filter(|v| v.track_id == packet.track_id) {
+            v.route(&packet, audio.is_some());
             continue 'main;
         }
         let Some(a) = &mut audio else {
@@ -486,7 +437,7 @@ fn seek_to(
     reader: &mut dyn FormatReader,
     target: f64,
     audio: &Option<AudioPipe>,
-    video: &mut Option<VideoPipe>,
+    video: &mut Option<VideoPipeline>,
 ) -> Result<(), SymphoniaError> {
     const KEYFRAME_SCAN_STEP: f64 = 2.0;
 
@@ -512,50 +463,19 @@ fn seek_to(
                 Some(packet) => packet,
                 None => return Ok(()),
             };
-            let Some(v) = video.as_ref() else {
+            let Some(v) = video.as_mut() else {
                 return Ok(());
             };
             if packet.track_id != v.track_id {
                 continue;
             }
-            if attempt <= 0.0 || v.pipeline.is_keyframe(&packet.data) {
-                let has_audio = audio.is_some();
-                route_video_packet(video, &packet, has_audio);
+            if attempt <= 0.0 || v.is_keyframe(&packet.data) {
+                v.route(&packet, audio.is_some());
                 return Ok(());
             }
             attempt -= KEYFRAME_SCAN_STEP;
             break;
         }
-    }
-}
-
-/// Hands a video packet to the video thread. With audio, a full channel means
-/// video is lagging: drop until the next IDR fits, audio stays smooth. Without
-/// audio the blocking send IS the demux pacing.
-fn route_video_packet(
-    video: &mut Option<VideoPipe>,
-    packet: &symphonia::core::packet::Packet,
-    has_audio: bool,
-) {
-    let Some(v) = video else {
-        return;
-    };
-    if v.track_id != packet.track_id {
-        return;
-    }
-    // MPEG's conventional timescale as the no-timebase fallback.
-    let pts = packet_secs(&packet.pts, v.time_base, 90_000.0);
-    let accepted = v
-        .pipeline
-        .send_sample(pts, &packet.data, !has_audio, v.lagging);
-    if has_audio {
-        if accepted == v.lagging {
-            log::debug!(
-                "video: {} at {pts:.3}s",
-                if accepted { "resynced" } else { "lagging" }
-            );
-        }
-        v.lagging = !accepted;
     }
 }
 

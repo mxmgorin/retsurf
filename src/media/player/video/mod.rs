@@ -15,6 +15,12 @@ use std::thread;
 use std::time::Duration;
 
 use servo_media::player::video::VideoFrameRenderer;
+use symphonia::core::codecs::CodecParameters;
+use symphonia::core::codecs::video::well_known::CODEC_ID_H264;
+use symphonia::core::codecs::video::well_known::extra_data::VIDEO_EXTRA_DATA_ID_AVC_DECODER_CONFIG;
+use symphonia::core::formats::Track;
+use symphonia::core::packet::Packet;
+use symphonia::core::units::TimeBase;
 
 mod avcc;
 mod decoder;
@@ -25,6 +31,7 @@ use self::avcc::AvccFormat;
 use self::decoder::H264Decoder;
 use self::present::{PACE_MIN, Pace, Presenter};
 use super::Shared;
+use super::shared::{packet_secs, track_duration_secs};
 
 /// Compressed packets buffered ahead of the decoder; the demux thread's send
 /// blocking on a full channel is the video-only pacing. Sized to hold a whole
@@ -35,7 +42,7 @@ const CHANNEL_PACKETS: usize = 256;
 /// lagging; the audio side has ~1 s of PCM buffered to ride this out.
 const SEND_PATIENCE: Duration = Duration::from_millis(250);
 
-pub(crate) enum VideoMsg {
+enum VideoMsg {
     Packet {
         epoch: u64,
         pts: f64,
@@ -49,17 +56,17 @@ pub(crate) enum VideoMsg {
 
 /// Seek marker shared between the demux thread (bumps) and the video thread
 /// (drops stale packets, resyncs the decoder).
-pub(crate) struct FlushPoint {
+struct FlushPoint {
     epoch: AtomicU64,
     target_bits: AtomicU64,
 }
 
 impl FlushPoint {
-    pub(crate) fn epoch(&self) -> u64 {
+    fn epoch(&self) -> u64 {
         self.epoch.load(Ordering::SeqCst)
     }
 
-    pub(crate) fn flush_to(&self, target: f64) {
+    fn flush_to(&self, target: f64) {
         self.target_bits.store(target.to_bits(), Ordering::SeqCst);
         self.epoch.fetch_add(1, Ordering::SeqCst);
     }
@@ -71,20 +78,43 @@ impl FlushPoint {
 
 /// The demux thread's handle to the video thread.
 pub(crate) struct VideoPipeline {
+    pub(crate) track_id: u32,
+    time_base: Option<TimeBase>,
+    pub(crate) width: u16,
+    pub(crate) height: u16,
+    pub(crate) duration_secs: Option<f64>,
     tx: SyncSender<VideoMsg>,
-    pub(crate) flush: Arc<FlushPoint>,
+    flush: Arc<FlushPoint>,
     done: Arc<AtomicBool>,
     format: AvccFormat,
+    /// The channel filled up; drop packets until the next IDR fits.
+    lagging: bool,
 }
 
 impl VideoPipeline {
-    /// `extra_data` is the container's AVCDecoderConfigurationRecord.
-    pub(crate) fn spawn(
+    /// Starts the video thread for the first H.264 track; returns `None` if there is none or it
+    /// cannot start.
+    pub(crate) fn open(
+        tracks: &[Track],
         shared: Arc<Shared>,
         renderer: Arc<Mutex<dyn VideoFrameRenderer>>,
-        extra_data: &[u8],
     ) -> Option<Self> {
-        let format = AvccFormat::parse(extra_data)?;
+        let track = tracks.iter().find(|track| {
+            track
+                .codec_params
+                .as_ref()
+                .and_then(CodecParameters::video)
+                .is_some_and(|params| params.codec == CODEC_ID_H264)
+        })?;
+        let params = track
+            .codec_params
+            .as_ref()
+            .and_then(CodecParameters::video)?;
+        let extra = params
+            .extra_data
+            .iter()
+            .find(|data| data.id == VIDEO_EXTRA_DATA_ID_AVC_DECODER_CONFIG)?;
+        let format = AvccFormat::parse(&extra.data)?;
         let (tx, rx) = mpsc::sync_channel(CHANNEL_PACKETS);
         let flush = Arc::new(FlushPoint {
             epoch: AtomicU64::new(0),
@@ -102,23 +132,55 @@ impl VideoPipeline {
             return None;
         }
         Some(Self {
+            track_id: track.id,
+            time_base: track.time_base,
+            width: params.width.unwrap_or(0),
+            height: params.height.unwrap_or(0),
+            duration_secs: track_duration_secs(track),
             tx,
             flush,
             done,
             format,
+            lagging: false,
         })
+    }
+
+    /// The track as `video/<codec>/<width>x<height>`.
+    pub(crate) fn label(&self) -> String {
+        format!("video/h264/{}x{}", self.width, self.height)
+    }
+
+    /// Hands a video packet to the video thread. With audio, a full channel means
+    /// video is lagging: drop until the next IDR fits, audio stays smooth. Without
+    /// audio the blocking send IS the demux pacing.
+    pub(crate) fn route(&mut self, packet: &Packet, has_audio: bool) {
+        if self.track_id != packet.track_id {
+            return;
+        }
+        // MPEG's conventional timescale as the no-timebase fallback.
+        let pts = packet_secs(&packet.pts, self.time_base, 90_000.0);
+        let accepted = self.send_sample(pts, &packet.data, !has_audio, self.lagging);
+        if has_audio {
+            if accepted == self.lagging {
+                log::debug!(
+                    "video: {} at {pts:.3}s",
+                    if accepted { "resynced" } else { "lagging" }
+                );
+            }
+            self.lagging = !accepted;
+        }
+    }
+
+    /// Discards video queued before a seek to `target` seconds and clears the lagging state.
+    pub(crate) fn flush_to(&mut self, target: f64) {
+        self.flush.flush_to(target);
+        self.lagging = false;
     }
 
     /// Converts an MP4 sample and queues it. `block` is the video-only pacing
     /// mode; without it a full channel reports `false` so the caller can drop
     /// until the next keyframe (`need_keyframe` re-syncs after such a drop).
-    pub(crate) fn send_sample(
-        &self,
-        pts: f64,
-        sample: &[u8],
-        block: bool,
-        need_keyframe: bool,
-    ) -> bool {
+    fn send_sample(&self, pts: f64, sample: &[u8], block: bool, need_keyframe: bool) -> bool {
         let (annexb, keyframe) = self.format.to_annexb(sample);
         if need_keyframe && !keyframe {
             return false;
