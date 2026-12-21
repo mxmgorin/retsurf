@@ -17,16 +17,16 @@ use std::time::Duration;
 use openh264::OpenH264API;
 use openh264::decoder::{DecodedYUV, Decoder, DecoderConfig, Flush};
 use openh264::formats::YUVSource;
-use servo_media::player::PlayerEvent;
 use servo_media::player::video::VideoFrameRenderer;
 
 mod avcc;
 mod frame;
+mod present;
 
 use self::avcc::AvccFormat;
 use self::frame::Frame;
+use self::present::{PACE_MIN, Pace, Presenter};
 use super::Shared;
-use super::shared::POSITION_EVENT_SECONDS;
 
 /// Compressed packets buffered ahead of the decoder; the demux thread's send
 /// blocking on a full channel is the video-only pacing. Sized to hold a whole
@@ -36,17 +36,6 @@ const CHANNEL_PACKETS: usize = 256;
 /// How long a full channel may stall the demuxer before video is declared
 /// lagging; the audio side has ~1 s of PCM buffered to ride this out.
 const SEND_PATIENCE: Duration = Duration::from_millis(250);
-
-/// Decoded frames held for B-frame reordering and pacing.
-const MAX_AHEAD_FRAMES: usize = 8;
-
-/// A frame this far behind the clock is decoded but not shown.
-const LATE_SECONDS: f64 = 0.1;
-
-/// Pace-loop sleep bounds; the long one is the paused-clock poll.
-const PACE_MIN: Duration = Duration::from_millis(2);
-const PACE_MAX: Duration = Duration::from_millis(50);
-const PACE_PAUSED: Duration = Duration::from_millis(100);
 
 pub(crate) enum VideoMsg {
     Packet {
@@ -179,98 +168,6 @@ impl VideoPipeline {
     }
 }
 
-struct Presenter {
-    shared: Arc<Shared>,
-    renderer: Arc<Mutex<dyn VideoFrameRenderer>>,
-    heap: BinaryHeap<Reverse<Frame>>,
-    /// Post-seek: drop frames before this time.
-    discard_until: Option<f64>,
-    /// The first frame after start/seek shows immediately, clock regardless.
-    presented_any: bool,
-    last_position: f64,
-}
-
-enum Pace {
-    /// Nothing due yet (or interrupted); go back to the channel.
-    Yield,
-    Drained,
-}
-
-impl Presenter {
-    fn reset(&mut self, target: f64) {
-        self.heap.clear();
-        self.discard_until = Some(target);
-        self.presented_any = false;
-        self.last_position = f64::NEG_INFINITY;
-    }
-
-    /// Presents every frame that is due, sleeping only while over the
-    /// reorder/pacing depth (or when draining at EOS).
-    fn present_due(&mut self, epoch: u64, flush: &FlushPoint, drain: bool) -> Pace {
-        loop {
-            let Some(Reverse(frame)) = self.heap.peek() else {
-                return Pace::Drained;
-            };
-            let pts = frame.pts();
-            let must_flush = drain || self.heap.len() > MAX_AHEAD_FRAMES || !self.presented_any;
-            loop {
-                if self.shared.is_quit() || flush.epoch() != epoch || self.shared.seek_pending() {
-                    return Pace::Yield;
-                }
-                let clock = self.shared.clock_secs();
-                if pts <= clock || (!self.presented_any && !drain) {
-                    break;
-                }
-                if !must_flush {
-                    return Pace::Yield;
-                }
-                let wait = if self.shared.is_paused() {
-                    PACE_PAUSED
-                } else {
-                    Duration::from_secs_f64(pts - clock).clamp(PACE_MIN, PACE_MAX)
-                };
-                thread::sleep(wait);
-            }
-            let Some(Reverse(frame)) = self.heap.pop() else {
-                return Pace::Drained;
-            };
-            self.show(frame);
-        }
-    }
-
-    fn show(&mut self, frame: Frame) {
-        let pts = frame.pts();
-        if let Some(target) = self.discard_until {
-            if pts < target - 1e-3 {
-                return;
-            }
-            self.discard_until = None;
-        }
-        // Late frames were still decoded (references); just skip the paint.
-        if self.presented_any && pts < self.shared.clock_secs() - LATE_SECONDS {
-            log::debug!("video: late frame {pts:.3}s skipped");
-            return;
-        }
-        if !self.shared.video_track_enabled() {
-            return;
-        }
-        log::trace!("video: present {pts:.3}s");
-        if let Some(video_frame) = frame.to_video_frame() {
-            self.renderer
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .render(video_frame);
-            self.presented_any = true;
-            self.shared.send_event(PlayerEvent::VideoFrameUpdated);
-            // Position events come from audio when there is any.
-            if !self.shared.has_audio() && pts - self.last_position >= POSITION_EVENT_SECONDS {
-                self.last_position = pts;
-                self.shared.send_event(PlayerEvent::PositionChanged(pts));
-            }
-        }
-    }
-}
-
 /// Copies an openh264 picture into a frame shown at `pts` seconds.
 fn copy_picture(yuv: &DecodedYUV, pts: f64) -> Frame {
     Frame::copy_i420(
@@ -294,14 +191,7 @@ fn video_thread(
     // openh264 emits pictures in display order with a reorder delay, so each
     // output gets the smallest PTS still outstanding, not its packet's.
     let mut pending_pts: BinaryHeap<Reverse<i64>> = BinaryHeap::new();
-    let mut presenter = Presenter {
-        shared: shared.clone(),
-        renderer,
-        heap: BinaryHeap::new(),
-        discard_until: None,
-        presented_any: false,
-        last_position: f64::NEG_INFINITY,
-    };
+    let mut presenter = Presenter::new(shared.clone(), renderer);
 
     while let Ok(msg) = rx.recv() {
         if shared.is_quit() {
@@ -357,7 +247,7 @@ fn video_thread(
                 match active.decode(&annexb) {
                     Ok(Some(yuv)) => {
                         let stamp = pending_pts.pop().map_or(pts, |Reverse(us)| us as f64 / 1e6);
-                        presenter.heap.push(Reverse(copy_picture(&yuv, stamp)));
+                        presenter.queue(copy_picture(&yuv, stamp));
                     }
                     Ok(None) => {}
                     // Corrupt bitstream: rebuild at the next keyframe.
@@ -379,7 +269,7 @@ fn video_thread(
                             .pop()
                             .map_or(last + 1.0 / 60.0, |Reverse(us)| us as f64 / 1e6);
                         last = stamp;
-                        presenter.heap.push(Reverse(copy_picture(&yuv, stamp)));
+                        presenter.queue(copy_picture(&yuv, stamp));
                     }
                 }
                 decoder = None;
