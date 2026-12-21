@@ -39,7 +39,7 @@ use servo_media_dummy::{
 };
 
 use decoder::SymphoniaAudioDecoder;
-use player::SdlAudioPlayer;
+use player::SdlPlayer;
 use sink::SdlAudioSink;
 
 /// A static because `make_sink`/`make_decoder` are associated functions with no
@@ -235,7 +235,7 @@ impl Backend for SdlMediaBackend {
             // WebAudio graph; they go to the device instead, unprocessed.
             log::warn!("audio: custom audio renderer requested; playing directly");
         }
-        let player: Arc<Mutex<dyn Player>> = Arc::new(Mutex::new(SdlAudioPlayer::new(
+        let player: Arc<Mutex<dyn Player>> = Arc::new(Mutex::new(SdlPlayer::new(
             self.next_id.fetch_add(1, Ordering::Relaxed),
             stream_type,
             observer,

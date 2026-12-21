@@ -1,4 +1,4 @@
-//! `<audio>`: a servo-media [`Player`] that demuxes with symphonia and plays
+//! `<audio>` and `<video>`: a servo-media [`Player`] that demuxes with symphonia and plays
 //! through SDL2 (see [`super::device`]). The element pushes the response bytes
 //! in, but only after the player asks with `NeedData`: every fetch, a seek's
 //! included, starts locked. Backpressure is `push_data` returning
@@ -34,7 +34,7 @@ use self::pipeline::spawn_decoder;
 pub(crate) use self::shared::Shared;
 use self::shared::{BYTE_HIGH_WATER, CallbackSink, EventSink, lock};
 
-pub struct SdlAudioPlayer {
+pub struct SdlPlayer {
     id: usize,
     stream_type: StreamType,
     shared: Arc<Shared>,
@@ -45,7 +45,7 @@ pub struct SdlAudioPlayer {
     stopped: std::cell::Cell<bool>,
 }
 
-impl SdlAudioPlayer {
+impl SdlPlayer {
     pub fn new(
         id: usize,
         stream_type: StreamType,
@@ -88,7 +88,7 @@ impl SdlAudioPlayer {
     }
 }
 
-impl Drop for SdlAudioPlayer {
+impl Drop for SdlPlayer {
     /// The decoder thread is detached, never joined: it may be blocked in a
     /// `SeekLock` handshake that only resolves once the element's task queue
     /// drops our event. It exits on its own once the flags and channels say so.
@@ -97,13 +97,13 @@ impl Drop for SdlAudioPlayer {
     }
 }
 
-impl MallocSizeOf for SdlAudioPlayer {
+impl MallocSizeOf for SdlPlayer {
     fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
         self.shared.buffers_size_of(ops)
     }
 }
 
-impl Player for SdlAudioPlayer {
+impl Player for SdlPlayer {
     fn play(&self) -> Result<(), PlayerError> {
         if !self.shared.paused.swap(false, Ordering::SeqCst) {
             return Ok(());
@@ -234,7 +234,7 @@ impl Player for SdlAudioPlayer {
     fn set_playback_rate(&self, playback_rate: f64) -> Result<(), PlayerError> {
         self.playback_rate.set(playback_rate);
         if playback_rate != 1.0 && !self.rate_warned.replace(true) {
-            log::warn!("audio: playbackRate {playback_rate} requested; playing at 1.0");
+            log::warn!("player: playbackRate {playback_rate} requested; playing at 1.0");
         }
         Ok(())
     }
@@ -303,7 +303,7 @@ impl Player for SdlAudioPlayer {
     }
 }
 
-impl MediaInstance for SdlAudioPlayer {
+impl MediaInstance for SdlPlayer {
     fn get_id(&self) -> usize {
         self.id
     }

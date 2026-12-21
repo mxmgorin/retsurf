@@ -37,7 +37,7 @@ pub(super) fn spawn_decoder(
         .name("media-player".into())
         .spawn(move || decoder_thread(shared, stream_type, video_renderer));
     if let Err(e) = result {
-        log::warn!("audio: could not spawn the player decoder thread: {e}");
+        log::warn!("player: could not spawn the decoder thread: {e}");
     }
 }
 
@@ -56,7 +56,7 @@ fn decoder_thread(
         Err(message) => {
             // A quit mid-read surfaces as a decode error; it is not one.
             if !shared.quit.load(Ordering::SeqCst) {
-                log::warn!("audio: player failed: {message}");
+                log::warn!("player: failed: {message}");
                 shared.events.send(PlayerEvent::Error(message));
             }
         }
@@ -297,7 +297,7 @@ fn run_pipeline(
                 // A reader that has hit the end cannot always read after a seek; reopen it.
                 match open_reader(shared, seekable) {
                     Ok(fresh) => reader = fresh,
-                    Err(e) => log::warn!("audio: reopen for seek failed: {e}"),
+                    Err(e) => log::warn!("player: reopen for seek failed: {e}"),
                 }
             }
             if let Some(a) = &mut audio {
@@ -322,7 +322,7 @@ fn run_pipeline(
                     }
                 }
                 // Report done anyway: silence beats an element stuck `seeking`.
-                Err(e) => log::warn!("audio: seek to {target:.2}s failed: {e}"),
+                Err(e) => log::warn!("player: seek to {target:.2}s failed: {e}"),
             }
             at_eof = false;
             eos_sent = false;

@@ -18,10 +18,9 @@ impl EventSink for Collector {
     }
 }
 
-fn new_player(stream_type: StreamType) -> (SdlAudioPlayer, Arc<Mutex<Vec<PlayerEvent>>>) {
+fn new_player(stream_type: StreamType) -> (SdlPlayer, Arc<Mutex<Vec<PlayerEvent>>>) {
     let events = Arc::new(Mutex::new(Vec::new()));
-    let player =
-        SdlAudioPlayer::with_sink(0, stream_type, Box::new(Collector(events.clone())), None);
+    let player = SdlPlayer::with_sink(0, stream_type, Box::new(Collector(events.clone())), None);
     (player, events)
 }
 
@@ -39,7 +38,7 @@ fn has(events: &Mutex<Vec<PlayerEvent>>, pred: impl Fn(&PlayerEvent) -> bool) ->
 
 /// A player whose decoder thread has already failed out on junk input, so
 /// nothing consumes the byte buffer while a test inspects it.
-fn dead_player(stream_type: StreamType) -> SdlAudioPlayer {
+fn dead_player(stream_type: StreamType) -> SdlPlayer {
     let (player, events) = new_player(stream_type);
     player.push_data(b"not audio at all".to_vec()).unwrap();
     player.end_of_stream().unwrap();
