@@ -17,14 +17,14 @@ use std::time::Duration;
 use openh264::OpenH264API;
 use openh264::decoder::{DecodedYUV, Decoder, DecoderConfig, Flush};
 use openh264::formats::YUVSource;
-use servo_malloc_size_of::{MallocConditionalSizeOf, MallocSizeOf, MallocSizeOfOps};
 use servo_media::player::PlayerEvent;
-use servo_media::player::video::{Buffer, VideoFrame, VideoFrameData, VideoFrameRenderer};
-use yuv::{YuvPlanarImage, YuvRange, YuvStandardMatrix, yuv420_to_bgra};
+use servo_media::player::video::VideoFrameRenderer;
 
 mod avcc;
+mod frame;
 
 use self::avcc::AvccFormat;
+use self::frame::Frame;
 use super::Shared;
 use super::shared::POSITION_EVENT_SECONDS;
 
@@ -179,75 +179,6 @@ impl VideoPipeline {
     }
 }
 
-/// A decoded frame waiting for its presentation time; tight YUV 420 planes.
-struct Frame {
-    pts_us: i64,
-    width: usize,
-    height: usize,
-    y: Vec<u8>,
-    u: Vec<u8>,
-    v: Vec<u8>,
-}
-
-impl Frame {
-    fn from_decoded(yuv: &DecodedYUV, pts: f64) -> Self {
-        let (width, height) = yuv.dimensions();
-        let (sy, su, sv) = yuv.strides();
-        let (cw, ch) = (width.div_ceil(2), height.div_ceil(2));
-        let tight = |src: &[u8], stride: usize, w: usize, h: usize| {
-            let mut out = Vec::with_capacity(w * h);
-            for row in 0..h {
-                out.extend_from_slice(&src[row * stride..row * stride + w]);
-            }
-            out
-        };
-        Self {
-            pts_us: (pts * 1e6) as i64,
-            width,
-            height,
-            y: tight(yuv.y(), sy, width, height),
-            u: tight(yuv.u(), su, cw, ch),
-            v: tight(yuv.v(), sv, cw, ch),
-        }
-    }
-
-    fn pts(&self) -> f64 {
-        self.pts_us as f64 / 1e6
-    }
-}
-
-impl PartialEq for Frame {
-    fn eq(&self, other: &Self) -> bool {
-        self.pts_us == other.pts_us
-    }
-}
-impl Eq for Frame {}
-impl PartialOrd for Frame {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-impl Ord for Frame {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.pts_us.cmp(&other.pts_us)
-    }
-}
-
-struct BgraBuffer(Arc<Vec<u8>>);
-
-impl MallocSizeOf for BgraBuffer {
-    /// Conditional: the frame data shares this allocation.
-    fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
-        self.0.conditional_size_of(ops)
-    }
-}
-
-impl Buffer for BgraBuffer {
-    fn to_vec(&self) -> Option<VideoFrameData> {
-        Some(VideoFrameData::Raw(self.0.clone()))
-    }
-}
-
 struct Presenter {
     shared: Arc<Shared>,
     renderer: Arc<Mutex<dyn VideoFrameRenderer>>,
@@ -257,7 +188,6 @@ struct Presenter {
     /// The first frame after start/seek shows immediately, clock regardless.
     presented_any: bool,
     last_position: f64,
-    bgra: Vec<u8>,
 }
 
 enum Pace {
@@ -325,7 +255,7 @@ impl Presenter {
             return;
         }
         log::trace!("video: present {pts:.3}s");
-        if let Some(video_frame) = self.convert(&frame) {
+        if let Some(video_frame) = frame.to_video_frame() {
             self.renderer
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -339,39 +269,16 @@ impl Presenter {
             }
         }
     }
+}
 
-    fn convert(&mut self, frame: &Frame) -> Option<VideoFrame> {
-        let (w, h) = (frame.width, frame.height);
-        let planar = YuvPlanarImage {
-            y_plane: &frame.y,
-            y_stride: w as u32,
-            u_plane: &frame.u,
-            u_stride: w.div_ceil(2) as u32,
-            v_plane: &frame.v,
-            v_stride: w.div_ceil(2) as u32,
-            width: w as u32,
-            height: h as u32,
-        };
-        let matrix = if h >= 720 {
-            YuvStandardMatrix::Bt709
-        } else {
-            YuvStandardMatrix::Bt601
-        };
-        self.bgra.clear();
-        self.bgra.resize(w * h * 4, 0);
-        if let Err(e) = yuv420_to_bgra(
-            &planar,
-            &mut self.bgra,
-            (w * 4) as u32,
-            YuvRange::Limited,
-            matrix,
-        ) {
-            log::debug!("video: conversion failed: {e}");
-            return None;
-        }
-        let data = Arc::new(std::mem::take(&mut self.bgra));
-        VideoFrame::new(w as i32, h as i32, Arc::new(BgraBuffer(data)))
-    }
+/// Copies an openh264 picture into a frame shown at `pts` seconds.
+fn copy_picture(yuv: &DecodedYUV, pts: f64) -> Frame {
+    Frame::copy_i420(
+        pts,
+        yuv.dimensions(),
+        [yuv.y(), yuv.u(), yuv.v()],
+        yuv.strides().into(),
+    )
 }
 
 fn video_thread(
@@ -394,7 +301,6 @@ fn video_thread(
         discard_until: None,
         presented_any: false,
         last_position: f64::NEG_INFINITY,
-        bgra: Vec::new(),
     };
 
     while let Ok(msg) = rx.recv() {
@@ -451,9 +357,7 @@ fn video_thread(
                 match active.decode(&annexb) {
                     Ok(Some(yuv)) => {
                         let stamp = pending_pts.pop().map_or(pts, |Reverse(us)| us as f64 / 1e6);
-                        presenter
-                            .heap
-                            .push(Reverse(Frame::from_decoded(&yuv, stamp)));
+                        presenter.heap.push(Reverse(copy_picture(&yuv, stamp)));
                     }
                     Ok(None) => {}
                     // Corrupt bitstream: rebuild at the next keyframe.
@@ -475,9 +379,7 @@ fn video_thread(
                             .pop()
                             .map_or(last + 1.0 / 60.0, |Reverse(us)| us as f64 / 1e6);
                         last = stamp;
-                        presenter
-                            .heap
-                            .push(Reverse(Frame::from_decoded(&yuv, stamp)));
+                        presenter.heap.push(Reverse(copy_picture(&yuv, stamp)));
                     }
                 }
                 decoder = None;
