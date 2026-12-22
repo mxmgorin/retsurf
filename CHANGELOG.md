@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-22
+
 ### Added
 
 - Spaces: up to nine numbered sets of tabs. Quick Tabs shows one space at a time, L1 / R1 or Left / Right stepping them; + past the last opens a tab in a new space; the session keeps them
@@ -67,6 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tab no longer leaves the keyboard stuck on a button until Esc
 - Home: Tab / Shift+Tab step the filters from the search field too
 - Putting the keyboard away while renaming a bookmark leaves its name as it was, and its Hide key calls off a map's name as B does
+- Reset site settings could save the site's values as the global settings
+- Game Mode's scaling and controls stayed on after the memory guard closed the game's tab
 
 ## [0.13.0] - 2026-12-12
 
@@ -1200,6 +1204,7 @@ use (Knulli, muOS, ROCKNIX), with desktop and Android builds.
 - Deferred history writes (dirty flag with flush on close, throttle, and shutdown).
 - Color-only FBO with in-place readback flip and NEAREST composite.
 
+[0.14.0]: https://github.com/mxmgorin/retsurf/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/mxmgorin/retsurf/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/mxmgorin/retsurf/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/mxmgorin/retsurf/compare/v0.10.0...v0.11.0

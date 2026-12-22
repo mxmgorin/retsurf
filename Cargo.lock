@@ -5628,7 +5628,7 @@ dependencies = [
 
 [[package]]
 name = "retsurf"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "adblock",
  "android_logger",
@@ -5682,7 +5682,7 @@ dependencies = [
 
 [[package]]
 name = "retsurf-android"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "retsurf",
 ]
