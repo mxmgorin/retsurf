@@ -753,14 +753,12 @@ impl AppBrowser {
     /// Whether the active page asks for the pointing hand where it was last
     /// pointed at, as over a link.
     pub fn points_at_link(&self) -> bool {
-        self.inner
-            .active_webview()
-            .is_some_and(|tab| {
-                matches!(
-                    tab.cursor(),
-                    servo::Cursor::Named(servo::NamedCursor::Pointer)
-                )
-            })
+        self.inner.active_webview().is_some_and(|tab| {
+            matches!(
+                tab.cursor(),
+                servo::Cursor::Named(servo::NamedCursor::Pointer)
+            )
+        })
     }
 
     /// The clipboard the pages share, for the chrome's own fields.
