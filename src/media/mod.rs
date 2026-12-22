@@ -99,10 +99,8 @@ pub fn init(
         video: video.enabled,
     });
 
+    // The first registration wins: Servo registers its dummy when built.
     ServoMedia::init::<SdlMediaBackend>();
-    // Blocks until the shared `OnceLock` is filled, so ours wins the race with
-    // Servo's dummy.
-    ServoMedia::get();
     subsystem
 }
 

@@ -1298,7 +1298,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.6",
 ]
 
 [[package]]
@@ -2063,6 +2063,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b97b65636e5b9ef369943878ac74335ba1c55c1cb6adbf1e2c293c624248d693"
 
 [[package]]
+name = "fearless_simd"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6a7107516a8be9a4ffe92495f3dbfe04348be0ad18f17c67a1d846511f99e599"
+
+[[package]]
+name = "fearless_simd_macros"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3e91d94c6885390b81782d7ee60fd6583b33907333a8b340de25ccf468353315"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.6",
+]
+
+[[package]]
 name = "ff"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2472,19 +2489,18 @@ dependencies = [
 
 [[package]]
 name = "glifo"
-version = "0.3.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "282a26c1e23de04bdab3e34a21b6f877a479b96737792516b9b8b8f69b6661be"
+checksum = "9ae2e3b09ea1cc45c994a405e4d4154901d4caa867d3e1be3a02be641f62fefa"
 dependencies = [
  "bytemuck",
  "foldhash 0.2.0",
  "hashbrown 0.17.1",
  "log",
  "peniko",
- "png",
- "skrifa 0.44.0",
+ "skrifa 0.49.0",
  "smallvec",
- "vello_common 0.2.0",
+ "vello_common 0.4.0",
 ]
 
 [[package]]
@@ -2879,6 +2895,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "ico"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d75e94d66081e4d8dcd098bd8dc5254800fea14a26389b298410158d834de167"
+dependencies = [
+ "byteorder",
+ "png",
 ]
 
 [[package]]
@@ -3850,9 +3876,9 @@ dependencies = [
 
 [[package]]
 name = "mach2"
-version = "0.7.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0d28e293f2b8c9d2b2d1c0193bd3c1cbdc0d2cf396888dc01162f7cf9d6c3f3"
+checksum = "173eb56ebc9c6be115dcacdefc557bd5f7d3692ea44e98dcfc0bd257c6292ab9"
 
 [[package]]
 name = "malloc_buf"
@@ -5103,6 +5129,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "precis-core"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "57026eb21aa532dc7d5b29ddc666e89965d145445ceac3194483c9e094b897be"
+dependencies = [
+ "precis-tools",
+ "ucd-parse",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "precis-profiles"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "53ed6b19435958c029101ce63ae26e010973fcc79aaddfda5b3afa7102602ab4"
+dependencies = [
+ "precis-core",
+ "precis-tools",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "precis-tools"
+version = "0.1.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ade9e98ddb189f367494f1fa0a966a8d0d38f9a3eec4aef0f5ec035a7e0963d"
+dependencies = [
+ "regex",
+ "ucd-parse",
+]
+
+[[package]]
 name = "precomputed-hash"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6113,8 +6171,8 @@ dependencies = [
 
 [[package]]
 name = "selectors"
-version = "0.43.0"
-source = "git+https://github.com/servo/stylo?rev=b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24#b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24"
+version = "0.44.0"
+source = "git+https://github.com/servo/stylo?rev=c8875e6aa6cd8b83afc1677fa6834c932b96d886#c8875e6aa6cd8b83afc1677fa6834c932b96d886"
 dependencies = [
  "bitflags 2.13.2",
  "cssparser",
@@ -6264,7 +6322,7 @@ dependencies = [
 [[package]]
 name = "servo"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "accesskit 0.25.2",
  "arboard",
@@ -6303,6 +6361,7 @@ dependencies = [
  "servo-net-traits",
  "servo-paint",
  "servo-paint-api",
+ "servo-pixels",
  "servo-profile",
  "servo-profile-traits",
  "servo-script",
@@ -6318,6 +6377,8 @@ dependencies = [
  "surfman",
  "tokio",
  "url",
+ "vedro-sql",
+ "vedro-sqlite",
  "webrender",
  "webrender_api",
 ]
@@ -6325,7 +6386,7 @@ dependencies = [
 [[package]]
 name = "servo-allocator"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "libc",
  "tikv-jemalloc-sys",
@@ -6336,7 +6397,7 @@ dependencies = [
 [[package]]
 name = "servo-background-hang-monitor"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "backtrace",
  "crossbeam-channel",
@@ -6351,7 +6412,7 @@ dependencies = [
 [[package]]
 name = "servo-background-hang-monitor-api"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "serde",
  "servo-base",
@@ -6360,7 +6421,7 @@ dependencies = [
 [[package]]
 name = "servo-base"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "accesskit 0.25.2",
  "crossbeam-channel",
@@ -6387,7 +6448,7 @@ dependencies = [
 [[package]]
 name = "servo-canvas"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "bytemuck",
  "crossbeam-channel",
@@ -6406,14 +6467,14 @@ dependencies = [
  "servo-profile-traits",
  "servo-tracing",
  "stylo",
- "vello_cpu 0.2.0",
+ "vello_cpu 0.4.0",
  "webrender_api",
 ]
 
 [[package]]
 name = "servo-canvas-traits"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "crossbeam-channel",
  "euclid",
@@ -6436,7 +6497,7 @@ dependencies = [
 [[package]]
 name = "servo-config"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "num_enum",
  "serde",
@@ -6449,7 +6510,7 @@ dependencies = [
 [[package]]
 name = "servo-config-macro"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6460,7 +6521,7 @@ dependencies = [
 [[package]]
 name = "servo-constellation"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "accesskit 0.25.2",
  "backtrace",
@@ -6491,6 +6552,7 @@ dependencies = [
  "servo-net",
  "servo-net-traits",
  "servo-paint-api",
+ "servo-pixels",
  "servo-profile-traits",
  "servo-script-traits",
  "servo-storage-traits",
@@ -6503,10 +6565,11 @@ dependencies = [
 [[package]]
 name = "servo-constellation-traits"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "accesskit 0.25.2",
  "base64 0.23.1",
+ "bytes",
  "content-security-policy",
  "encoding_rs",
  "euclid",
@@ -6537,7 +6600,7 @@ dependencies = [
 [[package]]
 name = "servo-deny-public-fields"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "proc-macro2",
  "syn 2.0.119",
@@ -6547,7 +6610,7 @@ dependencies = [
 [[package]]
 name = "servo-dom-struct"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "prettyplease",
  "proc-macro2",
@@ -6558,7 +6621,7 @@ dependencies = [
 [[package]]
 name = "servo-embedder-traits"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "accesskit 0.25.2",
  "bitflags 2.13.2",
@@ -6593,7 +6656,7 @@ dependencies = [
 [[package]]
 name = "servo-fonts"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "app_units",
  "atomic_refcell",
@@ -6652,7 +6715,7 @@ dependencies = [
 [[package]]
 name = "servo-fonts-traits"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "atomic_refcell",
  "dwrote",
@@ -6680,7 +6743,7 @@ dependencies = [
 [[package]]
 name = "servo-geometry"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "app_units",
  "euclid",
@@ -6693,7 +6756,7 @@ dependencies = [
 [[package]]
 name = "servo-hyper-serde"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "cookie 0.18.2",
  "headers",
@@ -6707,7 +6770,7 @@ dependencies = [
 [[package]]
 name = "servo-jstraceable-derive"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "proc-macro2",
  "syn 2.0.119",
@@ -6717,7 +6780,7 @@ dependencies = [
 [[package]]
 name = "servo-layout"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "accesskit 0.25.2",
  "app_units",
@@ -6781,7 +6844,7 @@ dependencies = [
 [[package]]
 name = "servo-layout-api"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "accesskit 0.25.2",
  "app_units",
@@ -6818,7 +6881,7 @@ dependencies = [
 [[package]]
 name = "servo-malloc-size-of"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "app_units",
  "atomic_refcell",
@@ -6862,7 +6925,7 @@ dependencies = [
  "url",
  "urlpattern",
  "uuid",
- "vello_cpu 0.2.0",
+ "vello_cpu 0.4.0",
  "webrender",
  "webrender_api",
  "wr_malloc_size_of",
@@ -6871,8 +6934,9 @@ dependencies = [
 [[package]]
 name = "servo-media"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
+ "log",
  "servo-base",
  "servo-media-audio",
  "servo-media-player",
@@ -6884,7 +6948,7 @@ dependencies = [
 [[package]]
 name = "servo-media-audio"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "byte-slice-cast",
  "euclid",
@@ -6911,7 +6975,7 @@ dependencies = [
 [[package]]
 name = "servo-media-derive"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6921,7 +6985,7 @@ dependencies = [
 [[package]]
 name = "servo-media-dummy"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "malloc_size_of_derive",
  "servo-base",
@@ -6937,7 +7001,7 @@ dependencies = [
 [[package]]
 name = "servo-media-ohos"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "crossbeam-channel",
  "libc",
@@ -6962,7 +7026,7 @@ dependencies = [
 [[package]]
 name = "servo-media-player"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "malloc_size_of_derive",
  "serde",
@@ -6975,7 +7039,7 @@ dependencies = [
 [[package]]
 name = "servo-media-streams"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "malloc_size_of_derive",
  "servo-malloc-size-of",
@@ -6985,7 +7049,7 @@ dependencies = [
 [[package]]
 name = "servo-media-thread"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "euclid",
  "ipc-channel",
@@ -7004,7 +7068,7 @@ dependencies = [
 [[package]]
 name = "servo-media-traits"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "malloc_size_of_derive",
  "servo-malloc-size-of",
@@ -7013,7 +7077,7 @@ dependencies = [
 [[package]]
 name = "servo-media-webrtc"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "log",
  "malloc_size_of_derive",
@@ -7025,7 +7089,7 @@ dependencies = [
 [[package]]
 name = "servo-metrics"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "malloc_size_of_derive",
  "servo-base",
@@ -7040,7 +7104,7 @@ dependencies = [
 [[package]]
 name = "servo-net"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "async-compression",
  "async-recursion",
@@ -7118,13 +7182,14 @@ dependencies = [
 [[package]]
 name = "servo-net-traits"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "bytes",
  "content-security-policy",
  "cookie 0.18.2",
  "crossbeam-channel",
  "data-url",
+ "encoding_rs",
  "headers",
  "http",
  "hyper-util",
@@ -7163,7 +7228,7 @@ dependencies = [
 [[package]]
 name = "servo-paint"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "bitflags 2.13.2",
  "crossbeam-channel",
@@ -7199,7 +7264,7 @@ dependencies = [
 [[package]]
 name = "servo-paint-api"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "bitflags 2.13.2",
  "crossbeam-channel",
@@ -7233,9 +7298,10 @@ dependencies = [
 [[package]]
 name = "servo-pixels"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "euclid",
+ "ico",
  "image",
  "log",
  "malloc_size_of_derive",
@@ -7249,7 +7315,7 @@ dependencies = [
 [[package]]
 name = "servo-profile"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "libc",
  "log",
@@ -7267,7 +7333,7 @@ dependencies = [
 [[package]]
 name = "servo-profile-traits"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "crossbeam-channel",
  "ipc-channel",
@@ -7283,7 +7349,7 @@ dependencies = [
 [[package]]
 name = "servo-script"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "accesskit 0.25.2",
  "app_units",
@@ -7330,6 +7396,7 @@ dependencies = [
  "percent-encoding",
  "phf",
  "postcard",
+ "precis-profiles",
  "rand 0.10.2",
  "regex",
  "resvg 0.50.0",
@@ -7395,7 +7462,7 @@ dependencies = [
 [[package]]
 name = "servo-script-bindings"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "atomic_refcell",
  "bitflags 2.13.2",
@@ -7442,7 +7509,7 @@ dependencies = [
 [[package]]
 name = "servo-script-traits"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "accesskit 0.25.2",
  "bitflags 2.13.2",
@@ -7476,7 +7543,7 @@ dependencies = [
 [[package]]
 name = "servo-script-webcrypto"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -7534,7 +7601,7 @@ dependencies = [
 [[package]]
 name = "servo-speech-traits"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "malloc_size_of_derive",
  "servo-malloc-size-of",
@@ -7543,12 +7610,15 @@ dependencies = [
 [[package]]
 name = "servo-storage"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
+ "crossbeam-channel",
+ "http",
  "indexmap 2.14.2",
  "libc",
  "log",
  "malloc_size_of_derive",
+ "parking_lot",
  "postcard",
  "rusqlite",
  "rustc-hash",
@@ -7563,19 +7633,22 @@ dependencies = [
  "servo-storage-traits",
  "servo-url",
  "tempfile",
+ "url",
  "uuid",
  "vedro",
+ "vedro-sql",
 ]
 
 [[package]]
 name = "servo-storage-traits"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "malloc_size_of_derive",
  "serde",
  "servo-base",
  "servo-malloc-size-of",
+ "servo-net-traits",
  "servo-profile-traits",
  "servo-url",
  "uuid",
@@ -7585,7 +7658,7 @@ dependencies = [
 [[package]]
 name = "servo-timers"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "crossbeam-channel",
  "malloc_size_of_derive",
@@ -7595,7 +7668,7 @@ dependencies = [
 [[package]]
 name = "servo-tracing"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -7605,7 +7678,7 @@ dependencies = [
 [[package]]
 name = "servo-url"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "encoding_rs",
  "malloc_size_of_derive",
@@ -7619,7 +7692,7 @@ dependencies = [
 [[package]]
 name = "servo-wakelock"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "serde",
  "servo-embedder-traits",
@@ -7628,7 +7701,7 @@ dependencies = [
 [[package]]
 name = "servo-webgl"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "bitflags 2.13.2",
  "byteorder",
@@ -7652,7 +7725,7 @@ dependencies = [
 [[package]]
 name = "servo-webvtt"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "html5ever",
  "markup5ever",
@@ -7662,7 +7735,7 @@ dependencies = [
 [[package]]
 name = "servo-webxr-api"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "euclid",
  "ipc-channel",
@@ -7678,7 +7751,7 @@ dependencies = [
 [[package]]
 name = "servo-xpath"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "log",
  "malloc_size_of_derive",
@@ -7688,8 +7761,8 @@ dependencies = [
 
 [[package]]
 name = "servo_arc"
-version = "0.6.0"
-source = "git+https://github.com/servo/stylo?rev=b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24#b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24"
+version = "0.7.0"
+source = "git+https://github.com/servo/stylo?rev=c8875e6aa6cd8b83afc1677fa6834c932b96d886#c8875e6aa6cd8b83afc1677fa6834c932b96d886"
 dependencies = [
  "serde",
  "stable_deref_trait",
@@ -8042,8 +8115,8 @@ dependencies = [
 
 [[package]]
 name = "stylo"
-version = "0.25.0"
-source = "git+https://github.com/servo/stylo?rev=b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24#b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24"
+version = "0.26.0"
+source = "git+https://github.com/servo/stylo?rev=c8875e6aa6cd8b83afc1677fa6834c932b96d886#c8875e6aa6cd8b83afc1677fa6834c932b96d886"
 dependencies = [
  "app_units",
  "arrayvec",
@@ -8101,8 +8174,8 @@ dependencies = [
 
 [[package]]
 name = "stylo_atoms"
-version = "0.25.0"
-source = "git+https://github.com/servo/stylo?rev=b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24#b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24"
+version = "0.26.0"
+source = "git+https://github.com/servo/stylo?rev=c8875e6aa6cd8b83afc1677fa6834c932b96d886#c8875e6aa6cd8b83afc1677fa6834c932b96d886"
 dependencies = [
  "string_cache",
  "string_cache_codegen",
@@ -8110,8 +8183,8 @@ dependencies = [
 
 [[package]]
 name = "stylo_derive"
-version = "0.25.0"
-source = "git+https://github.com/servo/stylo?rev=b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24#b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24"
+version = "0.26.0"
+source = "git+https://github.com/servo/stylo?rev=c8875e6aa6cd8b83afc1677fa6834c932b96d886#c8875e6aa6cd8b83afc1677fa6834c932b96d886"
 dependencies = [
  "darling 0.20.11",
  "proc-macro2",
@@ -8122,8 +8195,8 @@ dependencies = [
 
 [[package]]
 name = "stylo_dom"
-version = "0.25.0"
-source = "git+https://github.com/servo/stylo?rev=b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24#b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24"
+version = "0.26.0"
+source = "git+https://github.com/servo/stylo?rev=c8875e6aa6cd8b83afc1677fa6834c932b96d886#c8875e6aa6cd8b83afc1677fa6834c932b96d886"
 dependencies = [
  "bitflags 2.13.2",
  "stylo_malloc_size_of",
@@ -8131,8 +8204,8 @@ dependencies = [
 
 [[package]]
 name = "stylo_malloc_size_of"
-version = "0.25.0"
-source = "git+https://github.com/servo/stylo?rev=b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24#b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24"
+version = "0.26.0"
+source = "git+https://github.com/servo/stylo?rev=c8875e6aa6cd8b83afc1677fa6834c932b96d886#c8875e6aa6cd8b83afc1677fa6834c932b96d886"
 dependencies = [
  "app_units",
  "cssparser",
@@ -8150,16 +8223,16 @@ dependencies = [
 
 [[package]]
 name = "stylo_static_prefs"
-version = "0.25.0"
-source = "git+https://github.com/servo/stylo?rev=b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24#b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24"
+version = "0.26.0"
+source = "git+https://github.com/servo/stylo?rev=c8875e6aa6cd8b83afc1677fa6834c932b96d886#c8875e6aa6cd8b83afc1677fa6834c932b96d886"
 dependencies = [
  "toml 1.1.6+spec-1.1.0",
 ]
 
 [[package]]
 name = "stylo_traits"
-version = "0.25.0"
-source = "git+https://github.com/servo/stylo?rev=b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24#b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24"
+version = "0.26.0"
+source = "git+https://github.com/servo/stylo?rev=c8875e6aa6cd8b83afc1677fa6834c932b96d886#c8875e6aa6cd8b83afc1677fa6834c932b96d886"
 dependencies = [
  "app_units",
  "bitflags 2.13.2",
@@ -8456,9 +8529,9 @@ dependencies = [
 
 [[package]]
 name = "taffy"
-version = "0.16.1"
+version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0540afe6467b1fe9ac55f748212d517f3ae349e77c00aaafb3e57095576c2c8b"
+checksum = "53d148f24fdaab91dc43a46c92c0f7e5723ed36d5a6b1f3c7bda93203420a574"
 dependencies = [
  "serde",
  "slotmap",
@@ -8668,8 +8741,8 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "to_shmem"
-version = "0.8.0"
-source = "git+https://github.com/servo/stylo?rev=b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24#b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24"
+version = "0.9.0"
+source = "git+https://github.com/servo/stylo?rev=c8875e6aa6cd8b83afc1677fa6834c932b96d886#c8875e6aa6cd8b83afc1677fa6834c932b96d886"
 dependencies = [
  "cssparser",
  "hashbrown 0.17.1",
@@ -8683,7 +8756,7 @@ dependencies = [
 [[package]]
 name = "to_shmem_derive"
 version = "0.3.0"
-source = "git+https://github.com/servo/stylo?rev=b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24#b147f0d9f0eeb12c0764101a8ebaf38f40bf9e24"
+source = "git+https://github.com/servo/stylo?rev=c8875e6aa6cd8b83afc1677fa6834c932b96d886#c8875e6aa6cd8b83afc1677fa6834c932b96d886"
 dependencies = [
  "darling 0.20.11",
  "proc-macro2",
@@ -8956,6 +9029,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
+name = "ucd-parse"
+version = "0.1.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ce84be817ae77653b0f919d43f11ddc5bf0ca17b5bf4d80f128d80c2958b5e0"
+dependencies = [
+ "regex-lite",
+]
+
+[[package]]
 name = "udmf"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8985,47 +9067,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "unic-char-property"
-version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a8c57a407d9b6fa02b4795eb81c5b6652060a15a7903ea981f3d723e6c0be221"
-dependencies = [
- "unic-char-range",
-]
-
-[[package]]
-name = "unic-char-range"
-version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0398022d5f700414f6b899e10b8348231abf9173fa93144cbc1a43b9793c1fbc"
-
-[[package]]
-name = "unic-common"
-version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "80d7ff825a6a654ee85a63e80f92f054f904f21e7d12da4e22f9834a4aaa35bc"
-
-[[package]]
-name = "unic-ucd-ident"
-version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e230a37c0381caa9219d67cf063aa3a375ffed5bf541a452db16e744bdab6987"
-dependencies = [
- "unic-char-property",
- "unic-char-range",
- "unic-ucd-version",
-]
-
-[[package]]
-name = "unic-ucd-version"
-version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "96bd2f2237fe450fcd0a1d2f5f4e91711124f7857ba2e964247776ebeeb7b0c4"
-dependencies = [
- "unic-common",
-]
-
-[[package]]
 name = "unicase"
 version = "2.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9051,6 +9092,15 @@ name = "unicode-ident"
 version = "1.0.26"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d245f478577f809a851594d02313b640fb437e0bb33866753cff937863096954"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "unicode-properties"
@@ -9141,13 +9191,13 @@ dependencies = [
 
 [[package]]
 name = "urlpattern"
-version = "0.3.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "70acd30e3aa1450bc2eece896ce2ad0d178e9c079493819301573dae3c37ba6d"
+checksum = "df16f50ef4cc145211879a3867ba757076b25dfee812040dcb0658bd9ae7904b"
 dependencies = [
+ "icu_properties",
  "regex",
  "serde",
- "unic-ucd-ident",
  "url",
 ]
 
@@ -9270,7 +9320,7 @@ checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
 [[package]]
 name = "vedro"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "rusqlite",
  "uuid",
@@ -9278,9 +9328,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "vedro-sql"
+version = "0.9.0"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
+
+[[package]]
+name = "vedro-sqlite"
+version = "0.9.0"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
+dependencies = [
+ "rusqlite",
+ "vedro-sql",
+]
+
+[[package]]
 name = "vedro-types"
 version = "0.9.0"
-source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.13.0#38813aa53be00daa26cbfa36cba60f98f5f429b4"
+source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
  "serde",
 ]
@@ -9292,7 +9356,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b2e9aed918117e8152c9eddfd8362d73c465c23f26c44786aa331707b8a64fa2"
 dependencies = [
  "bytemuck",
- "fearless_simd",
+ "fearless_simd 0.4.1",
  "guillotiere",
  "log",
  "peniko",
@@ -9302,16 +9366,16 @@ dependencies = [
 
 [[package]]
 name = "vello_common"
-version = "0.2.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bbb2141a2bca6e6d598e471fd4d1d7eed8e020aad6a28187edda07f091a325dd"
+checksum = "6d9447018538224861c1bd825471dcc67ffa973c97de666bf6296b72dbb2f166"
 dependencies = [
  "bytemuck",
- "fearless_simd",
+ "fearless_simd 1.3.0",
+ "fearless_simd_macros",
  "guillotiere",
  "log",
  "peniko",
- "png",
  "smallvec",
  "thiserror 2.0.20",
 ]
@@ -9330,19 +9394,20 @@ dependencies = [
 
 [[package]]
 name = "vello_cpu"
-version = "0.2.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ace506ca414548966fcf3c283be94eb1cad8254de488791ee698bf438b0890a9"
+checksum = "5d6b3db720c5d3aa8783cb1c042d8a77142df70bd0f742dc9005f6d6efe33ebf"
 dependencies = [
  "bytemuck",
  "crossbeam-channel",
- "glifo 0.3.0",
+ "fearless_simd 1.3.0",
+ "fearless_simd_macros",
+ "glifo 0.5.0",
  "hashbrown 0.17.1",
  "ordered-channel",
- "png",
  "rayon",
  "thread_local",
- "vello_common 0.2.0",
+ "vello_common 0.4.0",
 ]
 
 [[package]]

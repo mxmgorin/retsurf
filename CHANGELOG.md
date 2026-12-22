@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings > System > Diagnostics > Log level (`[debug] log_level`)
 - `RETSURF_LOG_FILE=-` writes no log file
 - Handheld packages keep the run before's log as `log.prev.txt` next to `log.txt`
+- Images a page marks `loading="lazy"` load when scrolled into view
 
 ### Changed
 
@@ -51,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Memory guard: memory pressure trips it only while the system is swapping, not whenever swap is in use
 - Memory guard: the tab stays open with a card in place of its page, saying why it went and what helps, with Try again, Memory settings and Close tab; Reload loads the page again; restarting keeps the card
 - Memory guard: the log names the free RAM and swap when it trips
+- Engine on Servo `main` as of 2026-12-22
 
 ### Removed
 

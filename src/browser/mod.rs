@@ -755,7 +755,12 @@ impl AppBrowser {
     pub fn points_at_link(&self) -> bool {
         self.inner
             .active_webview()
-            .is_some_and(|tab| tab.cursor() == servo::Cursor::Pointer)
+            .is_some_and(|tab| {
+                matches!(
+                    tab.cursor(),
+                    servo::Cursor::Named(servo::NamedCursor::Pointer)
+                )
+            })
     }
 
     /// The clipboard the pages share, for the chrome's own fields.
