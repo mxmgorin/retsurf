@@ -49,7 +49,7 @@ More screenshots and device photos are on the [website](https://retsurf.app/).
 
 retsurf aims to bring modern web browsing to overlooked devices, including retro handhelds, e-readers, and other hardware that lacks a modern browser.
 
-It also aims to make web gaming more accessible by supporting fullscreen browser games, local game folders, and dedicated controls.
+It also aims to make web games feel native by supporting fullscreen browser games, local game folders, and dedicated controls.
 
 Beyond the browser itself, retsurf is a way to help diversify the web engine ecosystem by improving Servo through real-world testing, bug fixes, and upstream contributions.
 
