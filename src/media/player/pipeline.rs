@@ -346,6 +346,31 @@ impl Pipeline {
         self.shared.events.send(PlayerEvent::SeekDone(target));
     }
 
+    /// Opens the playback device once audio should play, and keeps it running only while it
+    /// should.
+    fn drive_output(&mut self) {
+        // Mixing follows the flags, and nothing left to play stops it too: an ended
+        // element would keep the hardware ticking silence.
+        if let Some(a) = &self.audio {
+            let queue_empty = lock(&self.shared.pcm).queue.is_empty();
+            let want_play =
+                !(self.shared.paused.load(Ordering::SeqCst) || (self.at_eof && queue_empty));
+            if want_play && self.attachment.is_none() && !self.open_failed {
+                match mixer::attach(a.rate as f32, self.shared.clone()) {
+                    Ok(attached) => self.attachment = Some(attached),
+                    Err(e) => {
+                        // Decoding continues; the queue fills and everything parks.
+                        log::warn!("audio: could not open playback device: {e}");
+                        self.open_failed = true;
+                    }
+                }
+            }
+            if let Some(attachment) = &self.attachment {
+                attachment.set_active(want_play);
+            }
+        }
+    }
+
     /// Plays until quit or a fatal error: seeks, output, end of stream, demux and audio decode.
     fn run(&mut self) {
         'main: loop {
@@ -357,26 +382,7 @@ impl Pipeline {
                 self.seek(target);
             }
 
-            // Mixing follows the flags, and nothing left to play stops it too: an ended
-            // element would keep the hardware ticking silence.
-            if let Some(a) = &self.audio {
-                let queue_empty = lock(&self.shared.pcm).queue.is_empty();
-                let want_play =
-                    !(self.shared.paused.load(Ordering::SeqCst) || (self.at_eof && queue_empty));
-                if want_play && self.attachment.is_none() && !self.open_failed {
-                    match mixer::attach(a.rate as f32, self.shared.clone()) {
-                        Ok(attached) => self.attachment = Some(attached),
-                        Err(e) => {
-                            // Decoding continues; the queue fills and everything parks.
-                            log::warn!("audio: could not open playback device: {e}");
-                            self.open_failed = true;
-                        }
-                    }
-                }
-                if let Some(attachment) = &self.attachment {
-                    attachment.set_active(want_play);
-                }
-            }
+            self.drive_output();
 
             if self.at_eof {
                 if !self.eos_sent {
