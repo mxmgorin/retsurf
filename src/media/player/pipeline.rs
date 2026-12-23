@@ -307,6 +307,45 @@ impl Pipeline {
         shared.probed.store(true, Ordering::SeqCst);
     }
 
+    /// Restarts playback at `target` seconds: drops queued audio and video, repositions the
+    /// demuxer and reports the seek done.
+    fn seek(&mut self, target: f64) {
+        if self.at_eof {
+            // A reader that has hit the end cannot always read after a seek; reopen it.
+            match open_reader(&self.shared, self.seekable) {
+                Ok(fresh) => self.reader = fresh,
+                Err(e) => log::warn!("player: reopen for seek failed: {e}"),
+            }
+        }
+        if let Some(a) = &mut self.audio {
+            let mut pcm = lock(&self.shared.pcm);
+            pcm.queue.clear();
+            pcm.pushed_frames = 0;
+            pcm.base_secs = target;
+            pcm.decoded_secs = target;
+            pcm.last_emitted_pos = target;
+            drop(pcm);
+            a.decoder.reset();
+        }
+        self.shared.clock_jump(target);
+        if let Some(v) = &mut self.video {
+            v.flush_to(target);
+        }
+        match seek_to(&mut *self.reader, target, &self.audio, &mut self.video) {
+            Ok(()) => {
+                if let Some(a) = &mut self.audio {
+                    a.discard_until = Some(target);
+                }
+            }
+            // Report done anyway: silence beats an element stuck `seeking`.
+            Err(e) => log::warn!("player: seek to {target:.2}s failed: {e}"),
+        }
+        self.at_eof = false;
+        self.eos_sent = false;
+        self.eos_announced = false;
+        self.shared.events.send(PlayerEvent::SeekDone(target));
+    }
+
     /// Plays until quit or a fatal error: seeks, output, end of stream, demux and audio decode.
     fn run(&mut self) {
         'main: loop {
@@ -315,40 +354,7 @@ impl Pipeline {
             }
 
             if let Some(target) = self.shared.take_pending_seek() {
-                if self.at_eof {
-                    // A reader that has hit the end cannot always read after a seek; reopen it.
-                    match open_reader(&self.shared, self.seekable) {
-                        Ok(fresh) => self.reader = fresh,
-                        Err(e) => log::warn!("player: reopen for seek failed: {e}"),
-                    }
-                }
-                if let Some(a) = &mut self.audio {
-                    let mut pcm = lock(&self.shared.pcm);
-                    pcm.queue.clear();
-                    pcm.pushed_frames = 0;
-                    pcm.base_secs = target;
-                    pcm.decoded_secs = target;
-                    pcm.last_emitted_pos = target;
-                    drop(pcm);
-                    a.decoder.reset();
-                }
-                self.shared.clock_jump(target);
-                if let Some(v) = &mut self.video {
-                    v.flush_to(target);
-                }
-                match seek_to(&mut *self.reader, target, &self.audio, &mut self.video) {
-                    Ok(()) => {
-                        if let Some(a) = &mut self.audio {
-                            a.discard_until = Some(target);
-                        }
-                    }
-                    // Report done anyway: silence beats an element stuck `seeking`.
-                    Err(e) => log::warn!("player: seek to {target:.2}s failed: {e}"),
-                }
-                self.at_eof = false;
-                self.eos_sent = false;
-                self.eos_announced = false;
-                self.shared.events.send(PlayerEvent::SeekDone(target));
+                self.seek(target);
             }
 
             // Mixing follows the flags, and nothing left to play stops it too: an ended
