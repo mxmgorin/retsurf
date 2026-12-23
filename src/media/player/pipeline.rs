@@ -1,4 +1,5 @@
 use std::io::{self, Seek};
+use std::ops::ControlFlow;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -14,6 +15,7 @@ use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::{MetadataOptions, StandardTag};
+use symphonia::core::packet::Packet;
 use symphonia::core::units::{Time, TimeBase};
 
 use super::shared::{
@@ -407,6 +409,53 @@ impl Pipeline {
         let _woken = wait(&self.shared.work_cv, pcm);
     }
 
+    /// Reports the audio position, then waits while the audio queue is full; returns whether it
+    /// waited.
+    fn pace_audio(&self) -> bool {
+        let Some(a) = &self.audio else {
+            return false;
+        };
+        let mut pcm = lock(&self.shared.pcm);
+        let playing = !self.shared.paused.load(Ordering::SeqCst);
+        emit_position(&self.shared, &mut pcm, a.rate, playing);
+        if pcm.queue.len() >= a.target_samples {
+            // Full: wait for the SDL callback (or a state change), then
+            // re-evaluate everything.
+            let _woken = wait(&self.shared.work_cv, pcm);
+            return true;
+        }
+        false
+    }
+
+    /// Reads the next packet; returns `Continue(None)` when none is ready, possibly because the
+    /// state changed, and `Break` when playback must stop.
+    fn read_packet(&mut self) -> ControlFlow<(), Option<Packet>> {
+        match self.reader.next_packet() {
+            Ok(Some(packet)) => ControlFlow::Continue(Some(packet)),
+            Ok(None) => {
+                self.at_eof = true;
+                ControlFlow::Continue(None)
+            }
+            Err(SymphoniaError::IoError(e)) if e.kind() == io::ErrorKind::UnexpectedEof => {
+                // Also how a read aborted by quit or a pending seek surfaces;
+                // the loop top sorts the three cases apart.
+                if !self.shared.quit.load(Ordering::SeqCst) && !self.shared.seek_pending() {
+                    self.at_eof = true;
+                }
+                ControlFlow::Continue(None)
+            }
+            Err(e) => {
+                if self.shared.quit.load(Ordering::SeqCst) {
+                    return ControlFlow::Break(());
+                }
+                self.shared
+                    .events
+                    .send(PlayerEvent::Error(format!("demux failed: {e}")));
+                ControlFlow::Break(())
+            }
+        }
+    }
+
     /// Plays until quit or a fatal error: seeks, output, end of stream, demux and audio decode.
     fn run(&mut self) {
         'main: loop {
@@ -425,41 +474,14 @@ impl Pipeline {
                 continue;
             }
 
-            if let Some(a) = &self.audio {
-                let mut pcm = lock(&self.shared.pcm);
-                let playing = !self.shared.paused.load(Ordering::SeqCst);
-                emit_position(&self.shared, &mut pcm, a.rate, playing);
-                if pcm.queue.len() >= a.target_samples {
-                    // Full: wait for the SDL callback (or a state change), then
-                    // re-evaluate everything.
-                    let _woken = wait(&self.shared.work_cv, pcm);
-                    continue 'main;
-                }
+            if self.pace_audio() {
+                continue;
             }
 
-            let packet = match self.reader.next_packet() {
-                Ok(Some(packet)) => packet,
-                Ok(None) => {
-                    self.at_eof = true;
-                    continue 'main;
-                }
-                Err(SymphoniaError::IoError(e)) if e.kind() == io::ErrorKind::UnexpectedEof => {
-                    // Also how a read aborted by quit or a pending seek surfaces;
-                    // the loop top sorts the three cases apart.
-                    if !self.shared.quit.load(Ordering::SeqCst) && !self.shared.seek_pending() {
-                        self.at_eof = true;
-                    }
-                    continue 'main;
-                }
-                Err(e) => {
-                    if self.shared.quit.load(Ordering::SeqCst) {
-                        break 'main;
-                    }
-                    self.shared
-                        .events
-                        .send(PlayerEvent::Error(format!("demux failed: {e}")));
-                    break 'main;
-                }
+            let packet = match self.read_packet() {
+                ControlFlow::Continue(Some(packet)) => packet,
+                ControlFlow::Continue(None) => continue,
+                ControlFlow::Break(()) => break,
             };
 
             if let Some(v) = self
