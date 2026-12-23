@@ -371,6 +371,42 @@ impl Pipeline {
         }
     }
 
+    /// Plays out what is left once the demuxer ran dry and announces the end when audio and
+    /// video are both done; waits for the next wake otherwise.
+    fn finish(&mut self) {
+        if !self.eos_sent {
+            self.eos_sent = true;
+            if let Some(v) = &self.video {
+                v.send_eos();
+            }
+        }
+        let mut pcm = lock(&self.shared.pcm);
+        let audio_drained = pcm.queue.is_empty();
+        if let Some(a) = &self.audio {
+            let playing =
+                !(self.shared.paused.load(Ordering::SeqCst) || (self.at_eof && audio_drained));
+            emit_position(&self.shared, &mut pcm, a.rate, playing);
+        }
+        let video_done = self.video.as_ref().is_none_or(VideoPipeline::is_done);
+        if audio_drained && video_done && !self.eos_announced {
+            self.eos_announced = true;
+            if self.audio.is_some() {
+                // Land currentTime on the clip's end, not the last 250 ms
+                // tick, before the element hears `ended`.
+                let end = pcm.decoded_secs;
+                if end > pcm.last_emitted_pos {
+                    pcm.last_emitted_pos = end;
+                    self.shared.events.send(PlayerEvent::PositionChanged(end));
+                }
+            }
+            drop(pcm);
+            self.shared.events.send(PlayerEvent::EndOfStream);
+            return;
+        }
+        // Draining (the callback wakes us) or fully idle (a trait call does).
+        let _woken = wait(&self.shared.work_cv, pcm);
+    }
+
     /// Plays until quit or a fatal error: seeks, output, end of stream, demux and audio decode.
     fn run(&mut self) {
         'main: loop {
@@ -385,38 +421,8 @@ impl Pipeline {
             self.drive_output();
 
             if self.at_eof {
-                if !self.eos_sent {
-                    self.eos_sent = true;
-                    if let Some(v) = &self.video {
-                        v.send_eos();
-                    }
-                }
-                let mut pcm = lock(&self.shared.pcm);
-                let audio_drained = pcm.queue.is_empty();
-                if let Some(a) = &self.audio {
-                    let playing = !(self.shared.paused.load(Ordering::SeqCst)
-                        || (self.at_eof && audio_drained));
-                    emit_position(&self.shared, &mut pcm, a.rate, playing);
-                }
-                let video_done = self.video.as_ref().is_none_or(VideoPipeline::is_done);
-                if audio_drained && video_done && !self.eos_announced {
-                    self.eos_announced = true;
-                    if self.audio.is_some() {
-                        // Land currentTime on the clip's end, not the last 250 ms
-                        // tick, before the element hears `ended`.
-                        let end = pcm.decoded_secs;
-                        if end > pcm.last_emitted_pos {
-                            pcm.last_emitted_pos = end;
-                            self.shared.events.send(PlayerEvent::PositionChanged(end));
-                        }
-                    }
-                    drop(pcm);
-                    self.shared.events.send(PlayerEvent::EndOfStream);
-                    continue 'main;
-                }
-                // Draining (the callback wakes us) or fully idle (a trait call does).
-                let _woken = wait(&self.shared.work_cv, pcm);
-                continue 'main;
+                self.finish();
+                continue;
             }
 
             if let Some(a) = &self.audio {
