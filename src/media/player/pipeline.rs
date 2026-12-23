@@ -71,8 +71,103 @@ struct AudioPipe {
     rate: u32,
     channels: usize,
     target_samples: usize,
+    duration_secs: Option<f64>,
     /// Accurate seeks land before the target; trim decoded output up to it.
     discard_until: Option<f64>,
+}
+
+/// An audio track with its decoder built, before the preroll pins its rate and channels.
+struct AudioTrack {
+    track_id: u32,
+    time_base: Option<TimeBase>,
+    decoder: Box<dyn SymphoniaDecoder>,
+    params_rate: Option<u32>,
+    num_frames: Option<u64>,
+    duration_secs: Option<f64>,
+}
+
+impl AudioTrack {
+    /// Builds a decoder for the first audio track of a known codec; returns `None` if there is
+    /// no such track or the decoder cannot start.
+    fn open(reader: &dyn FormatReader) -> Option<Self> {
+        let track = reader.first_track_known_codec(TrackType::Audio)?;
+        let params = track
+            .codec_params
+            .as_ref()
+            .and_then(CodecParameters::audio)?;
+        let decoder = symphonia::default::get_codecs()
+            .make_audio_decoder(params, &SymphoniaOptions::default())
+            .map_err(|e| log::warn!("audio: decoder init failed: {e}"))
+            .ok()?;
+        Some(Self {
+            track_id: track.id,
+            time_base: track.time_base,
+            decoder,
+            params_rate: params.sample_rate,
+            num_frames: track.num_frames,
+            duration_secs: track_duration_secs(track),
+        })
+    }
+
+    /// Decodes up to the first audible packet and queues it, routing video packets met on the
+    /// way; returns the pipe at the rate and channels that packet carried.
+    fn preroll(
+        mut self,
+        reader: &mut dyn FormatReader,
+        video: &mut Option<VideoPipeline>,
+        shared: &Shared,
+        interleaved: &mut Vec<f32>,
+    ) -> Result<AudioPipe, String> {
+        let (rate, channels, first_secs) = loop {
+            let packet = match reader.next_packet() {
+                Ok(Some(packet)) if packet.track_id == self.track_id => packet,
+                Ok(Some(packet)) => {
+                    if let Some(v) = video {
+                        v.route(&packet, true);
+                    }
+                    continue;
+                }
+                Ok(None) => return Err("stream ended before any audio decoded".into()),
+                Err(e) => return Err(format!("demux failed: {e}")),
+            };
+            match self.decoder.decode(&packet) {
+                Ok(buffer) if buffer.frames() > 0 => {
+                    let rate = buffer.spec().rate();
+                    let channels = buffer.num_planes();
+                    buffer.copy_to_vec_interleaved::<f32>(interleaved);
+                    let secs = packet_secs(&packet.pts, self.time_base, f64::from(rate));
+                    break (rate, channels, secs);
+                }
+                Ok(_) => continue,
+                Err(e) => match triage_decode(e) {
+                    DecodeFailure::Skip => continue,
+                    DecodeFailure::Stop => {
+                        return Err("stream parameters changed before any audio decoded".into());
+                    }
+                    DecodeFailure::Fatal(e) => return Err(format!("decode failed: {e}")),
+                },
+            }
+        };
+        let duration_secs = self
+            .num_frames
+            .map(|frames| frames as f64 / f64::from(self.params_rate.unwrap_or(rate)))
+            .or(self.duration_secs);
+        lock(&shared.clock).audio_rate = Some(rate);
+        let mut pcm = lock(&shared.pcm);
+        push_stereo(&mut pcm, interleaved, channels);
+        pcm.decoded_secs =
+            first_secs + interleaved.len() as f64 / channels as f64 / f64::from(rate);
+        Ok(AudioPipe {
+            track_id: self.track_id,
+            time_base: self.time_base,
+            decoder: self.decoder,
+            rate,
+            channels,
+            target_samples: (PCM_TARGET_SECONDS * f64::from(rate)) as usize * CHANNELS as usize,
+            duration_secs,
+            discard_until: None,
+        })
+    }
 }
 
 /// Probes the resource from its first byte; returns the format reader over it.
@@ -101,28 +196,7 @@ fn run_pipeline(
 ) -> Result<(), String> {
     let mut reader = open_reader(shared, seekable).map_err(|e| format!("probe failed: {e}"))?;
 
-    // Audio setup; the decoder is built here, rate/channels are pinned by the
-    // preroll below.
-    let audio_track = reader
-        .first_track_known_codec(TrackType::Audio)
-        .and_then(|track| {
-            let params = track
-                .codec_params
-                .as_ref()
-                .and_then(CodecParameters::audio)?;
-            let decoder = symphonia::default::get_codecs()
-                .make_audio_decoder(params, &SymphoniaOptions::default())
-                .map_err(|e| log::warn!("audio: decoder init failed: {e}"))
-                .ok()?;
-            Some((
-                track.id,
-                track.time_base,
-                decoder,
-                params.sample_rate,
-                track.num_frames,
-                track_duration_secs(track),
-            ))
-        });
+    let audio_track = AudioTrack::open(&*reader);
 
     // Video setup: only when the element renders pictures.
     let mut video = video_renderer
@@ -142,60 +216,13 @@ fn run_pipeline(
     // Audio preroll: one decoded packet pins the true sample rate before
     // anything is announced. Video packets met on the way are routed onward.
     let mut interleaved = Vec::new();
-    let mut audio: Option<AudioPipe> = None;
-    let mut audio_duration = None;
-    if let Some((track_id, time_base, mut decoder, params_rate, num_frames, duration)) = audio_track
-    {
-        let (rate, channels, first_secs) = loop {
-            let packet = match reader.next_packet() {
-                Ok(Some(packet)) if packet.track_id == track_id => packet,
-                Ok(Some(packet)) => {
-                    if let Some(v) = &mut video {
-                        v.route(&packet, true);
-                    }
-                    continue;
-                }
-                Ok(None) => return Err("stream ended before any audio decoded".into()),
-                Err(e) => return Err(format!("demux failed: {e}")),
-            };
-            match decoder.decode(&packet) {
-                Ok(buffer) if buffer.frames() > 0 => {
-                    let rate = buffer.spec().rate();
-                    let channels = buffer.num_planes();
-                    buffer.copy_to_vec_interleaved::<f32>(&mut interleaved);
-                    let secs = packet_secs(&packet.pts, time_base, f64::from(rate));
-                    break (rate, channels, secs);
-                }
-                Ok(_) => continue,
-                Err(e) => match triage_decode(e) {
-                    DecodeFailure::Skip => continue,
-                    DecodeFailure::Stop => {
-                        return Err("stream parameters changed before any audio decoded".into());
-                    }
-                    DecodeFailure::Fatal(e) => return Err(format!("decode failed: {e}")),
-                },
-            }
-        };
-        audio_duration = num_frames
-            .map(|frames| frames as f64 / f64::from(params_rate.unwrap_or(rate)))
-            .or(duration);
-        lock(&shared.clock).audio_rate = Some(rate);
-        audio = Some(AudioPipe {
-            track_id,
-            time_base,
-            decoder,
-            rate,
-            channels,
-            target_samples: (PCM_TARGET_SECONDS * f64::from(rate)) as usize * CHANNELS as usize,
-            discard_until: None,
-        });
-        let mut pcm = lock(&shared.pcm);
-        push_stereo(&mut pcm, &interleaved, channels);
-        pcm.decoded_secs =
-            first_secs + interleaved.len() as f64 / channels as f64 / f64::from(rate);
-    }
+    let mut audio = audio_track
+        .map(|track| track.preroll(&mut *reader, &mut video, shared, &mut interleaved))
+        .transpose()?;
 
-    let duration_secs = match (audio_duration, video.as_ref().and_then(|v| v.duration_secs)) {
+    let audio_duration = audio.as_ref().and_then(|a| a.duration_secs);
+    let video_duration = video.as_ref().and_then(|v| v.duration_secs);
+    let duration_secs = match (audio_duration, video_duration) {
         (Some(a), Some(v)) => Some(a.max(v)),
         (a, v) => a.or(v),
     };
