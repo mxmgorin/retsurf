@@ -11,6 +11,9 @@ use crate::event::bindings::{self, Action};
 use crate::overlay::drawer::Drawer;
 use crate::overlay::osk::OskCommand;
 
+/// Android's Back as the entry hint names it; every Android device has one.
+const ANDROID_BACK: &str = "back";
+
 impl App {
     /// Enter Game Mode on the active tab.
     pub(in crate::app) fn enter_game_mode(&mut self, out: &mut Vec<AppCommand>) {
@@ -48,11 +51,14 @@ impl App {
         self.game_mode();
         // Read at entry, not at startup: a pad can be plugged in later, and the
         // gestures named have to be the ones the tables actually hold.
-        let keys: Vec<(String, Drawer)> = bindings::game_mode_key_gestures(Action::QuickAccess)
-            .into_iter()
-            .take(1)
-            .map(|gesture| (gesture, Drawer::QuickAccess))
-            .collect();
+        let keys: Vec<(String, Drawer)> = match cfg!(target_os = "android") && !self.kiosk {
+            true => vec![(ANDROID_BACK.to_string(), Drawer::QuickAccess)],
+            false => bindings::game_mode_key_gestures(Action::QuickAccess)
+                .into_iter()
+                .take(1)
+                .map(|gesture| (gesture, Drawer::QuickAccess))
+                .collect(),
+        };
         let hint = crate::ui::game_mode_hint(
             &self.event_handler.game_drawer_gestures(),
             &keys,

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Android Back went to the game in Game Mode, so a phone keyboard without F keys had no way to Quick Access; Back opens it now
+
 ## [0.14.0] - 2026-12-22
 
 ### Added

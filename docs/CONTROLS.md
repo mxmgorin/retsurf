@@ -27,8 +27,8 @@ clicks and drags need its press.
 
 **Keyboard**: any key with optional `ctrl`, `alt`, `shift`, matched exactly. A key without
 Ctrl or Alt, other than F1 to F24, fires only while no text field has focus, and in Game Mode
-goes to the game. In a text field `ctrl+x`, `ctrl+c`, `ctrl+v`, `ctrl+a`, `ctrl+z` and
-`ctrl+y` stay with the field. The defaults:
+goes to the game; on Android, Back opens Quick Access there. In a text field `ctrl+x`,
+`ctrl+c`, `ctrl+v`, `ctrl+a`, `ctrl+z` and `ctrl+y` stay with the field. The defaults:
 
 | Action | Key | With Ctrl | F key |
 | --- | --- | --- | --- |

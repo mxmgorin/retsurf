@@ -18,7 +18,7 @@ use crate::{
     ui::{AppUi, Focus},
 };
 use inputbind::sdl::{Keymap, axis_value, is_modifier, key_code, key_name, mods_for, trigger_of};
-use inputbind::{Bindings, Capture, Captured, Pad, PadGesture, Store, Tick};
+use inputbind::{Bindings, Capture, Captured, Mods, Pad, PadGesture, Store, Tick};
 use sdl2::controller::Axis;
 use sdl2::event::Event;
 use sdl2::keyboard::Keycode;
@@ -56,6 +56,25 @@ fn game_reserved(store: &Store, kiosk: bool) -> Vec<(PadGesture, Action)> {
     let mut reserved = vec![(access, Action::QuickAccess)];
     reserved.extend(quit(store));
     reserved
+}
+
+/// The action a key fires in Game Mode ahead of the game, `bound` being what the
+/// tables bind it to; `None` for a key the game gets.
+fn game_reserved_key(
+    kc: Keycode,
+    mods: Mods,
+    bound: Option<Action>,
+    kiosk: bool,
+) -> Option<Action> {
+    match bound {
+        // Android's Back: a phone may have no other key that leaves a game.
+        _ if kc == Keycode::AcBack && !kiosk => Some(Action::QuickAccess),
+        // A key that types is the game's, whatever the tables bind it to.
+        _ if super::keyboard::types_text(kc, mods) => None,
+        Some(Action::Quit) => Some(Action::Quit),
+        Some(Action::QuickAccess) if !kiosk => Some(Action::QuickAccess),
+        _ => None,
+    }
 }
 
 /// Give up on an idle capture: a handheld has no Esc to cancel with.
@@ -577,14 +596,8 @@ impl AppEventHandler {
     fn game_key(&mut self, key: &KeyEvent, browser: &AppBrowser, commands: &mut Vec<AppCommand>) {
         let code = key_code(key.kc);
         let mods = mods_for(key.kc, key.keymod);
-        let reserved = match self.bindings.key(code, mods) {
-            // A key that types is the game's, whatever the tables bind it to.
-            _ if super::keyboard::types_text(key.kc, mods) => None,
-            Some(Action::Quit) => Some(Action::Quit),
-            Some(Action::QuickAccess) if !self.kiosk => Some(Action::QuickAccess),
-            _ => None,
-        };
-        if let Some(action) = reserved {
+        let bound = self.bindings.key(code, mods);
+        if let Some(action) = game_reserved_key(key.kc, mods, bound, self.kiosk) {
             // Both edges while the chord holds. An up after the modifiers drop
             // leaks, as every consumed binding's up already does (measured: no-op).
             if key.pressed && !key.repeat {
@@ -1091,6 +1104,37 @@ mod tests {
         assert_eq!(
             game_reserved(&chord, false)[0],
             (PadGesture::Chord(Pad::L3, Pad::R3), Action::QuickAccess)
+        );
+    }
+
+    /// A keyboard without function keys still has a way out of a game: Back on
+    /// Android; a kiosk keeps Quit alone.
+    #[test]
+    fn a_key_leaves_a_game_only_when_it_types_nothing() {
+        let access = Some(Action::QuickAccess);
+        assert_eq!(
+            game_reserved_key(Keycode::AcBack, Mods::NONE, None, false),
+            access
+        );
+        assert_eq!(
+            game_reserved_key(Keycode::F10, Mods::NONE, access, false),
+            access
+        );
+        assert_eq!(
+            game_reserved_key(Keycode::Semicolon, Mods::SHIFT, access, false),
+            None
+        );
+        assert_eq!(
+            game_reserved_key(Keycode::AcBack, Mods::NONE, None, true),
+            None
+        );
+        assert_eq!(
+            game_reserved_key(Keycode::F10, Mods::NONE, access, true),
+            None
+        );
+        assert_eq!(
+            game_reserved_key(Keycode::Q, Mods::CTRL, Some(Action::Quit), true),
+            Some(Action::Quit)
         );
     }
 
