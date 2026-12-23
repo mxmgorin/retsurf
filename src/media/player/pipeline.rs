@@ -194,267 +194,319 @@ fn run_pipeline(
     seekable: bool,
     video_renderer: Option<Arc<Mutex<dyn VideoFrameRenderer>>>,
 ) -> Result<(), String> {
-    let mut reader = open_reader(shared, seekable).map_err(|e| format!("probe failed: {e}"))?;
+    let (mut pipeline, title) = Pipeline::open(shared, seekable, video_renderer)?;
+    pipeline.announce(title);
+    pipeline.run();
+    Ok(())
+}
 
-    let audio_track = AudioTrack::open(&*reader);
+/// One player's demuxer and decoders, driven by its decoder thread.
+struct Pipeline {
+    shared: Arc<Shared>,
+    seekable: bool,
+    reader: Box<dyn FormatReader>,
+    audio: Option<AudioPipe>,
+    video: Option<VideoPipeline>,
+    /// One decoded audio packet, interleaved.
+    interleaved: Vec<f32>,
+    attachment: Option<Attachment>,
+    open_failed: bool,
+    /// The demuxer ran dry for good; cleared only by a seek (`loop` attribute).
+    at_eof: bool,
+    eos_sent: bool,
+    eos_announced: bool,
+}
 
-    // Video setup: only when the element renders pictures.
-    let mut video = video_renderer
-        .filter(|_| crate::media::settings().video)
-        .and_then(|renderer| VideoPipeline::open(reader.tracks(), shared.clone(), renderer));
-    if audio_track.is_none() && video.is_none() {
-        return Err("no decodable track".into());
+impl Pipeline {
+    /// Probes the resource, sets up its tracks and prerolls the audio; returns the pipeline
+    /// and the resource's title.
+    fn open(
+        shared: &Arc<Shared>,
+        seekable: bool,
+        video_renderer: Option<Arc<Mutex<dyn VideoFrameRenderer>>>,
+    ) -> Result<(Self, Option<String>), String> {
+        let mut reader = open_reader(shared, seekable).map_err(|e| format!("probe failed: {e}"))?;
+
+        let audio_track = AudioTrack::open(&*reader);
+
+        // Video setup: only when the element renders pictures.
+        let mut video = video_renderer
+            .filter(|_| crate::media::settings().video)
+            .and_then(|renderer| VideoPipeline::open(reader.tracks(), shared.clone(), renderer));
+        if audio_track.is_none() && video.is_none() {
+            return Err("no decodable track".into());
+        }
+
+        let title = reader.metadata().skip_to_latest().and_then(|revision| {
+            revision.media.tags.iter().find_map(|tag| match &tag.std {
+                Some(StandardTag::TrackTitle(title)) => Some(title.to_string()),
+                _ => None,
+            })
+        });
+
+        // Audio preroll: one decoded packet pins the true sample rate before
+        // anything is announced. Video packets met on the way are routed onward.
+        let mut interleaved = Vec::new();
+        let audio = audio_track
+            .map(|track| track.preroll(&mut *reader, &mut video, shared, &mut interleaved))
+            .transpose()?;
+
+        let pipeline = Self {
+            shared: shared.clone(),
+            seekable,
+            reader,
+            audio,
+            video,
+            interleaved,
+            attachment: None,
+            open_failed: false,
+            at_eof: false,
+            eos_sent: false,
+            eos_announced: false,
+        };
+        Ok((pipeline, title))
     }
 
-    let title = reader.metadata().skip_to_latest().and_then(|revision| {
-        revision.media.tags.iter().find_map(|tag| match &tag.std {
-            Some(StandardTag::TrackTitle(title)) => Some(title.to_string()),
-            _ => None,
-        })
-    });
-
-    // Audio preroll: one decoded packet pins the true sample rate before
-    // anything is announced. Video packets met on the way are routed onward.
-    let mut interleaved = Vec::new();
-    let mut audio = audio_track
-        .map(|track| track.preroll(&mut *reader, &mut video, shared, &mut interleaved))
-        .transpose()?;
-
-    let audio_duration = audio.as_ref().and_then(|a| a.duration_secs);
-    let video_duration = video.as_ref().and_then(|v| v.duration_secs);
-    let duration_secs = match (audio_duration, video_duration) {
-        (Some(a), Some(v)) => Some(a.max(v)),
-        (a, v) => a.or(v),
-    };
-    {
-        let mut meta = lock(&shared.meta);
-        meta.duration_secs = duration_secs;
-        meta.sample_rate = audio.as_ref().map(|a| a.rate);
+    /// Announces the metadata, then the preroll that makes the element playable.
+    fn announce(&self, title: Option<String>) {
+        let (shared, audio, video) = (&self.shared, &self.audio, &self.video);
+        let audio_duration = audio.as_ref().and_then(|a| a.duration_secs);
+        let video_duration = video.as_ref().and_then(|v| v.duration_secs);
+        let duration_secs = match (audio_duration, video_duration) {
+            (Some(a), Some(v)) => Some(a.max(v)),
+            (a, v) => a.or(v),
+        };
+        {
+            let mut meta = lock(&shared.meta);
+            meta.duration_secs = duration_secs;
+            meta.sample_rate = audio.as_ref().map(|a| a.rate);
+        }
+        let (response_seekable, is_live) = {
+            let stream = lock(&shared.stream);
+            (stream.response_seekable, stream.total_len.is_none())
+        };
+        let (width, height) = video.as_ref().map_or((0, 0), |v| (v.width, v.height));
+        shared.events.send(PlayerEvent::MetadataUpdated(Metadata {
+            duration: duration_secs.map(std::time::Duration::from_secs_f64),
+            width: u32::from(width),
+            height: u32::from(height),
+            format: if video.is_some() { "video" } else { "audio" }.into(),
+            is_seekable: self.seekable && response_seekable,
+            video_tracks: video.iter().map(VideoPipeline::label).collect(),
+            audio_tracks: audio
+                .iter()
+                .map(|a| format!("audio/{}ch/{}Hz", a.channels, a.rate))
+                .collect(),
+            is_live,
+            title,
+        }));
+        // Prerolled: this is what moves the element to HaveEnoughData -> canplay.
+        shared
+            .events
+            .send(PlayerEvent::StateChanged(PlaybackState::Paused));
+        shared.probed.store(true, Ordering::SeqCst);
     }
-    let (response_seekable, is_live) = {
-        let stream = lock(&shared.stream);
-        (stream.response_seekable, stream.total_len.is_none())
-    };
-    let (width, height) = video.as_ref().map_or((0, 0), |v| (v.width, v.height));
-    shared.events.send(PlayerEvent::MetadataUpdated(Metadata {
-        duration: duration_secs.map(std::time::Duration::from_secs_f64),
-        width: u32::from(width),
-        height: u32::from(height),
-        format: if video.is_some() { "video" } else { "audio" }.into(),
-        is_seekable: seekable && response_seekable,
-        video_tracks: video.iter().map(VideoPipeline::label).collect(),
-        audio_tracks: audio
-            .iter()
-            .map(|a| format!("audio/{}ch/{}Hz", a.channels, a.rate))
-            .collect(),
-        is_live,
-        title,
-    }));
-    // Prerolled: this is what moves the element to HaveEnoughData -> canplay.
-    shared
-        .events
-        .send(PlayerEvent::StateChanged(PlaybackState::Paused));
-    shared.probed.store(true, Ordering::SeqCst);
 
-    let mut attachment: Option<Attachment> = None;
-    let mut open_failed = false;
-    // The demuxer ran dry for good; cleared only by a seek (`loop` attribute).
-    let mut at_eof = false;
-    let mut eos_sent = false;
-    let mut eos_announced = false;
+    /// Plays until quit or a fatal error: seeks, output, end of stream, demux and audio decode.
+    fn run(&mut self) {
+        'main: loop {
+            if self.shared.quit.load(Ordering::SeqCst) {
+                break;
+            }
 
-    'main: loop {
-        if shared.quit.load(Ordering::SeqCst) {
-            break;
-        }
-
-        if let Some(target) = shared.take_pending_seek() {
-            if at_eof {
-                // A reader that has hit the end cannot always read after a seek; reopen it.
-                match open_reader(shared, seekable) {
-                    Ok(fresh) => reader = fresh,
-                    Err(e) => log::warn!("player: reopen for seek failed: {e}"),
-                }
-            }
-            if let Some(a) = &mut audio {
-                let mut pcm = lock(&shared.pcm);
-                pcm.queue.clear();
-                pcm.pushed_frames = 0;
-                pcm.base_secs = target;
-                pcm.decoded_secs = target;
-                pcm.last_emitted_pos = target;
-                drop(pcm);
-                a.decoder.reset();
-            }
-            shared.clock_jump(target);
-            if let Some(v) = &mut video {
-                v.flush_to(target);
-            }
-            match seek_to(&mut *reader, target, &audio, &mut video) {
-                Ok(()) => {
-                    if let Some(a) = &mut audio {
-                        a.discard_until = Some(target);
+            if let Some(target) = self.shared.take_pending_seek() {
+                if self.at_eof {
+                    // A reader that has hit the end cannot always read after a seek; reopen it.
+                    match open_reader(&self.shared, self.seekable) {
+                        Ok(fresh) => self.reader = fresh,
+                        Err(e) => log::warn!("player: reopen for seek failed: {e}"),
                     }
                 }
-                // Report done anyway: silence beats an element stuck `seeking`.
-                Err(e) => log::warn!("player: seek to {target:.2}s failed: {e}"),
+                if let Some(a) = &mut self.audio {
+                    let mut pcm = lock(&self.shared.pcm);
+                    pcm.queue.clear();
+                    pcm.pushed_frames = 0;
+                    pcm.base_secs = target;
+                    pcm.decoded_secs = target;
+                    pcm.last_emitted_pos = target;
+                    drop(pcm);
+                    a.decoder.reset();
+                }
+                self.shared.clock_jump(target);
+                if let Some(v) = &mut self.video {
+                    v.flush_to(target);
+                }
+                match seek_to(&mut *self.reader, target, &self.audio, &mut self.video) {
+                    Ok(()) => {
+                        if let Some(a) = &mut self.audio {
+                            a.discard_until = Some(target);
+                        }
+                    }
+                    // Report done anyway: silence beats an element stuck `seeking`.
+                    Err(e) => log::warn!("player: seek to {target:.2}s failed: {e}"),
+                }
+                self.at_eof = false;
+                self.eos_sent = false;
+                self.eos_announced = false;
+                self.shared.events.send(PlayerEvent::SeekDone(target));
             }
-            at_eof = false;
-            eos_sent = false;
-            eos_announced = false;
-            shared.events.send(PlayerEvent::SeekDone(target));
-        }
 
-        // Mixing follows the flags, and nothing left to play stops it too: an ended
-        // element would keep the hardware ticking silence.
-        if let Some(a) = &audio {
-            let queue_empty = lock(&shared.pcm).queue.is_empty();
-            let want_play = !(shared.paused.load(Ordering::SeqCst) || (at_eof && queue_empty));
-            if want_play && attachment.is_none() && !open_failed {
-                match mixer::attach(a.rate as f32, shared.clone()) {
-                    Ok(attached) => attachment = Some(attached),
-                    Err(e) => {
-                        // Decoding continues; the queue fills and everything parks.
-                        log::warn!("audio: could not open playback device: {e}");
-                        open_failed = true;
+            // Mixing follows the flags, and nothing left to play stops it too: an ended
+            // element would keep the hardware ticking silence.
+            if let Some(a) = &self.audio {
+                let queue_empty = lock(&self.shared.pcm).queue.is_empty();
+                let want_play =
+                    !(self.shared.paused.load(Ordering::SeqCst) || (self.at_eof && queue_empty));
+                if want_play && self.attachment.is_none() && !self.open_failed {
+                    match mixer::attach(a.rate as f32, self.shared.clone()) {
+                        Ok(attached) => self.attachment = Some(attached),
+                        Err(e) => {
+                            // Decoding continues; the queue fills and everything parks.
+                            log::warn!("audio: could not open playback device: {e}");
+                            self.open_failed = true;
+                        }
                     }
                 }
-            }
-            if let Some(attachment) = &attachment {
-                attachment.set_active(want_play);
-            }
-        }
-
-        if at_eof {
-            if !eos_sent {
-                eos_sent = true;
-                if let Some(v) = &video {
-                    v.send_eos();
+                if let Some(attachment) = &self.attachment {
+                    attachment.set_active(want_play);
                 }
             }
-            let mut pcm = lock(&shared.pcm);
-            let audio_drained = pcm.queue.is_empty();
-            if let Some(a) = &audio {
-                let playing = !(shared.paused.load(Ordering::SeqCst) || (at_eof && audio_drained));
-                emit_position(shared, &mut pcm, a.rate, playing);
-            }
-            let video_done = video.as_ref().is_none_or(VideoPipeline::is_done);
-            if audio_drained && video_done && !eos_announced {
-                eos_announced = true;
-                if audio.is_some() {
-                    // Land currentTime on the clip's end, not the last 250 ms
-                    // tick, before the element hears `ended`.
-                    let end = pcm.decoded_secs;
-                    if end > pcm.last_emitted_pos {
-                        pcm.last_emitted_pos = end;
-                        shared.events.send(PlayerEvent::PositionChanged(end));
+
+            if self.at_eof {
+                if !self.eos_sent {
+                    self.eos_sent = true;
+                    if let Some(v) = &self.video {
+                        v.send_eos();
                     }
                 }
-                drop(pcm);
-                shared.events.send(PlayerEvent::EndOfStream);
-                continue 'main;
-            }
-            // Draining (the callback wakes us) or fully idle (a trait call does).
-            let _woken = wait(&shared.work_cv, pcm);
-            continue 'main;
-        }
-
-        if let Some(a) = &audio {
-            let mut pcm = lock(&shared.pcm);
-            let playing = !shared.paused.load(Ordering::SeqCst);
-            emit_position(shared, &mut pcm, a.rate, playing);
-            if pcm.queue.len() >= a.target_samples {
-                // Full: wait for the SDL callback (or a state change), then
-                // re-evaluate everything.
-                let _woken = wait(&shared.work_cv, pcm);
-                continue 'main;
-            }
-        }
-
-        let packet = match reader.next_packet() {
-            Ok(Some(packet)) => packet,
-            Ok(None) => {
-                at_eof = true;
-                continue 'main;
-            }
-            Err(SymphoniaError::IoError(e)) if e.kind() == io::ErrorKind::UnexpectedEof => {
-                // Also how a read aborted by quit or a pending seek surfaces;
-                // the loop top sorts the three cases apart.
-                if !shared.quit.load(Ordering::SeqCst) && !shared.seek_pending() {
-                    at_eof = true;
+                let mut pcm = lock(&self.shared.pcm);
+                let audio_drained = pcm.queue.is_empty();
+                if let Some(a) = &self.audio {
+                    let playing = !(self.shared.paused.load(Ordering::SeqCst)
+                        || (self.at_eof && audio_drained));
+                    emit_position(&self.shared, &mut pcm, a.rate, playing);
                 }
-                continue 'main;
-            }
-            Err(e) => {
-                if shared.quit.load(Ordering::SeqCst) {
-                    break 'main;
-                }
-                shared
-                    .events
-                    .send(PlayerEvent::Error(format!("demux failed: {e}")));
-                break 'main;
-            }
-        };
-
-        if let Some(v) = video.as_mut().filter(|v| v.track_id == packet.track_id) {
-            v.route(&packet, audio.is_some());
-            continue 'main;
-        }
-        let Some(a) = &mut audio else {
-            continue 'main;
-        };
-        if packet.track_id != a.track_id {
-            continue 'main;
-        }
-
-        let buffer = match a.decoder.decode(&packet) {
-            Ok(buffer) => buffer,
-            Err(e) => match triage_decode(e) {
-                DecodeFailure::Skip => continue 'main,
-                DecodeFailure::Stop => {
-                    log::info!("audio: stream parameters changed mid-play; ending");
-                    at_eof = true;
+                let video_done = self.video.as_ref().is_none_or(VideoPipeline::is_done);
+                if audio_drained && video_done && !self.eos_announced {
+                    self.eos_announced = true;
+                    if self.audio.is_some() {
+                        // Land currentTime on the clip's end, not the last 250 ms
+                        // tick, before the element hears `ended`.
+                        let end = pcm.decoded_secs;
+                        if end > pcm.last_emitted_pos {
+                            pcm.last_emitted_pos = end;
+                            self.shared.events.send(PlayerEvent::PositionChanged(end));
+                        }
+                    }
+                    drop(pcm);
+                    self.shared.events.send(PlayerEvent::EndOfStream);
                     continue 'main;
                 }
-                DecodeFailure::Fatal(e) => {
-                    shared
-                        .events
-                        .send(PlayerEvent::Error(format!("decode failed: {e}")));
-                    break 'main;
-                }
-            },
-        };
-        if buffer.frames() == 0 {
-            continue 'main;
-        }
-        if buffer.spec().rate() != a.rate {
-            log::info!("audio: sample rate changed mid-play; ending");
-            at_eof = true;
-            continue 'main;
-        }
-
-        let pkt_start = packet_secs(&packet.pts, a.time_base, f64::from(a.rate));
-        let frames = buffer.frames();
-        buffer.copy_to_vec_interleaved::<f32>(&mut interleaved);
-        let mut samples = interleaved.as_slice();
-
-        // An accurate seek lands before the target; trim up to it.
-        if let Some(target) = a.discard_until {
-            let pkt_end = pkt_start + frames as f64 / f64::from(a.rate);
-            if pkt_end <= target {
+                // Draining (the callback wakes us) or fully idle (a trait call does).
+                let _woken = wait(&self.shared.work_cv, pcm);
                 continue 'main;
             }
-            let skip = (((target - pkt_start) * f64::from(a.rate)).max(0.0) as usize).min(frames);
-            samples = &samples[skip * a.channels..];
-            a.discard_until = None;
+
+            if let Some(a) = &self.audio {
+                let mut pcm = lock(&self.shared.pcm);
+                let playing = !self.shared.paused.load(Ordering::SeqCst);
+                emit_position(&self.shared, &mut pcm, a.rate, playing);
+                if pcm.queue.len() >= a.target_samples {
+                    // Full: wait for the SDL callback (or a state change), then
+                    // re-evaluate everything.
+                    let _woken = wait(&self.shared.work_cv, pcm);
+                    continue 'main;
+                }
+            }
+
+            let packet = match self.reader.next_packet() {
+                Ok(Some(packet)) => packet,
+                Ok(None) => {
+                    self.at_eof = true;
+                    continue 'main;
+                }
+                Err(SymphoniaError::IoError(e)) if e.kind() == io::ErrorKind::UnexpectedEof => {
+                    // Also how a read aborted by quit or a pending seek surfaces;
+                    // the loop top sorts the three cases apart.
+                    if !self.shared.quit.load(Ordering::SeqCst) && !self.shared.seek_pending() {
+                        self.at_eof = true;
+                    }
+                    continue 'main;
+                }
+                Err(e) => {
+                    if self.shared.quit.load(Ordering::SeqCst) {
+                        break 'main;
+                    }
+                    self.shared
+                        .events
+                        .send(PlayerEvent::Error(format!("demux failed: {e}")));
+                    break 'main;
+                }
+            };
+
+            if let Some(v) = self
+                .video
+                .as_mut()
+                .filter(|v| v.track_id == packet.track_id)
+            {
+                v.route(&packet, self.audio.is_some());
+                continue 'main;
+            }
+            let Some(a) = &mut self.audio else {
+                continue 'main;
+            };
+            if packet.track_id != a.track_id {
+                continue 'main;
+            }
+
+            let buffer = match a.decoder.decode(&packet) {
+                Ok(buffer) => buffer,
+                Err(e) => match triage_decode(e) {
+                    DecodeFailure::Skip => continue 'main,
+                    DecodeFailure::Stop => {
+                        log::info!("audio: stream parameters changed mid-play; ending");
+                        self.at_eof = true;
+                        continue 'main;
+                    }
+                    DecodeFailure::Fatal(e) => {
+                        self.shared
+                            .events
+                            .send(PlayerEvent::Error(format!("decode failed: {e}")));
+                        break 'main;
+                    }
+                },
+            };
+            if buffer.frames() == 0 {
+                continue 'main;
+            }
+            if buffer.spec().rate() != a.rate {
+                log::info!("audio: sample rate changed mid-play; ending");
+                self.at_eof = true;
+                continue 'main;
+            }
+
+            let pkt_start = packet_secs(&packet.pts, a.time_base, f64::from(a.rate));
+            let frames = buffer.frames();
+            buffer.copy_to_vec_interleaved::<f32>(&mut self.interleaved);
+            let mut samples = self.interleaved.as_slice();
+
+            // An accurate seek lands before the target; trim up to it.
+            if let Some(target) = a.discard_until {
+                let pkt_end = pkt_start + frames as f64 / f64::from(a.rate);
+                if pkt_end <= target {
+                    continue 'main;
+                }
+                let skip =
+                    (((target - pkt_start) * f64::from(a.rate)).max(0.0) as usize).min(frames);
+                samples = &samples[skip * a.channels..];
+                a.discard_until = None;
+            }
+
+            let mut pcm = lock(&self.shared.pcm);
+            push_stereo(&mut pcm, samples, a.channels);
+            pcm.decoded_secs = pkt_start + frames as f64 / f64::from(a.rate);
         }
-
-        let mut pcm = lock(&shared.pcm);
-        push_stereo(&mut pcm, samples, a.channels);
-        pcm.decoded_secs = pkt_start + frames as f64 / f64::from(a.rate);
     }
-
-    Ok(())
 }
 
 /// Seek to `target`. Video must restart at an IDR, but symphonia's mp4 seek is
