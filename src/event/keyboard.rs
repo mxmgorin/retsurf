@@ -389,13 +389,41 @@ fn claimed_by_field(kc: Keycode, mods: Mods) -> bool {
 }
 
 /// Whether a key types into a text field: any key without Ctrl or Alt except a
-/// function key. Such a key also belongs to the game in Game Mode.
+/// function key. Game Mode gives such a key to the game (see [`reaches_out_of_game`]).
 pub fn types_text(kc: Keycode, mods: Mods) -> bool {
     mods.is_plain() && !is_function_key(kc)
 }
 
+/// Whether a key reaches the bindings in Game Mode, where the keys that type go
+/// to the game: Shift on an editing or moving key types nothing.
+pub fn reaches_out_of_game(kc: Keycode, mods: Mods) -> bool {
+    !types_text(kc, mods) || (mods.contains(Mods::SHIFT) && is_editing_key(kc))
+}
+
+/// Whether `kc` edits or moves rather than printing a character.
+fn is_editing_key(kc: Keycode) -> bool {
+    matches!(
+        kc,
+        Keycode::Backspace
+            | Keycode::Delete
+            | Keycode::Return
+            | Keycode::KpEnter
+            | Keycode::Tab
+            | Keycode::Escape
+            | Keycode::Insert
+            | Keycode::Home
+            | Keycode::End
+            | Keycode::PageUp
+            | Keycode::PageDown
+            | Keycode::Up
+            | Keycode::Down
+            | Keycode::Left
+            | Keycode::Right
+    )
+}
+
 /// Whether `kc` is one of F1..F24, which SDL numbers in two contiguous runs.
-fn is_function_key(kc: Keycode) -> bool {
+pub(super) fn is_function_key(kc: Keycode) -> bool {
     let code = kc.into_i32();
     [(Keycode::F1, Keycode::F12), (Keycode::F13, Keycode::F24)]
         .into_iter()
@@ -506,5 +534,19 @@ mod tests {
         assert!(!claimed_by_field(Keycode::R, Mods::CTRL));
         assert!(!claimed_by_field(Keycode::F5, Mods::NONE));
         assert!(!claimed_by_field(Keycode::F24, Mods::SHIFT));
+    }
+
+    /// A game keeps its typing keys, Shift on them included; the way out needs
+    /// a key that types nothing, which a keyboard without function keys has too.
+    #[test]
+    fn shift_on_an_editing_key_reaches_out_of_a_game() {
+        assert!(reaches_out_of_game(Keycode::Backspace, Mods::SHIFT));
+        assert!(reaches_out_of_game(Keycode::F10, Mods::NONE));
+        assert!(reaches_out_of_game(Keycode::G, Mods::CTRL));
+        assert!(!reaches_out_of_game(Keycode::Backspace, Mods::NONE));
+        assert!(!reaches_out_of_game(Keycode::G, Mods::SHIFT));
+        assert!(!reaches_out_of_game(Keycode::Semicolon, Mods::SHIFT));
+        // The field keeps it: Shift on Backspace still deletes there.
+        assert!(claimed_by_field(Keycode::Backspace, Mods::SHIFT));
     }
 }

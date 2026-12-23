@@ -27,8 +27,9 @@ clicks and drags need its press.
 
 **Keyboard**: any key with optional `ctrl`, `alt`, `shift`, matched exactly. A key without
 Ctrl or Alt, other than F1 to F24, fires only while no text field has focus, and in Game Mode
-goes to the game; on Android, Back opens Quick Access there. In a text field `ctrl+x`,
-`ctrl+c`, `ctrl+v`, `ctrl+a`, `ctrl+z` and `ctrl+y` stay with the field. The defaults:
+goes to the game, except `shift` with Backspace, Delete, Enter, Tab, Esc, Insert, Home, End,
+Page Up / Down or an arrow. On Android, Back opens Quick Access in Game Mode. In a text field
+`ctrl+x`, `ctrl+c`, `ctrl+v`, `ctrl+a`, `ctrl+z` and `ctrl+y` stay with the field. The defaults:
 
 | Action | Key | With Ctrl | F key |
 | --- | --- | --- | --- |
@@ -44,7 +45,7 @@ goes to the game; on Android, Back opens Quick Access there. In a text field `ct
 | next / previous tab in the space | `shift+]` / `shift+[` | | |
 | next / previous space | `alt+]` / `alt+[` | | |
 | Quick Tabs | `shift+t` | | `f2` |
-| Quick Access | `shift+;` | | `f10` |
+| Quick Access | `shift+;`, `shift+backspace` | | `f10` |
 | Home | `b` | | `f4` |
 | bookmark | `shift+m` | | `f8` |
 | reader view | `shift+r` | | `f9` |

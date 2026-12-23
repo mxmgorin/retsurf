@@ -88,12 +88,13 @@ fn shortcuts(pad: bool) -> Vec<(Gesture, Action)> {
         return vec![];
     }
     let store = bindings::load_store();
+    let names = crate::event::key_names();
     intro::SHORTCUTS
         .into_iter()
         .filter_map(|action| {
             let gesture = match pad {
                 true => intro::simplest(bindings::pad_gestures(&store, action)).map(Gesture::Pad),
-                false => bindings::key_gesture(&store, action).map(Gesture::Key),
+                false => bindings::key_gesture(&store, action, &names).map(Gesture::Key),
             };
             gesture.map(|gesture| (gesture, action))
         })

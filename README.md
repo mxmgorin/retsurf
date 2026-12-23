@@ -101,14 +101,14 @@ The stock layout on a page. Every action can be rebound in Settings; see [Contro
 | Quick Tabs | Select | `shift+t` |
 | previous / next tab in the space | Select + L1 / R1 | `shift+[` / `shift+]` |
 | previous / next space | Select + L2 / R2 | `alt+[` / `alt+]` |
-| Quick Access | Start | `shift+;`, `f10` |
+| Quick Access | Start | `shift+;`, `shift+backspace`, `f10` |
 | close / new tab | Start + L1 / R1 | `ctrl+x` / `t` |
 | reader view | | `shift+r` |
 | Settings | | `,` |
 | quit | Select + Start | `ctrl+q` |
 
 Letter and symbol keys work while no text field has focus; [Controls](docs/CONTROLS.md) lists
-their Ctrl and F-key doubles. In Game Mode the buttons and keys go to the game; holding Start, `f10`
+their Ctrl and F-key doubles. In Game Mode the buttons and keys go to the game; holding Start, `shift+backspace`, `f10`
 or Back on Android opens Quick Access.
 
 ## Limitations

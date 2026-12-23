@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `shift+backspace` opens Quick Access, in Game Mode too; an existing `bindings.toml` gains it with Settings > Controls > Restore keyboard defaults, or bind it there
+
+### Changed
+
+- The Game Mode hint and the Controls card name a key a keyboard without F keys has: `shift+backspace` for Quick Access, `shift+t` for Quick Tabs
+
 ### Fixed
 
 - Android Back went to the game in Game Mode, so a phone keyboard without F keys had no way to Quick Access; Back opens it now

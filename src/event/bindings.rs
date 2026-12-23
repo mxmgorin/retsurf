@@ -431,6 +431,8 @@ fn default_keyboard_bindings() -> inputbind::Table {
         ("shift+;", Action::QuickAccess),
         // The way out of Game Mode, where the keys that type go to the game.
         ("f10", Action::QuickAccess),
+        // The same on a keyboard without function keys.
+        ("shift+backspace", Action::QuickAccess),
         // `b`: Home is the bookmark grid.
         ("b", Action::Home),
         ("f4", Action::Home),
@@ -515,33 +517,46 @@ pub fn build(store: &Store, keys: &KeyNames) -> Bindings<Action> {
 /// demand: [`Bindings`] holds no text, and the file is 7 KB for a handful of words.
 pub fn game_mode_key_gestures(action: Action) -> Vec<String> {
     let names = super::key_names();
-    load_store()
+    let mut gestures: Vec<String> = load_store()
         .keyboard
         .into_iter()
         .filter(|(text, name)| name.as_str() == action.name() && fires_in_game_mode(text, &names))
         .map(|(gesture, _)| gesture)
-        .collect()
+        .collect();
+    gestures.sort_by_key(|text| naming_rank(text, &names));
+    gestures
+}
+
+/// A key gesture, as the file spells it, as SDL's key and its modifiers; `None`
+/// for one SDL cannot resolve.
+fn resolve(text: &str, names: &KeyNames) -> Option<(Keycode, inputbind::Mods)> {
+    let gesture = inputbind::KeyGesture::parse(text)?;
+    let code = names.code(&gesture.name)?;
+    Keycode::from_i32(code as i32).map(|kc| (kc, gesture.mods))
 }
 
 /// Whether a key gesture, as the file spells it, still reaches the browser in
 /// Game Mode; `false` for one SDL cannot resolve.
 fn fires_in_game_mode(text: &str, names: &KeyNames) -> bool {
-    let Some(gesture) = inputbind::KeyGesture::parse(text) else {
-        return false;
-    };
-    names
-        .code(&gesture.name)
-        .and_then(|code| Keycode::from_i32(code as i32))
-        .is_some_and(|kc| !super::keyboard::types_text(kc, gesture.mods))
+    resolve(text, names).is_some_and(|(kc, mods)| super::keyboard::reaches_out_of_game(kc, mods))
 }
 
-/// The first keyboard gesture `action` answers to in `store`, as the file
-/// spells it; `None` where nothing binds it.
-pub fn key_gesture(store: &Store, action: Action) -> Option<String> {
+/// A key gesture's rank as the one named on screen, lowest first: function keys,
+/// which a compact keyboard lacks, rank last, then keys Game Mode keeps.
+fn naming_rank(text: &str, names: &KeyNames) -> (bool, bool) {
+    let function_key =
+        resolve(text, names).is_some_and(|(kc, _)| super::keyboard::is_function_key(kc));
+    (function_key, !fires_in_game_mode(text, names))
+}
+
+/// The keyboard gesture `action` answers to in `store` that best serves as the
+/// one named on screen, as the file spells it; `None` where nothing binds it.
+pub fn key_gesture(store: &Store, action: Action, names: &KeyNames) -> Option<String> {
     store
         .keyboard
         .iter()
-        .find(|(_, name)| name.as_str() == action.name())
+        .filter(|(_, name)| name.as_str() == action.name())
+        .min_by_key(|(gesture, _)| naming_rank(gesture, names))
         .map(|(gesture, _)| gesture.clone())
 }
 
@@ -668,6 +683,21 @@ mod tests {
         assert!(
             way_out,
             "no default quick_access key reaches out of Game Mode"
+        );
+    }
+
+    /// The key named for the way out is one a keyboard without function keys has
+    /// and Game Mode lets through.
+    #[test]
+    fn the_quick_access_key_named_works_everywhere() {
+        let names = crate::event::test_key_names();
+        assert_eq!(
+            key_gesture(&default_store(), Action::QuickAccess, names).as_deref(),
+            Some("shift+backspace")
+        );
+        assert_eq!(
+            key_gesture(&default_store(), Action::QuickTabs, names).as_deref(),
+            Some("shift+t")
         );
     }
 

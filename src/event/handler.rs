@@ -70,7 +70,7 @@ fn game_reserved_key(
         // Android's Back: a phone may have no other key that leaves a game.
         _ if kc == Keycode::AcBack && !kiosk => Some(Action::QuickAccess),
         // A key that types is the game's, whatever the tables bind it to.
-        _ if super::keyboard::types_text(kc, mods) => None,
+        _ if !super::keyboard::reaches_out_of_game(kc, mods) => None,
         Some(Action::Quit) => Some(Action::Quit),
         Some(Action::QuickAccess) if !kiosk => Some(Action::QuickAccess),
         _ => None,
@@ -1108,12 +1108,16 @@ mod tests {
     }
 
     /// A keyboard without function keys still has a way out of a game: Back on
-    /// Android; a kiosk keeps Quit alone.
+    /// Android, Shift on an editing key elsewhere; a kiosk keeps Quit alone.
     #[test]
     fn a_key_leaves_a_game_only_when_it_types_nothing() {
         let access = Some(Action::QuickAccess);
         assert_eq!(
             game_reserved_key(Keycode::AcBack, Mods::NONE, None, false),
+            access
+        );
+        assert_eq!(
+            game_reserved_key(Keycode::Backspace, Mods::SHIFT, access, false),
             access
         );
         assert_eq!(
