@@ -3,9 +3,10 @@
 //! with nothing to do over what is shown drops out, and so does a section left
 //! empty. Quick Access holds every section's rows in one list and shows one
 //! section at a time. A drawer may open with its head, rows that stay over
-//! whichever section is shown, and ends in its foot: actions on the whole
-//! drawer, side by side on one line under it. The head's rows come before
-//! every section's, the foot's after. Quick rows are
+//! whichever section is shown, and ends in its tail, rows pinned under the
+//! list, and its foot: actions on the whole drawer, side by side on one line
+//! under it. The head's rows come before every section's, the tail's and the
+//! foot's after. Quick rows are
 //! [`crate::overlay::settings`] rows flagged `quick`, applied as they step.
 //! [`crate::app`] drives the drawers and [`crate::ui`] renders them.
 
@@ -41,11 +42,19 @@ impl Drawer {
         }
     }
 
+    /// Its tail's rows, top to bottom.
+    fn tail(self) -> &'static [Entry] {
+        match self {
+            Drawer::QuickAccess => &[],
+            Drawer::QuickTabs => &[Entry::NewTab],
+        }
+    }
+
     /// Its foot's rows, left to right.
     fn foot(self) -> &'static [Entry] {
         match self {
             Drawer::QuickAccess => &[Entry::Settings, Entry::Quit],
-            Drawer::QuickTabs => &[Entry::AllTabs, Entry::NewTab],
+            Drawer::QuickTabs => &[Entry::AllTabs],
         }
     }
 }
@@ -797,6 +806,8 @@ pub struct Drawers {
     rows: Vec<Row>,
     /// How many rows the head holds.
     head: usize,
+    /// How many rows the tail holds.
+    tail: usize,
     /// How many rows the foot holds.
     foot: usize,
     /// The sections in the section bar's order, each with where its rows
@@ -839,6 +850,7 @@ impl Drawers {
             drawer: Drawer::QuickAccess,
             rows: Vec::new(),
             head: 0,
+            tail: 0,
             foot: 0,
             sections: Vec::new(),
             section: 0,
@@ -923,7 +935,7 @@ impl Drawers {
     }
 
     /// Show `listings` as `drawer` over `over`, a bookmark `launched` or not,
-    /// between its head and its foot; a section without rows drops out. Opens
+    /// between its head and its tail; a section without rows drops out. Opens
     /// on the section last shown there; no values yet.
     fn lay_out(&mut self, drawer: Drawer, over: Over, launched: bool, listings: Vec<Listing>) {
         let applies = |entry: &&Entry| entry.applies(over, launched);
@@ -938,6 +950,9 @@ impl Drawers {
                 sections.push((section, start));
             }
         }
+        let tail = rows.len();
+        let entries = drawer.tail().iter().filter(applies);
+        rows.extend(entries.map(|&entry| Row::new(entry)));
         let foot = rows.len();
         let entries = drawer.foot().iter().filter(applies);
         rows.extend(entries.map(|&entry| Row::new(entry)));
@@ -955,6 +970,7 @@ impl Drawers {
         self.space_tabs.clear();
         self.nested = None;
         self.head = head;
+        self.tail = foot - tail;
         self.foot = rows.len() - foot;
         self.rows = rows;
         self.sections = sections;
@@ -1311,13 +1327,14 @@ impl Drawers {
         self.drawer
     }
 
-    /// Move the highlight by `dy` lines down the head, the list and the foot,
-    /// past either end to the other: the drawers are short enough that the far
-    /// row is nearer the other way round. The foot's rows share a line, entered
-    /// on its last: the main action sits at the trailing edge.
+    /// Move the highlight by `dy` lines down the head, the list, the tail and
+    /// the foot, past either end to the other: the drawers are short enough that
+    /// the far row is nearer the other way round. The foot's rows share a line,
+    /// entered on its last: the main action sits at the trailing edge.
     pub fn move_sel(&mut self, dy: i32) {
         let foot = self.foot();
-        let mut lines: Vec<usize> = self.head().chain(self.list()).collect();
+        let list = self.list().filter(|&at| !self.stands_in(at));
+        let mut lines: Vec<usize> = self.head().chain(list).chain(self.tail()).collect();
         if !foot.is_empty() {
             lines.push(foot.end - 1);
         }
@@ -1353,7 +1370,7 @@ impl Drawers {
 
     /// The rows of the section at `at` in the section bar, else all of them.
     fn list_of(&self, at: usize) -> std::ops::Range<usize> {
-        let end = self.foot().start;
+        let end = self.tail().start;
         let start = |at: usize| self.sections.get(at).map(|&(_, start)| start);
         match start(at) {
             Some(from) => from..start(at + 1).unwrap_or(end),
@@ -1401,7 +1418,17 @@ impl Drawers {
     /// Show the section at `at` in the section bar, highlighting its first row.
     fn show_section(&mut self, at: usize) {
         self.section = at;
-        self.selected = self.sections[at].1;
+        let first = self.sections[at].1;
+        self.selected = match self.stands_in(first) {
+            true => self.tail().start,
+            false => first,
+        };
+    }
+
+    /// Whether row `index` holds a section's place with nothing to show: the
+    /// `+` space's, whose new tab the tail offers.
+    fn stands_in(&self, index: usize) -> bool {
+        !self.tail().is_empty() && self.rows[index].entry == Entry::NewSpace
     }
 
     /// Open on the shown section next time over the same kind of view: a page,
@@ -1424,8 +1451,9 @@ impl Drawers {
     /// Highlight row `index`, showing its section.
     pub fn select(&mut self, index: usize) {
         if index < self.rows.len() && index != self.selected {
-            // The head and the foot show with every section.
-            let section = match self.head().contains(&index) || self.foot().contains(&index) {
+            // The head, the tail and the foot show with every section.
+            let pinned = [self.head(), self.tail(), self.foot()];
+            let section = match pinned.iter().any(|rows| rows.contains(&index)) {
                 true => None,
                 false => self.sections.iter().rposition(|&(_, from)| from <= index),
             };
@@ -1440,6 +1468,12 @@ impl Drawers {
     /// The head's rows, which stay put over the list.
     pub fn head(&self) -> std::ops::Range<usize> {
         0..self.head
+    }
+
+    /// The tail's rows, which stay put under the list, over the foot.
+    pub fn tail(&self) -> std::ops::Range<usize> {
+        let end = self.foot().start;
+        end - self.tail..end
     }
 
     /// The foot's rows, which stay put under the list.
@@ -1472,8 +1506,13 @@ impl Drawers {
             Entry::Tag(at) => self.tag(at),
             _ => None,
         };
+        // On `+` the new tab opens a space.
+        let new_space = (row.entry == Entry::NewTab
+            && self.shown_section() == Some(DrawerSection::NewSpace))
+        .then(|| Entry::NewSpace.label());
         address
             .or(tag)
+            .or(new_space)
             .or(row.label.as_deref())
             .unwrap_or(row.entry.label())
     }
@@ -1707,7 +1746,7 @@ mod tests {
         );
         panel.switch_section(1);
         assert_eq!(panel.section(), None);
-        assert_eq!(panel.list(), panel.head().end..panel.foot().start);
+        assert_eq!(panel.list(), panel.head().end..panel.tail().start);
         // Over Home a tile's rows come first whatever was shown last.
         panel.open_home(None, None, &config);
         assert_eq!(panel.section(), Some(AccessSection::Home));
@@ -2247,8 +2286,9 @@ mod tests {
             &AppConfig::default(),
         );
         assert_eq!(listed(&panel), (0..titles.len()).collect::<Vec<_>>());
-        assert_eq!((panel.head().len(), panel.foot().len()), (1, 2));
-        assert_eq!(entries_of(&panel).last(), Some(&Entry::NewTab));
+        let parts = (panel.head().len(), panel.tail().len(), panel.foot().len());
+        assert_eq!(parts, (1, 1, 1));
+        assert_eq!(panel.rows()[panel.tail().start].entry, Entry::NewTab);
         assert!(!panel.scrolls(entries_of(&panel).len() - 1));
         assert_eq!(panel.row(), Entry::Tab(shown));
         assert_eq!(panel.label(panel.selected()), "Shown");
@@ -2261,19 +2301,22 @@ mod tests {
         assert_eq!(panel.row(), address);
         assert_eq!(panel.label(0), "https://example.com/a");
         assert_eq!((panel.press(), panel.x_verb()), (Press::Type, None));
-        // The foot is one line: a step enters it on New tab, at its trailing
-        // edge, and Left/Right cross it.
+        // Up wraps to the foot, then the tail's New tab over it; neither
+        // scrolls, and Left/Right cross only the foot's line.
+        panel.move_sel(-1);
+        assert_eq!(
+            (panel.row(), panel.press().verb()),
+            (Entry::AllTabs, "all tabs")
+        );
+        assert!(panel.move_across(1));
         panel.move_sel(-1);
         assert_eq!(
             (panel.row(), panel.press().verb()),
             (Entry::NewTab, "new tab")
         );
-        assert!(panel.move_across(1));
-        assert_eq!(
-            (panel.row(), panel.press().verb()),
-            (Entry::AllTabs, "all tabs")
-        );
-        panel.move_sel(1);
+        assert!(!panel.scrolls(panel.selected()));
+        assert!(!panel.move_across(1));
+        panel.move_sel(2);
         assert_eq!(panel.row(), address);
         assert!(!panel.move_across(1));
         panel.open(&quick_tabs(Over::Home, &home), &AppConfig::default());
@@ -2399,10 +2442,12 @@ mod tests {
         panel.switch_section(1);
         assert_eq!(panel.shown_section(), Some(DrawerSection::NewSpace));
         assert_eq!(listed(&panel), [Entry::NewSpace]);
+        // The tail's New tab stands for the `+`, which opens a space.
         assert_eq!(
             (panel.row(), panel.press().verb()),
-            (Entry::NewSpace, "new space")
+            (Entry::NewTab, "new space")
         );
+        assert_eq!(panel.label(panel.selected()), Entry::NewSpace.label());
         panel.switch_section(1);
         assert_eq!(listed(&panel), [Entry::Tab(0), Entry::Tab(1)]);
         assert_eq!((panel.row(), panel.press()), (Entry::Tab(0), Press::Show));

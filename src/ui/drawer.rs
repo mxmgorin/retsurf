@@ -17,7 +17,7 @@ use crate::ui::download_chip::Chip;
 use crate::ui::favicon::PageIcons;
 use crate::ui::hub;
 use crate::ui::keys::{self, BUTTON_HINT_FONT};
-use crate::ui::list_rows;
+use crate::ui::list_rows::{self, FADE_H, Pinned};
 use crate::ui::mark::Mark;
 use crate::ui::panel::{
     self, ActionIcon, BarItem, DIVIDER_H, EPSILON, Lead, ROW_GAP, ROW_H, ROW_RADIUS, RowIcon, Tone,
@@ -133,7 +133,7 @@ pub(in crate::ui) fn add_drawer(
                         foreground_color: true,
                         ..egui::style::ScrollStyle::thin()
                     };
-                    let (head, foot) = (panel.head(), panel.foot());
+                    let (head, tail, foot) = (panel.head(), panel.tail(), panel.foot());
                     // The foot's rows share one line, with the row gap over it.
                     let foot_h = match panel.rows().get(foot.start).filter(|_| !foot.is_empty()) {
                         None => 0.0,
@@ -144,7 +144,12 @@ pub(in crate::ui) fn add_drawer(
                         true => 0.0,
                         false => runs_h(&panel.rows()[head.clone()]) + ROW_GAP + DIVIDER_H,
                     };
-                    let list_h = head_h + runs_h(list) + foot_h;
+                    // The tail's rows, under the list's fade.
+                    let tail_h = match tail.is_empty() {
+                        true => 0.0,
+                        false => runs_h(&panel.rows()[tail.clone()]) + ROW_GAP,
+                    };
+                    let list_h = head_h + runs_h(list) + tail_h + foot_h;
                     // Last frame's height: the footer is laid out after the list.
                     let footer_h = match button_hints {
                         true => ui
@@ -168,14 +173,21 @@ pub(in crate::ui) fn add_drawer(
                         add_rows(ui, row_w, head, panel, view, commands);
                         panel::divider(ui, row_w);
                     }
-                    let scroll_h = room - (ui.cursor().top() - list_top) - below - foot_h;
+                    let scroll_h = room - (ui.cursor().top() - list_top) - below - tail_h - foot_h;
                     // The area auto-sizes, so the list scrolls only under a set bound.
-                    egui::ScrollArea::vertical()
+                    let scroll = egui::ScrollArea::vertical()
                         .auto_shrink([false; 2])
                         .max_height(scroll_h.max(0.0))
                         .show(ui, |ui| {
-                            add_rows(ui, row_w, range.clone(), panel, view, commands)
+                            add_rows(ui, row_w, range.clone(), panel, view, commands);
+                            if !tail.is_empty() {
+                                ui.add_space(FADE_H);
+                            }
                         });
+                    if !tail.is_empty() {
+                        list_rows::paint_fade(ui, scroll.inner_rect, Pinned::Below);
+                        add_tail(ui, row_w, tail, panel, commands);
+                    }
                     if !foot.is_empty() && panel.rows()[foot.start].rule_above {
                         panel::divider(ui, row_w);
                     }
@@ -359,6 +371,29 @@ fn add_spaces(
     match add_space_bar(ui, room, spaces.count(), shown, style)? {
         SpaceStop::Space(number) => Some(DrawerSection::Space(number)),
         SpaceStop::New => Some(DrawerSection::NewSpace),
+    }
+}
+
+/// The tail's rows, each a labelled action pinned under the list.
+fn add_tail(
+    ui: &mut egui::Ui,
+    width: f32,
+    range: std::ops::Range<usize>,
+    panel: &Drawers,
+    commands: &mut Vec<AppCommand>,
+) {
+    let on_plus = panel.shown_section() == Some(DrawerSection::NewSpace);
+    for index in range {
+        let entry = panel.rows()[index].entry;
+        let selected = index == panel.selected();
+        let icon = match entry {
+            Entry::NewTab if on_plus => ActionIcon::Glyph(NEW_SPACE_ICON),
+            _ => ActionIcon::Glyph(glyph(entry)),
+        };
+        let resp = panel::add_action(ui, width, selected, icon, panel.label(index), tone(entry));
+        if resp.clicked() {
+            commands.push(AppCommand::Drawer(DrawerAction::Click(index)));
+        }
     }
 }
 

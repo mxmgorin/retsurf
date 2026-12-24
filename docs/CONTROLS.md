@@ -78,9 +78,8 @@ it to a gesture you never press.
 | X on a tab | the cross on the row | close it |
 | Y on a tab | | hold it to move: Up / Down within the space, L1 / R1 or Left / Right to another space or a new one; A or Y drops it, B puts it back |
 | L1 / R1 or Left / Right | click a space | previous / next space |
-| A on + | click + | new tab in the space shown; past the last space, in a new one |
-
-On + and the tab count under the tabs, Left / Right move between the two.
+| A on New tab | click it | new tab in the space shown; past the last space, New space opens one in a new space |
+| A on the tab count | click it | the Tabs screen |
 
 ## Hub and Tabs
 

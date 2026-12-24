@@ -246,7 +246,7 @@ fn join_around_ellipsis(chars: &[char], keep: usize) -> String {
 }
 
 /// The strip beside a pinned row that rows scrolled under it fade out in.
-const FADE_H: f32 = ROW_GAP * 3.0;
+pub(super) const FADE_H: f32 = ROW_GAP * 3.0;
 
 /// Which side of a section's list a row is pinned to.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -278,14 +278,19 @@ pub(super) fn add_list(
         }
     });
     if let Some(side) = pinned {
-        let view = out.inner_rect;
-        let top = match side {
-            Pinned::Above => view.top(),
-            Pinned::Below => view.bottom() - FADE_H,
-        };
-        let strip = egui::Rect::from_x_y_ranges(view.x_range(), top..=top + FADE_H);
-        fade_out(ui.painter(), strip, side);
+        paint_fade(ui, out.inner_rect, side);
     }
+}
+
+/// Paints the strip along `view`'s edge on `side`, where rows scrolled under a
+/// row pinned there fade out; the rows leave [`FADE_H`] of room after them.
+pub(super) fn paint_fade(ui: &egui::Ui, view: egui::Rect, side: Pinned) {
+    let top = match side {
+        Pinned::Above => view.top(),
+        Pinned::Below => view.bottom() - FADE_H,
+    };
+    let strip = egui::Rect::from_x_y_ranges(view.x_range(), top..=top + FADE_H);
+    fade_out(ui.painter(), strip, side);
 }
 
 /// Paints `strip` from the panel's fill along its edge toward the `pinned` row

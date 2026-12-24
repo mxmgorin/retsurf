@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Game Mode hint and the Controls card name a key a keyboard without F keys has: `shift+backspace` for Quick Access, `shift+t` for Quick Tabs
 - `[home] page` moved to `[browser] start_page` (Settings > Browser > Start page) and sets only what a new tab opens; Home always opens Home
 - Bookmarks live on Home alone: the Bookmarks screen and its row in Quick Access's Hub section are gone
+- Quick Tabs: New tab is a labelled row pinned under the tabs, as on the Tabs screen; the tab count stays under it
 
 ### Fixed
 
