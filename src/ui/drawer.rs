@@ -9,11 +9,11 @@ use crate::event::bindings::Action;
 use crate::overlay::drawer::{
     AccessSection, Drawer, DrawerSection, Drawers, Entry, OptionsRow, Row,
 };
+use crate::overlay::hub::Section;
 use crate::overlay::settings::Settings;
 use crate::overlay::space_bar::SpaceStop;
 use crate::ui::OskCaret;
 use crate::ui::TAG_ICON;
-use crate::ui::download_chip::Chip;
 use crate::ui::favicon::PageIcons;
 use crate::ui::hub;
 use crate::ui::keys::{self, BUTTON_HINT_FONT};
@@ -49,8 +49,6 @@ const STRIP_SHADOW: egui::Shadow = egui::Shadow {
 /// What the drawer draws besides its own state.
 pub(in crate::ui) struct DrawerView<'a> {
     pub tabs: &'a [TabInfo],
-    /// The downloads in flight or just ended.
-    pub downloads: Chip,
     pub icons: &'a PageIcons,
     pub face: FaceLabels,
     /// Whether a footer names what the buttons do.
@@ -416,7 +414,11 @@ fn add_foot(
             Entry::AllTabs => ActionIcon::Mark(Mark::Tabs(view.tabs.len())),
             _ => ActionIcon::Glyph(glyph(entry)),
         };
-        let resp = panel::add_action(ui, share, selected, icon, "", tone(entry));
+        let tone = match panel.muted(index) {
+            true => Tone::Muted,
+            false => tone(entry),
+        };
+        let resp = panel::add_action(ui, share, selected, icon, "", tone);
         if resp.on_hover_text(panel.label(index)).clicked() {
             commands.push(AppCommand::Drawer(DrawerAction::Click(index)));
         }
@@ -454,12 +456,7 @@ pub(super) fn drawer_icon(drawer: Drawer) -> &'static str {
 
 /// What leads `entry`'s row.
 fn row_icon<'a>(entry: Entry, panel: &Drawers, view: &DrawerView<'a>) -> RowIcon<'a> {
-    let DrawerView {
-        tabs,
-        downloads,
-        icons,
-        ..
-    } = *view;
+    let DrawerView { tabs, icons, .. } = *view;
     // Home is no site: its tab keeps the tab glyph.
     let site = |at: usize| {
         tabs.get(at)
@@ -472,7 +469,6 @@ fn row_icon<'a>(entry: Entry, panel: &Drawers, view: &DrawerView<'a>) -> RowIcon
         // The address row stands for the shown space's tab, so it wears its icon.
         Entry::Run(Action::Address) => panel.address_tab().and_then(site),
         Entry::Run(Action::Bookmark) if panel.saved => Some(RowIcon::Fill(fill::BOOKMARK_SIMPLE)),
-        Entry::List(section) => hub::section_mark(downloads, section).map(RowIcon::Mark),
         _ => None,
     };
     icon.unwrap_or(RowIcon::Glyph(glyph(entry)))
@@ -581,7 +577,6 @@ fn section_glyph(section: AccessSection) -> &'static str {
         AccessSection::Game => bold::GAME_CONTROLLER,
         AccessSection::Bookmark => bold::SQUARE_LOGO,
         AccessSection::Home => bold::HOUSE,
-        AccessSection::Hub => bold::LIST_BULLETS,
     }
 }
 
@@ -605,8 +600,7 @@ fn glyph(entry: Entry) -> &'static str {
         Entry::Run(Action::Home) => bold::HOUSE,
         Entry::Run(Action::Address) => bold::MAGNIFYING_GLASS,
         Entry::Run(_) => NO_ICON,
-        Entry::List(section) => hub::section_icon(section),
-        Entry::Tabs => bold::BROWSERS,
+        Entry::Activity => hub::section_icon(Section::History),
         Entry::Options(OptionsRow::LaunchAs) => bold::APP_WINDOW,
         Entry::Options(OptionsRow::Reader) => bold::BOOK_OPEN,
         Entry::Options(OptionsRow::Rename) => bold::PENCIL_SIMPLE,

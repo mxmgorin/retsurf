@@ -201,23 +201,12 @@ pub(super) struct Lead<'a> {
     pub dot: bool,
 }
 
-/// A row's leading icon: a glyph in the label's colour, a picture, or a mark.
+/// A row's leading icon: a glyph in the label's colour or a picture.
 pub(super) enum RowIcon<'a> {
     Glyph(&'static str),
     /// An [`egui_phosphor::fill`] glyph in the accent: the row's "on" state.
     Fill(&'static str),
     Image(egui::Atom<'a>),
-    Mark(Mark),
-}
-
-impl Lead<'_> {
-    /// Its icon's mark, when the icon is one.
-    fn mark(&self) -> Option<Mark> {
-        match self.icon {
-            RowIcon::Mark(mark) => Some(mark),
-            RowIcon::Glyph(_) | RowIcon::Fill(_) | RowIcon::Image(_) => None,
-        }
-    }
 }
 
 /// The custom atom a [`Mark`] is painted into.
@@ -269,7 +258,6 @@ pub(super) fn marked_row(
     let label_w = text_w(format!("{}{}", lead.label, lead.rest)) + icon_column().x;
     let label_gives = (selected && trail_w <= width * (1.0 - LABEL_KEEP)) || label_w > trail_w;
     let value = value_text(trail.value, selected);
-    let mark = lead.mark();
     let icon_id = ui.next_auto_id().with("icon");
     let mut atoms = lead_atoms(lead, tone, label_gives, icon_id, selected);
     atoms.push_right(egui::Atom::grow());
@@ -291,7 +279,7 @@ pub(super) fn marked_row(
     let button = egui::Button::selectable(selected, atoms)
         .corner_radius(corner(ROW_RADIUS))
         .truncate();
-    add_row_button(ui, width, button, mark, ink(selected, tone_color(tone))).response
+    add_row_button(ui, width, button, None, ink(selected, tone_color(tone))).response
 }
 
 /// A field's ring while it is typed into.
@@ -457,7 +445,6 @@ pub(super) fn stepper_row(
 ) -> (egui::Response, Option<i32>) {
     let id = egui::Id::new("stepper");
     let stepper_w = width * STEPPER_SHARE - ui.spacing().button_padding.x;
-    let mark = lead.mark();
     let icon_id = ui.next_auto_id().with("icon");
     let mut atoms = lead_atoms(lead, tone, true, icon_id, selected);
     atoms.push_right(egui::Atom::grow());
@@ -465,7 +452,7 @@ pub(super) fn stepper_row(
     let button = egui::Button::selectable(selected, atoms)
         .corner_radius(corner(ROW_RADIUS))
         .truncate();
-    let resp = add_row_button(ui, width, button, mark, ink(selected, tone_color(tone)));
+    let resp = add_row_button(ui, width, button, None, ink(selected, tone_color(tone)));
     let Some(rect) = resp.rect(id) else {
         return (resp.response, None);
     };
@@ -547,7 +534,6 @@ fn lead_atoms<'a>(
             centered(glyph.into(), column, icon_id)
         }
         RowIcon::Image(image) => centered(image, column, icon_id),
-        RowIcon::Mark(_) => egui::Atom::custom(mark_id(), column),
     });
     atoms.push_right(match shrink {
         true => label.atom_shrink(true),

@@ -39,7 +39,7 @@ Built on [Servo](https://servo.org/), retsurf is an open-source, privacy-focused
   </tr>
   <tr>
     <td width="50%"><img src="resources/images/retsurf-themes.webp" alt="Home cycling through the color schemes: Surf, DOS, Amber, Shell and DMG in the Retro theme with its VGA font and block logo, then Sand, Woodgrain, Night, Dusk and OLED in the Modern theme with the sun setting; each shows the retsurf banner over a bar of filters, a grid of bookmarks marked as sites, apps or games, and the search field and button hints at the bottom"></td>
-    <td width="50%"><img src="resources/images/retsurf-quick-access.png" alt="Quick Access at the right edge over Hacker News on its Page section: the reader view switch, page theme, zoom, font size, user agent, the ad blocker switch, JS preset and launch mode, under a bar of the Tab, Page and Hub sections, with Settings, Quit and button hints below"></td>
+    <td width="50%"><img src="resources/images/retsurf-quick-access.png" alt="Quick Access at the right edge over Hacker News on its Page section: the reader view switch, page theme, zoom, font size, user agent, the ad blocker switch, JS preset and launch mode, under a bar of the Tab and Page sections, with Settings, Quit and button hints below"></td>
   </tr>
 </table>
 

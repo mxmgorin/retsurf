@@ -9,8 +9,8 @@ Each is one screen or mode with a name of its own, capitalized as the app writes
 | Name | What it is |
 | --- | --- |
 | **Home** | The built-in page that shows the bookmarks as tiles |
-| **Quick Tabs** | The drawer at the left edge: the open tabs, a space at a time |
-| **Quick Access** | The drawer at the right edge: actions on what is shown, the way in and out of Game Mode, and the rest of the browser |
+| **Quick Tabs** | The drawer at the left edge: the open tabs, a space at a time, Home and Activity |
+| **Quick Access** | The drawer at the right edge: actions on what is shown and the way in and out of Game Mode |
 | **Hub** | The full-screen view of the history and the downloads, a section for each |
 | **Tabs** | The full-screen view of the open tabs, a section for each space |
 | **Settings** | The full-screen settings, a section for each area |

@@ -1247,7 +1247,6 @@ impl AppUi {
                         drop_egui_focus(ctx);
                         let view = drawer::DrawerView {
                             tabs: &tab_infos,
-                            downloads: self.download_chip.shown(),
                             icons: &self.page_icons,
                             face,
                             button_hints: self.button_hints,

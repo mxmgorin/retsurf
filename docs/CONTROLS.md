@@ -79,7 +79,9 @@ it to a gesture you never press.
 | Y on a tab | | hold it to move: Up / Down within the space, L1 / R1 or Left / Right to another space or a new one; A or Y drops it, B puts it back |
 | L1 / R1 or Left / Right | click a space | previous / next space |
 | A on New tab | click it | new tab in the space shown; past the last space, New space opens one in a new space |
+| A on Home | click it | Home |
 | A on the tab count | click it | the Tabs screen |
+| A on Activity | click it | the Hub, on Activity |
 
 ## Hub and Tabs
 

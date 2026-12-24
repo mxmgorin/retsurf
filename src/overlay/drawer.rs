@@ -13,7 +13,6 @@
 use crate::browser::{HOME_URL, PageValue, PageValues, SpaceId, TabMode, Unloaded};
 use crate::config::AppConfig;
 use crate::event::bindings::Action;
-use crate::overlay::hub::Section;
 use crate::overlay::settings::{self, Kind, Settings};
 use crate::overlay::space_bar::has_plus;
 
@@ -54,7 +53,7 @@ impl Drawer {
     fn foot(self) -> &'static [Entry] {
         match self {
             Drawer::QuickAccess => &[Entry::Settings, Entry::Quit],
-            Drawer::QuickTabs => &[Entry::AllTabs],
+            Drawer::QuickTabs => &[Entry::Run(Action::Home), Entry::AllTabs, Entry::Activity],
         }
     }
 }
@@ -197,18 +196,16 @@ pub enum AccessSection {
     Bookmark,
     /// How Home shows its bookmarks.
     Home,
-    /// The Hub's sections.
-    Hub,
 }
 
 /// Quick Access's sections over a page, in the section bar's order.
-const OVER_PAGE: &[AccessSection] = &[AccessSection::Tab, AccessSection::Page, AccessSection::Hub];
+const OVER_PAGE: &[AccessSection] = &[AccessSection::Tab, AccessSection::Page];
 
 /// Its sections over a game, in the section bar's order.
 const OVER_GAME: &[AccessSection] = &[AccessSection::Tab, AccessSection::Game];
 
 /// Its sections over Home, in the section bar's order, after a focused tile's.
-const OVER_HOME: &[AccessSection] = &[AccessSection::Home, AccessSection::Hub];
+const OVER_HOME: &[AccessSection] = &[AccessSection::Home];
 
 impl AccessSection {
     pub fn label(self) -> &'static str {
@@ -218,7 +215,6 @@ impl AccessSection {
             AccessSection::Game => "Game",
             AccessSection::Bookmark => "Tile",
             AccessSection::Home => "Home",
-            AccessSection::Hub => "Hub",
         }
     }
 
@@ -229,7 +225,6 @@ impl AccessSection {
             AccessSection::Game => ACCESS_GAME,
             AccessSection::Bookmark => &[OPTIONS],
             AccessSection::Home => ACCESS_HOME,
-            AccessSection::Hub => ACCESS_HUB,
         }
     }
 }
@@ -243,10 +238,8 @@ pub enum Entry {
     Quick(usize),
     /// Run a bindable action, as its gesture would.
     Run(Action),
-    /// Open the Hub on a section.
-    List(Section),
-    /// Open the tabs screen.
-    Tabs,
+    /// Open the Hub on Activity: the history and the downloads.
+    Activity,
     /// The input map Game Mode runs.
     InputMap,
     /// Summon the on-screen keyboard; it types into the page.
@@ -298,7 +291,6 @@ enum Slot {
 type Layout = &'static [&'static [Slot]];
 
 const ACCESS_TAB: Layout = &[&[
-    Slot::Row(Entry::Run(Action::Home)),
     Slot::Row(Entry::Back),
     Slot::Row(Entry::Forward),
     Slot::Row(Entry::Reload),
@@ -332,12 +324,6 @@ const ACCESS_GAME: Layout = &[&[
 
 const ACCESS_HOME: Layout = &[&[Slot::QuickRows(Modes::Home), Slot::Row(Entry::Leave)]];
 
-const ACCESS_HUB: Layout = &[&[
-    Slot::Row(Entry::Tabs),
-    Slot::Row(Entry::List(Section::History)),
-    Slot::Row(Entry::List(Section::Downloads)),
-]];
-
 const QUICK_TABS: Layout = &[&[Slot::Tabs]];
 
 /// A bookmark's options; the moves show only where the order is the manual one.
@@ -361,8 +347,7 @@ impl Entry {
             Entry::Run(Action::Reader) => "Reader view",
             Entry::Run(Action::Address) => "Search or address...",
             Entry::Run(action) => action.label(),
-            Entry::List(section) => section.label(),
-            Entry::Tabs => "Tabs",
+            Entry::Activity => "Activity",
             Entry::InputMap => "Input map",
             // Not "Keyboard": a map has a `[keyboard]` table of physical keys.
             Entry::Osk => "On-screen keyboard",
@@ -394,11 +379,7 @@ impl Entry {
     pub fn opens(self) -> bool {
         matches!(
             self,
-            Entry::InputMap
-                | Entry::List(_)
-                | Entry::Tabs
-                | Entry::Settings
-                | Entry::Options(OptionsRow::Tags)
+            Entry::InputMap | Entry::Settings | Entry::Options(OptionsRow::Tags)
         )
     }
 
@@ -427,6 +408,8 @@ impl Entry {
             Entry::Tab(_) => Press::Show,
             Entry::NewTab => Press::NewTab,
             Entry::AllTabs => Press::AllTabs,
+            Entry::Run(Action::Home) => Press::Home,
+            Entry::Activity => Press::Activity,
             Entry::NewSpace => Press::NewSpace,
             Entry::Quit => Press::Quit,
             _ => Press::Select,
@@ -441,7 +424,7 @@ impl Entry {
         match self {
             Entry::Run(Action::Home) => page,
             // The Hub would leave the game.
-            Entry::List(_) | Entry::Tabs | Entry::AllTabs => !game,
+            Entry::Activity | Entry::AllTabs => !game,
             // Leaving the game's page would leave the game.
             Entry::Back | Entry::Forward => page,
             Entry::Enter | Entry::Run(Action::Reader) => page,
@@ -490,6 +473,10 @@ pub enum Press {
     Drop,
     /// Shows every open tab; the row shows no label to say so.
     AllTabs,
+    /// Goes to Home; the row shows no label to say so.
+    Home,
+    /// Shows Activity; the row shows no label to say so.
+    Activity,
     /// Opens the settings; the row shows no label to say so.
     Settings,
     /// Closes retsurf; the row shows no label to say so.
@@ -510,6 +497,8 @@ impl Press {
             Press::NewSpace => "new space",
             Press::Drop => "drop",
             Press::AllTabs => "all tabs",
+            Press::Home => "home",
+            Press::Activity => "activity",
             Press::Settings => "settings",
             Press::Quit => "quit",
         }
@@ -695,6 +684,9 @@ pub struct Row {
     flag: Option<bool>,
     /// Whether it holds a value of the shown site's own.
     own: bool,
+    /// Whether it has nothing to do over what is shown; a foot button keeps
+    /// its place on the line.
+    inert: bool,
 }
 
 impl Row {
@@ -706,6 +698,7 @@ impl Row {
             value: String::new(),
             flag: None,
             own: false,
+            inert: false,
         }
     }
 }
@@ -954,8 +947,10 @@ impl Drawers {
         let entries = drawer.tail().iter().filter(applies);
         rows.extend(entries.map(|&entry| Row::new(entry)));
         let foot = rows.len();
-        let entries = drawer.foot().iter().filter(applies);
-        rows.extend(entries.map(|&entry| Row::new(entry)));
+        rows.extend(drawer.foot().iter().map(|&entry| Row {
+            inert: !entry.applies(over, launched),
+            ..Row::new(entry)
+        }));
         if let Some(row) = rows.get_mut(foot) {
             row.rule_above = foot > 0;
         }
@@ -1205,12 +1200,14 @@ impl Drawers {
         self.shown_space_tab().filter(|tab| tab.typeable)
     }
 
-    /// Whether the row at `index` has nothing for A to act on: the address row
-    /// with no tab to type into.
+    /// Whether the row at `index` has nothing for A to act on: a foot button
+    /// with nothing to do over what is shown, or the address row with no tab
+    /// to type into.
     pub fn muted(&self, index: usize) -> bool {
         let address = Entry::Run(Action::Address);
-        self.rows.get(index).is_some_and(|row| row.entry == address)
-            && self.typeable_tab().is_none()
+        self.rows
+            .get(index)
+            .is_some_and(|row| row.inert || (row.entry == address && self.typeable_tab().is_none()))
     }
 
     /// What X does on the focused row, if anything.
@@ -1632,14 +1629,13 @@ mod tests {
         panel.move_sel(2);
         assert_eq!(panel.row(), Entry::Reload);
         let mut panel = open(TabMode::Page);
-        assert_eq!(panel.row(), Entry::Run(Action::Home));
+        assert_eq!(panel.row(), Entry::Back);
         panel.move_sel(-2);
         assert_eq!(panel.row(), Entry::Enter);
     }
 
-    /// Over a page: what acts on it, what sets it and the Hub's lists; over a
-    /// game: what acts on it and what sets Game Mode. No rule parts a section,
-    /// only the foot.
+    /// Over a page: what acts on it and what sets it; over a game: what acts
+    /// on it and what sets Game Mode. No rule parts a section, only the foot.
     #[test]
     fn each_section_lists_its_rows() {
         let shown = |mode: TabMode| {
@@ -1663,14 +1659,7 @@ mod tests {
             [
                 (
                     AccessSection::Tab,
-                    rows(&[
-                        "Home",
-                        "Back",
-                        "Forward",
-                        "Reload",
-                        "Bookmark",
-                        "Enter game mode"
-                    ])
+                    rows(&["Back", "Forward", "Reload", "Bookmark", "Enter game mode"])
                 ),
                 (
                     AccessSection::Page,
@@ -1684,7 +1673,6 @@ mod tests {
                         "JS preset"
                     ])
                 ),
-                (AccessSection::Hub, rows(&["Tabs", "History", "Downloads"])),
             ]
         );
         assert_eq!(
@@ -1720,7 +1708,7 @@ mod tests {
         panel.open(&page, &config);
         assert_eq!(panel.section(), Some(AccessSection::Tab));
         panel.switch_section(-1);
-        assert_eq!(panel.section(), Some(AccessSection::Hub));
+        assert_eq!(panel.section(), Some(AccessSection::Page));
         panel.switch_section(2);
         assert_eq!(panel.section(), Some(AccessSection::Page));
         assert_eq!(panel.row(), Entry::Run(Action::Reader));
@@ -1748,13 +1736,13 @@ mod tests {
         assert_eq!(panel.section(), None);
         assert_eq!(panel.list(), panel.head().end..panel.tail().start);
         // Over Home a tile's rows come first whatever was shown last.
-        panel.open_home(None, None, &config);
-        assert_eq!(panel.section(), Some(AccessSection::Home));
-        panel.show(DrawerSection::Access(AccessSection::Hub));
+        panel.open_home(Some(tile(true, false)), None, &config);
+        assert_eq!(panel.section(), Some(AccessSection::Bookmark));
+        panel.show(DrawerSection::Access(AccessSection::Home));
         panel.open_home(Some(tile(true, false)), None, &config);
         assert_eq!(panel.section(), Some(AccessSection::Bookmark));
         panel.open_home(None, None, &config);
-        assert_eq!(panel.section(), Some(AccessSection::Hub));
+        assert_eq!(panel.section(), Some(AccessSection::Home));
     }
 
     #[test]
@@ -1771,10 +1759,10 @@ mod tests {
         assert!(has(&browser, "Page theme") && !has(&game, "Page theme"));
         // A game keeps its page, so only bookmarking it runs from its drawer.
         assert!(!game.iter().any(|row| {
-            matches!(row, Entry::List(_))
+            matches!(row, Entry::Activity)
                 || matches!(row, Entry::Run(action) if *action != Action::Bookmark)
         }));
-        // Quick Tabs lists the tabs and nothing else.
+        // Quick Tabs lists the tabs and the places to go, nothing else.
         let quick_tabs = entries(Drawer::QuickTabs, Over::Tab(TabMode::Page), false);
         let tabs = |row: &Entry| {
             matches!(
@@ -1783,7 +1771,8 @@ mod tests {
                     | Entry::NewTab
                     | Entry::NewSpace
                     | Entry::AllTabs
-                    | Entry::Run(Action::Address)
+                    | Entry::Activity
+                    | Entry::Run(Action::Address | Action::Home)
             )
         };
         assert!(quick_tabs.iter().all(tabs));
@@ -1803,23 +1792,42 @@ mod tests {
     }
 
     /// Home has no page to act on: its section is its own settings, and
-    /// Hub goes everywhere a page's does.
+    /// Quick Tabs lists what it does over a page.
     #[test]
-    fn home_lists_its_quick_rows_and_retsurfs() {
+    fn home_lists_its_quick_rows() {
         let mut panel = Drawers::new();
         panel.open_home(None, None, &AppConfig::default());
         let home: Vec<Entry> = panel.list().map(|at| panel.rows()[at].entry).collect();
         assert!(home.iter().all(|row| matches!(row, Entry::Quick(_))));
         assert!(home.iter().any(|row| row.label() == "Sort"));
         assert!(!home.iter().any(|row| row.label() == "Page theme"));
-        panel.show(DrawerSection::Access(AccessSection::Hub));
-        let mut page = open(TabMode::Page);
-        page.show(DrawerSection::Access(AccessSection::Hub));
-        assert_eq!(listed(&panel), listed(&page));
         assert_eq!(
             entries(Drawer::QuickTabs, Over::Home, false),
             entries(Drawer::QuickTabs, Over::Tab(TabMode::Page), false)
         );
+    }
+
+    /// Quick Tabs' foot holds Home, the tab count and History at fixed places;
+    /// over Home, Home stays in its place, muted, and A has nothing to name.
+    #[test]
+    fn the_foot_keeps_its_places() {
+        let foot = |over| {
+            let mut panel = Drawers::new();
+            panel.open(
+                &Opening::bare(Drawer::QuickTabs, over),
+                &AppConfig::default(),
+            );
+            let muted: Vec<bool> = panel.foot().map(|at| panel.muted(at)).collect();
+            let rows: Vec<Entry> = panel.foot().map(|at| panel.rows()[at].entry).collect();
+            (rows, muted)
+        };
+        let places = vec![Entry::Run(Action::Home), Entry::AllTabs, Entry::Activity];
+        let page = foot(Over::Tab(TabMode::Page));
+        assert_eq!(page, (places.clone(), vec![false, false, false]));
+        assert_eq!(foot(Over::Home), (places, vec![true, false, false]));
+        let presses = [Press::Home, Press::AllTabs, Press::Activity];
+        let verbs: Vec<&str> = presses.iter().map(|press| press.verb()).collect();
+        assert_eq!(verbs, ["home", "all tabs", "activity"]);
     }
 
     #[test]
@@ -2079,7 +2087,7 @@ mod tests {
     }
 
     /// Over Home a focused tile's rows are a section of their own, shown
-    /// first, before Home's and Hub; without a tile it drops out.
+    /// first, before Home's; without a tile it drops out.
     #[test]
     fn a_tile_leads_quick_access_over_home() {
         let mut panel = Drawers::new();
@@ -2087,11 +2095,7 @@ mod tests {
         let options = options_rows(true, false);
         let shown: Vec<Entry> = panel.list().map(|at| panel.rows()[at].entry).collect();
         assert_eq!(shown, options);
-        let sections = [
-            AccessSection::Bookmark,
-            AccessSection::Home,
-            AccessSection::Hub,
-        ];
+        let sections = [AccessSection::Bookmark, AccessSection::Home];
         assert_eq!(sections_of(&panel), sections);
         assert_eq!(rules_of(&panel), [panel.foot().start]);
         panel.open_home(None, None, &AppConfig::default());
@@ -2246,7 +2250,7 @@ mod tests {
                 .position(|row| *row == entry)
                 .expect("a page's Quick Tabs row")
         };
-        assert_eq!(rules_of(&panel), [at(Entry::AllTabs)]);
+        assert_eq!(rules_of(&panel), [at(Entry::Run(Action::Home))]);
         assert_eq!(panel.head(), 0..at(Entry::Tab(0)));
     }
 
@@ -2287,7 +2291,7 @@ mod tests {
         );
         assert_eq!(listed(&panel), (0..titles.len()).collect::<Vec<_>>());
         let parts = (panel.head().len(), panel.tail().len(), panel.foot().len());
-        assert_eq!(parts, (1, 1, 1));
+        assert_eq!(parts, (1, 1, 3));
         assert_eq!(panel.rows()[panel.tail().start].entry, Entry::NewTab);
         assert!(!panel.scrolls(entries_of(&panel).len() - 1));
         assert_eq!(panel.row(), Entry::Tab(shown));
@@ -2301,14 +2305,18 @@ mod tests {
         assert_eq!(panel.row(), address);
         assert_eq!(panel.label(0), "https://example.com/a");
         assert_eq!((panel.press(), panel.x_verb()), (Press::Type, None));
-        // Up wraps to the foot, then the tail's New tab over it; neither
-        // scrolls, and Left/Right cross only the foot's line.
+        // Up wraps to the foot, entered on its last, then the tail's New tab
+        // over it; neither scrolls, and Left/Right cross only the foot's line.
         panel.move_sel(-1);
+        assert_eq!(
+            (panel.row(), panel.press().verb()),
+            (Entry::Activity, "activity")
+        );
+        assert!(panel.move_across(-1));
         assert_eq!(
             (panel.row(), panel.press().verb()),
             (Entry::AllTabs, "all tabs")
         );
-        assert!(panel.move_across(1));
         panel.move_sel(-1);
         assert_eq!(
             (panel.row(), panel.press().verb()),
@@ -2532,7 +2540,6 @@ mod tests {
             ACCESS_PAGE,
             ACCESS_GAME,
             ACCESS_HOME,
-            ACCESS_HUB,
             QUICK_TABS,
         ];
         for slot in layouts

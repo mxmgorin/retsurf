@@ -31,11 +31,11 @@ impl App {
             .game_mut(&self.config.game_mode.input_map)
     }
 
-    /// Close the drawer for the Hub, open on `section`.
-    fn open_list(&mut self, section: Section) {
+    /// Close the drawer for the Hub, open on Activity.
+    fn show_activity(&mut self) {
         self.ui.drawers.close();
         self.open_hub();
-        self.ui.hub.set_section(section);
+        self.ui.hub.set_section(Section::History);
     }
 
     /// Close the drawer for the tabs screen.
@@ -332,6 +332,9 @@ impl App {
 
     /// A / Enter on the focused drawer row.
     fn drawer_activate(&mut self, out: &mut Vec<AppCommand>) {
+        if self.ui.drawers.muted(self.ui.drawers.selected()) {
+            return;
+        }
         let row = self.ui.drawers.row();
         match row {
             Entry::Tab(index) => {
@@ -390,8 +393,8 @@ impl App {
                 self.ui.drawers.close();
                 out.push(AppCommand::Browser(BrowserCommand::Forward));
             }
-            Entry::List(section) => self.open_list(section),
-            Entry::Tabs | Entry::AllTabs => self.show_tabs(),
+            Entry::Activity => self.show_activity(),
+            Entry::AllTabs => self.show_tabs(),
             Entry::Quit => self.ui.confirm.open(Ask::Quit),
             Entry::Settings => {
                 self.ui.drawers.close();
