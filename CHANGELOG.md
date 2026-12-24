@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Android: the system backup and the transfer to a new phone leave out retsurf's data
 - The Game Mode hint and the Controls card name a key a keyboard without F keys has: `shift+backspace` for Quick Access, `shift+t` for Quick Tabs
 
 ### Fixed

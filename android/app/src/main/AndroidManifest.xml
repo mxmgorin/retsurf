@@ -15,10 +15,12 @@
     <!-- allowNativeHeapPointerTagging: SpiderMonkey packs native pointers into a
          JSVal and asserts the top 16 bits are clear; Android's tagged heap
          pointers (API 30+) are not, and the script thread dies on the assert. -->
+    <!-- No backups: allowBackup does not cover device transfer from API 31, the rules do. -->
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:allowNativeHeapPointerTagging="false"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
         android:hardwareAccelerated="true">
