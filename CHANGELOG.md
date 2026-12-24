@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `shift+backspace` opens Quick Access, in Game Mode too; an existing `bindings.toml` gains it with Settings > Controls > Restore keyboard defaults, or bind it there
 - Settings > Controls > Keyboard > Auto-show keyboard (`[osk] auto_show`)
+- `PRIVACY.md`: the connections retsurf makes itself and the data it keeps on the device
 
 ### Changed
 

@@ -44,6 +44,10 @@ body:
         - PortMaster
         - OnionOS
         - Allium
+        - spruceOS
+        - NextUI / NX Redux
+        - CrossMix-OS
+        - Kindle
         - Android
         - Linux
         - Windows
@@ -57,7 +61,7 @@ body:
     attributes:
       label: retsurf version
       description: Shown in Settings > About.
-      placeholder: e.g. 0.9.0, or nightly from 2026-10-01
+      placeholder: e.g. 0.14.0, or nightly from 2026-12-22
     validations:
       required: true
 
@@ -66,4 +70,4 @@ body:
     attributes:
       label: Logs
       description: |
-        Drag the files here, or paste the relevant part. [Where they are](https://github.com/mxmgorin/retsurf/blob/main/docs/CONFIGURATION.md#logs); after a crash, attach the run before's too.
+        Drag the files here, or paste the relevant part. [Where they are](https://github.com/mxmgorin/retsurf/blob/main/docs/CONFIGURATION.md#logs); after a crash, attach the run before's too. Logs can contain page addresses: read them before you post.

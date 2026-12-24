@@ -77,7 +77,7 @@ Beyond the browser itself, retsurf is a way to help diversify the web engine eco
   Choose Modern or Retro, a DOS-style text mode, each with its own color schemes, or make your own. See [Themes](docs/THEMES.md).
 
 - **Privacy**<br>
-  Block ads and trackers with Brave's [`adblock-rust`](https://github.com/brave/adblock-rust) and EasyList and EasyPrivacy filters. Strip tracking parameters such as `fbclid` from links. No telemetry.
+  Block ads and trackers with Brave's [`adblock-rust`](https://github.com/brave/adblock-rust) and EasyList and EasyPrivacy filters. Strip tracking parameters such as `fbclid` from links. No telemetry; [Privacy](PRIVACY.md) lists every connection retsurf makes itself.
 
 - **In-app updates**<br>
   Update in place on Linux from the stable, beta, or nightly channel.
@@ -133,7 +133,7 @@ the same file names under the rolling
 
 | Platform | Package | Where it goes |
 | --- | --- | --- |
-| [PortMaster](https://portmaster.games/supported-devices.html) | [`retsurf-portmaster.zip`](https://github.com/mxmgorin/retsurf/releases/latest/download/retsurf-portmaster.zip) | ports folder, e.g. `/roms/ports/` |
+| [PortMaster](https://portmaster.games/supported-devices.html): muOS, Knulli, ROCKNIX and others | [`retsurf-portmaster.zip`](https://github.com/mxmgorin/retsurf/releases/latest/download/retsurf-portmaster.zip) | ports folder, e.g. `/roms/ports/` |
 | [OnionOS](https://onionui.github.io/) | [`retsurf-onionos.zip`](https://github.com/mxmgorin/retsurf/releases/latest/download/retsurf-onionos.zip) | `App/Retsurf/` on the SD card |
 | [Allium](https://github.com/goweiwen/Allium) | [`retsurf-allium.zip`](https://github.com/mxmgorin/retsurf/releases/latest/download/retsurf-allium.zip) | `Apps/Retsurf.pak/` on the SD card |
 | [spruceOS](https://github.com/spruceUI/spruceOS) | [`retsurf-spruceos-aarch64.zip`](https://github.com/mxmgorin/retsurf/releases/latest/download/retsurf-spruceos-aarch64.zip), [`retsurf-spruceos-armhf.zip`](https://github.com/mxmgorin/retsurf/releases/latest/download/retsurf-spruceos-armhf.zip) (Miyoo Mini) | root of the SD card |
