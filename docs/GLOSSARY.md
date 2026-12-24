@@ -11,7 +11,7 @@ Each is one screen or mode with a name of its own, capitalized as the app writes
 | **Home** | The built-in page that shows the bookmarks as tiles |
 | **Quick Tabs** | The drawer at the left edge: the open tabs, a space at a time, Home and Activity |
 | **Quick Access** | The drawer at the right edge: actions on what is shown and the way in and out of Game Mode |
-| **Hub** | The full-screen view of the history and the downloads, a section for each |
+| **Activity** | The full-screen view of the history and the downloads, a section for each |
 | **Tabs** | The full-screen view of the open tabs, a section for each space |
 | **Settings** | The full-screen settings, a section for each area |
 | **Game Mode** | A tab run as a game: input goes to the page through an input map |
@@ -28,7 +28,7 @@ Kinds of things, written in lowercase.
 | **indicator** | A count or progress beside what it counts |
 | **search picker** | The control that picks the search engine |
 | **drawer** | Quick Tabs or Quick Access: a full-height column at a screen edge |
-| **section** | One part of the Hub, Tabs, Settings or Quick Access |
+| **section** | One part of Activity, Tabs, Settings or Quick Access |
 | **tab** | A browser tab |
 | **space** | A numbered set of tabs |
 | **tile** | A bookmark as Home shows it |

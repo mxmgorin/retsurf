@@ -10,7 +10,7 @@ retsurf --check-theme FILE
 | `PATH` | Open a local game folder (its `index.html`) or an HTML file. |
 | `--open ID` | Open the bookmark `bookmarks/ID.toml` as it asks: a site, an app or a game. |
 | `--game-mode` | Start in Game Mode, before the page loads. |
-| `--kiosk` | Run PATH or the bookmark as a game alone: Game Mode with no drawers, Hub or toasts. Needs PATH or `--open`. |
+| `--kiosk` | Run PATH or the bookmark as a game alone: Game Mode with no drawers, Tabs, Activity or toasts. Needs PATH or `--open`. |
 | `--check-theme FILE` | Print the problems in a [theme](THEMES.md) file and exit: status 0 when there are none, 1 when there are. |
 | `-h`, `--help` / `-V`, `--version` | Print the usage or the version. |
 

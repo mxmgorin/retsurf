@@ -59,7 +59,7 @@ the keys bound to scroll or cursor actions navigate too.
 
 **Actions**: `confirm`, `cancel`, `quick_tabs` (Quick Tabs), `quick_access` (Quick Access, the way
 in and out of Game Mode), `settings`, `osk` (on-screen keyboard), `quit`, `prev` / `next`
-(a section in the Hub, Settings or Quick Access, else history), `home`, `address`, `link_hints`, `nav_up` / `nav_down` / `nav_left` / `nav_right`
+(a section in History, Settings or Quick Access, else history), `home`, `address`, `link_hints`, `nav_up` / `nav_down` / `nav_left` / `nav_right`
 (a step in the open overlay or on Home, else the key goes to the page), `cursor_up` / `cursor_down` /
 `cursor_left` / `cursor_right` and `scroll_up` / `scroll_down` / `scroll_left` /
 `scroll_right` (move the cursor or scroll the page while held; on the keyboard only by default), `reload`, `reader`,
@@ -81,9 +81,9 @@ it to a gesture you never press.
 | A on New tab | click it | new tab in the space shown; past the last space, New space opens one in a new space |
 | A on Home | click it | Home |
 | A on the tab count | click it | the Tabs screen |
-| A on Activity | click it | the Hub, on Activity |
+| A on Activity | click it | the Activity screen |
 
-## Hub and Tabs
+## Tabs and Activity
 
 | Pad | Mouse | Effect |
 | --- | --- | --- |

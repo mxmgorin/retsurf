@@ -412,7 +412,7 @@ impl App {
                     self.close_tab_at(index);
                 }
             }
-            Screen::Hub => self.ui.hub.remove_selected(),
+            Screen::Activity => self.ui.hub.remove_selected(),
         }
     }
 
@@ -429,7 +429,7 @@ impl App {
                 }
                 return;
             }
-            Screen::Hub => {}
+            Screen::Activity => {}
         }
         match self.ui.hub.section() {
             Section::History => {

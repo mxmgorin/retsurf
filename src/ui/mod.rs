@@ -233,13 +233,13 @@ fn page_icon_wants<'a>(
             (Screen::Tabs, _) => {
                 wanted.extend(tabs.iter().map(|t| (t.url.as_str(), t.favicon.as_ref())))
             }
-            (Screen::Hub, Section::History) => wanted.extend(
+            (Screen::Activity, Section::History) => wanted.extend(
                 hub.history()
                     .entries()
                     .iter()
                     .map(|e| (e.url.as_str(), None)),
             ),
-            (Screen::Hub, Section::Downloads) => {}
+            (Screen::Activity, Section::Downloads) => {}
         }
     }
     if home_shown {

@@ -113,7 +113,7 @@ fn row_verbs(hub: &Hub, tabs: &[TabInfo]) -> RowVerbs {
                 None => [Some("new tab"), None, None],
             };
         }
-        Screen::Hub => {}
+        Screen::Activity => {}
     }
     match hub.section() {
         Section::History if hub.clear_selected() => [Some("clear"), None, None],
@@ -175,7 +175,7 @@ pub(super) fn add_hub(
     let closed = panel::panel(ctx, PANEL_ID, screen, |ui| {
         let room = panel::section_room(screen);
         match hub.screen() {
-            Screen::Hub => {
+            Screen::Activity => {
                 let clicked = panel::section_bar(
                     ui,
                     room,
@@ -210,10 +210,10 @@ pub(super) fn add_hub(
             (Screen::Tabs, _, TabLayout::Grid) => {
                 add_tab_grid(ui, screen, foot, hub, view, commands)
             }
-            (Screen::Hub, Section::History, _) => {
+            (Screen::Activity, Section::History, _) => {
                 add_history_section(ui, screen, foot, hub, icons, commands)
             }
-            (Screen::Hub, Section::Downloads, _) => {
+            (Screen::Activity, Section::Downloads, _) => {
                 add_downloads_section(ui, screen, foot, hub, commands)
             }
         }
@@ -234,7 +234,7 @@ pub(super) fn add_hub(
             };
             let back = [face.b];
             let section = match hub.screen() {
-                Screen::Hub => "section",
+                Screen::Activity => "section",
                 Screen::Tabs => "space",
             };
             hints.push((sections, section));

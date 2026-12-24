@@ -163,9 +163,9 @@ too faint are reported.
 | Key | Colors |
 | --- | --- |
 | `background` | Home and the page backdrop |
-| `text` | Text on the Hub, Settings, drawers and dialogs |
+| `text` | Text on Tabs, Activity, Settings, drawers and dialogs |
 | `accent` | Selection, links, the caret and active controls |
-| `panel` | The Hub, Settings, drawers and dialogs |
+| `panel` | Tabs, Activity, Settings, drawers and dialogs |
 | `window` | Behind lists and fields inside panels |
 | `surface` | Raised areas on Home: the search bar, cards |
 | `field` | Text fields |

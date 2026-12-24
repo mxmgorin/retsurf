@@ -1,4 +1,4 @@
-//! The full-screen list overlay over the page, on one of its screens: the Hub,
+//! The full-screen list overlay over the page, on one of its screens: Activity,
 //! with History / Downloads sections, or the open tabs a space at a time
 //! ([`super::tab_list`]); the screens share its controls. Opened from Quick
 //! Access's rows and the toolbar's chips. It owns the overlay state (whether
@@ -21,8 +21,8 @@ use std::collections::HashSet;
 /// Which screen the overlay shows.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
-    /// The Hub's sections.
-    Hub,
+    /// The history and the downloads, a section for each.
+    Activity,
     /// The open tabs, a section per space.
     Tabs,
 }
@@ -73,7 +73,7 @@ impl Hub {
     ) -> Self {
         Self {
             visible: false,
-            screen: Screen::Hub,
+            screen: Screen::Activity,
             section: Section::History,
             bookmarks: Bookmarks::load(),
             history: History::load(history_cfg),
@@ -85,7 +85,7 @@ impl Hub {
     /// Show the Hub, resetting every section's highlight to the top.
     pub fn open(&mut self) {
         self.visible = true;
-        self.screen = Screen::Hub;
+        self.screen = Screen::Activity;
         self.history.reset();
         self.downloads.reset();
     }
@@ -122,7 +122,7 @@ impl Hub {
 
     /// The Hub's section on screen; `None` on another screen.
     fn shown_section(&self) -> Option<Section> {
-        (self.screen == Screen::Hub).then_some(self.section)
+        (self.screen == Screen::Activity).then_some(self.section)
     }
 
     pub fn history(&self) -> &History {
@@ -137,7 +137,7 @@ impl Hub {
     /// Hub's or the tabs' space.
     pub fn switch_section(&mut self, delta: i32) {
         match self.screen {
-            Screen::Hub => {
+            Screen::Activity => {
                 let i = crate::data::list::wrap(self.section.index(), delta, Section::ALL.len());
                 self.section = Section::ALL[i];
             }
@@ -181,7 +181,7 @@ impl Hub {
     pub fn move_sel(&mut self, dy: i32) {
         match self.screen {
             Screen::Tabs => self.tabs.move_sel(dy),
-            Screen::Hub => match self.section {
+            Screen::Activity => match self.section {
                 Section::History => self.history.move_sel(dy),
                 Section::Downloads => self.downloads.move_sel(dy),
             },
@@ -193,7 +193,7 @@ impl Hub {
     pub fn select(&mut self, index: usize) {
         match self.screen {
             Screen::Tabs => self.tabs.select(index),
-            Screen::Hub => match self.section {
+            Screen::Activity => match self.section {
                 Section::History => self.history.select(index),
                 Section::Downloads => self.downloads.select(index),
             },
