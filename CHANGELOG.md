@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `shift+backspace` opens Quick Access, in Game Mode too; an existing `bindings.toml` gains it with Settings > Controls > Restore keyboard defaults, or bind it there
+- Settings > Controls > Keyboard > Auto-show keyboard (`[osk] auto_show`)
 
 ### Changed
 

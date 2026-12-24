@@ -778,6 +778,7 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Controls, "Cursor & scroll", "Hint codes",         flag!(controls.hint_codes), false),
 
     f(S::Controls, "Keyboard",    "On-screen keyboard",     choice!(osk.style: OskStyle), false),
+    f(S::Controls, "Keyboard",    "Auto-show keyboard",     flag!(osk.auto_show), false),
     #[cfg(target_os = "android")]
     f(S::Controls, "Keyboard",    "System keyboard",        flag!(controls.system_keyboard), false),
     f(S::Controls, "Navigation",  "Stick threshold",        float!(controls.nav_threshold as f32, bounds::NAV_THRESHOLD, 0.05, 2), false),
