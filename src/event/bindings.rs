@@ -82,7 +82,7 @@ action_table! {
         /// Next: Hub section to the right while the Hub is open, otherwise
         /// history forward.
         Next => "next", "Forward / next",
-        /// Navigate the active tab to the configured home page.
+        /// Navigate the active tab to Home.
         Home => "home", "Home",
         /// Type a new address (see [`AppCommand::FocusAddressBar`]).
         Address => "address", "Address bar",
@@ -134,7 +134,7 @@ action_table! {
         SpaceNext => "space_next", "Next space",
         /// Switch to the previous space's tab shown last (wraps around).
         SpacePrev => "space_prev", "Previous space",
-        /// Open a new tab at the home page.
+        /// Open a new tab at the start page.
         NewTab => "new_tab", "New tab",
         /// Close the focused tab; closing the last one leaves a fresh one open.
         CloseTab => "close_tab", "Close tab",

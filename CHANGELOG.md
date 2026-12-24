@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Android: the system backup and the transfer to a new phone leave out retsurf's data
 - The Game Mode hint and the Controls card name a key a keyboard without F keys has: `shift+backspace` for Quick Access, `shift+t` for Quick Tabs
+- `[home] page` moved to `[browser] start_page` (Settings > Browser > Start page) and sets only what a new tab opens; Home always opens Home
 
 ### Fixed
 

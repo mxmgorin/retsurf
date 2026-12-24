@@ -2,12 +2,10 @@ use super::Brand;
 use crate::config::token_enum::token_enum;
 use serde::{Deserialize, Serialize};
 
-/// Home's settings (`[home]`): the home page and the widgets Home shows.
-#[derive(Clone, Serialize, Deserialize)]
+/// Home's settings (`[home]`): the widgets Home shows.
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct HomeConfig {
-    /// What the Home button and a new tab open: Home or any URL.
-    pub page: String,
     /// Show the toolbar on Home.
     pub toolbar: bool,
     /// The brand mark at the top.
@@ -28,18 +26,6 @@ pub struct HomeBookmarksConfig {
     pub sort: HomeSort,
     pub layout: HomeLayout,
     pub size: HomeSize,
-}
-
-impl Default for HomeConfig {
-    fn default() -> Self {
-        Self {
-            page: crate::browser::HOME_URL.to_string(),
-            toolbar: false,
-            brand: Brand::default(),
-            search: HomeSearch::default(),
-            bookmarks: HomeBookmarksConfig::default(),
-        }
-    }
 }
 
 impl Default for HomeBookmarksConfig {

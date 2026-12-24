@@ -281,7 +281,8 @@ impl App {
     /// Close the tab at `index`, resync the Hub's row count, and reclaim what
     /// the torn-down document frees.
     pub(super) fn close_tab_at(&mut self, index: usize) {
-        self.browser.close_tab(index, &self.config.home.page);
+        self.browser
+            .close_tab(index, &self.config.browser.start_page);
         self.ui.hub.tabs.set_spaces(self.browser.tab_spaces());
         self.heap_trim.schedule();
     }
@@ -294,15 +295,15 @@ impl App {
             return;
         }
         let space = self.ui.hub.tabs.new_tab_space();
-        let home = self.config.home.page.clone();
-        self.browser.open_tab_in(&home, space);
+        let start = self.config.browser.start_page.clone();
+        self.browser.open_tab_in(&start, space);
         self.ui.hub.close();
     }
 
-    /// Open a new tab at the home page and close the Hub.
+    /// Open a new tab at the start page and close the Hub.
     fn new_tab(&mut self) {
-        let home = self.config.home.page.clone();
-        self.browser.open_tab(&home);
+        let start = self.config.browser.start_page.clone();
+        self.browser.open_tab(&start);
         self.ui.hub.close();
     }
 
@@ -623,7 +624,7 @@ impl App {
         self.ui.hub.downloads.clear_finished();
         self.session.discard();
         self.browser.clear_site_data();
-        self.browser.reset_tabs(&self.config.home.page);
+        self.browser.reset_tabs(&self.config.browser.start_page);
         self.ui
             .toast(Toast::new(bold::CHECK, "Browsing data cleared"));
         log::info!("cleared browsing data");

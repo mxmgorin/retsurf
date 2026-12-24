@@ -29,7 +29,7 @@ trap 'rm -rf "$profile"' EXIT
 
 cat > "$profile/config.toml" <<EOF
 [browser]
-home_page = "$url"
+start_page = "$url"
 restore_tabs = false
 
 [performance]

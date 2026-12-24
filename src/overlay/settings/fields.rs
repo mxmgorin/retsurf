@@ -716,6 +716,7 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Browser,  "Browser",     PAGE_FONT_SIZE,           int!(browser.page_font_size as u32, bounds::PAGE_FONT_SIZE, 1), false).quick_as(Modes::Browser, "Font size").on_load(PageValue::FontSize),
     f(S::Browser,  "Browser",     "Page theme",             choice!(browser.page_theme: PageTheme), false).quick(Modes::Browser).on_load(PageValue::PageTheme),
     f(S::Browser,  "Browser",     "Restore tabs",           flag!(browser.restore_tabs), false),
+    f(S::Browser,  "Browser",     "Start page",             text!(browser.start_page), false),
     f(S::Browser,  "Browser",     "Keep site data",         flag!(browser.persist_site_data), true),
 
     f(S::Browser,  "Experimental", "Web features",          web_features_kind(), false),
@@ -749,7 +750,6 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Interface, "Interface",  "Spaces",                 choice!(interface.space_style: SpaceStyle), false),
     f(S::Interface, "Interface",  "Cursor linger (ms)",     int!(interface.cursor_linger_ms as u64, bounds::CURSOR_LINGER_MS, 100), false),
 
-    f(S::Interface, "Home",       "Home page",              text!(home.page), false),
     f(S::Interface, "Home",       "Toolbar",                flag!(home.toolbar), false),
     f(S::Interface, "Home",       "Brand",                  choice!(home.brand: Brand), false),
     f(S::Interface, "Home",       "Search",                 choice!(home.search: HomeSearch), false),

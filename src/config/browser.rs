@@ -22,9 +22,11 @@ pub struct BrowserConfig {
     /// (`cookie_jar.json`, `localstorage.json`, …). When false everything is
     /// in-memory only and gone on exit.
     pub persist_site_data: bool,
-    /// Reopen the tabs that were open at exit instead of `[home] page`; off also
+    /// Reopen the tabs that were open at exit instead of `start_page`; off also
     /// drops the stored session (see [`crate::data::session`]).
     pub restore_tabs: bool,
+    /// What a new tab opens: Home or any URL.
+    pub start_page: String,
     /// Default page zoom for every tab (1.0 = 100%). Reflows the layout, so
     /// `1.25` makes the whole web bigger on a small screen; `zoom_in` /
     /// `zoom_out` step from here, `zoom_reset` returns.
@@ -46,6 +48,7 @@ impl Default for BrowserConfig {
             user_agent: String::new(),
             persist_site_data: true,
             restore_tabs: true,
+            start_page: crate::browser::HOME_URL.to_string(),
             page_zoom: 1.0,
             page_font_size: DEFAULT_FONT_SIZE,
             page_theme: PageTheme::Light,

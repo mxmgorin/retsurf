@@ -429,26 +429,26 @@ impl AppBrowser {
     }
 
     /// Close the tab at `index`. Closing the last one leaves a fresh tab at
-    /// `home` instead of no tab at all. If the active tab is closed, the one
+    /// `start` instead of no tab at all. If the active tab is closed, the one
     /// shown or opened last becomes active and is shown.
-    pub fn close_tab(&self, index: usize, home: &str) {
+    pub fn close_tab(&self, index: usize, start: &str) {
         if self.tab_count() == 1 && index == 0 {
-            self.replace_last_tab(home);
+            self.replace_last_tab(start);
             return;
         }
         self.remove_tab(index);
     }
 
-    /// Swap the sole open tab for a new one at `home`: dropping the old WebView
+    /// Swap the sole open tab for a new one at `start`: dropping the old WebView
     /// closes it in Servo, so its document and history go with it.
-    fn replace_last_tab(&self, home: &str) {
-        let Some(webview) = self.build_tab(home) else {
-            log::warn!("failed to parse the home page `{home}`");
+    fn replace_last_tab(&self, start: &str) {
+        let Some(webview) = self.build_tab(start) else {
+            log::warn!("failed to parse the start page `{start}`");
             return;
         };
         let space = self.inner.current_space();
         self.inner.tabs.borrow_mut().clear();
-        self.inner.adopt_tab(Tab::loading(webview, home, space));
+        self.inner.adopt_tab(Tab::loading(webview, start, space));
     }
 
     /// Drop the tab at `index`, keeping at least one open.

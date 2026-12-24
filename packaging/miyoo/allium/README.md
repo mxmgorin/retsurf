@@ -23,7 +23,7 @@ Turn wifi on in Allium's settings first — it is off by default.
 | B | Back out of an overlay | |
 | X | On-screen keyboard | Reader view |
 | Y | Link hints | Bookmark this page |
-| L1 / R1 | Back / forward | Home page / reload |
+| L1 / R1 | Back / forward | Home / reload |
 | L2 / R2 | Zoom out / in | |
 | L2 + R2 | Reset the zoom | |
 | Start | Quick Access — reader view, Game Mode, bookmark, page theme | |

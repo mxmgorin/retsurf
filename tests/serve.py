@@ -5,7 +5,7 @@ handheld run has no way to read an on-screen HUD. So each page GETs /report?... 
 its counters and this server timestamps them to stdout.
 
     python3 tests/serve.py 8099
-    # then point [browser] home_page at http://127.0.0.1:8099/<page>.html
+    # then point [browser] start_page at http://127.0.0.1:8099/<page>.html
 
     python3 tests/serve.py 8099 0.0.0.0
     # a handheld on the LAN can reach this one; the host firewall has to allow it

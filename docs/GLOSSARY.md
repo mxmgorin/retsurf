@@ -70,7 +70,7 @@ Kinds of things, written in lowercase.
 
 | Term | What it is |
 | --- | --- |
-| **home page** | The page the Home button and new tabs open; Home by default |
+| **start page** | The page a new tab opens; Home by default |
 | **bookmark** | A saved site, shown as a tile on Home and as a row in Bookmarks |
 | **launch mode** | How a bookmark opens: with the browser around it, or on its own |
 | **site settings** | Settings a bookmark keeps for its own site, in force while the site is open |

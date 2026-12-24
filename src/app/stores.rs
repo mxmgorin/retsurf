@@ -42,7 +42,7 @@ impl App {
     }
 
     /// Fill the empty tab list at startup: `first` when given, else the saved
-    /// session, or the home page when there is none. `restore_tabs` off drops
+    /// session, or the start page when there is none. `restore_tabs` off drops
     /// the stored session instead, and a session the last launch died
     /// restoring is skipped with a toast.
     pub(super) fn open_first_tabs(&mut self, first: Option<&str>) {
@@ -64,7 +64,7 @@ impl App {
             ),
             Reopen::Nothing => {}
         }
-        self.browser.open_tab(&self.config.home.page);
+        self.browser.open_tab(&self.config.browser.start_page);
     }
 
     /// Cache `url`'s site icon for the saved lists. With history off only the

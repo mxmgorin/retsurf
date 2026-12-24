@@ -29,6 +29,7 @@ search_engine = "DuckDuckGo Lite"   # the name of an engine below
 user_agent = ""
 persist_site_data = true       # stay logged in across restarts
 restore_tabs = true            # reopen last session's tabs
+start_page = "retsurf:home"    # what a new tab opens: Home or any URL
 page_zoom = 1.0                # default page zoom
 # Text size in px (10-32). Sites that fix their own text sizes keep them. A page takes it
 # when it loads.
@@ -80,7 +81,6 @@ space_style = "numbers"    # spaces in Quick Tabs and Tabs: "numbers" or "dots"
 cursor_linger_ms = 1500    # how long the cursor stays visible after moving or clicking
 
 [home]
-page = "retsurf:home"      # what the Home button and a new tab open: Home or any URL
 toolbar = false            # the toolbar on Home
 brand = "banner"           # Home's header: "banner", "wordmark", "icon" or "none"
 search = "bottom"          # the search field: "top", "bottom" (pinned above the footer) or "off"

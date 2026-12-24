@@ -14,7 +14,7 @@ A                    Confirm (click / select)
 B                    Cancel (back / close)
 X                    On-screen keyboard             Hold: reader mode
 Y                    Link hints                     Hold: bookmark the page
-L1 / R1              Back / forward                 Hold: home page / reload
+L1 / R1              Back / forward                 Hold: Home / reload
 L2 / R2              Zoom out / in
 L2 + R2              Reset zoom
 Left stick click     Link hints

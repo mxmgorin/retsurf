@@ -246,8 +246,8 @@ impl App {
             _ => None,
         };
         self.ui.drawers.close();
-        let home = self.config.home.page.clone();
-        self.browser.open_tab_in(&home, space);
+        let start = self.config.browser.start_page.clone();
+        self.browser.open_tab_in(&start, space);
     }
 
     /// Bring Quick Tabs or the tabs screen, while up, onto the tab shown.

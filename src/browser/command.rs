@@ -1,6 +1,6 @@
 //! Toolbar/router commands on [`AppBrowser`], and the page-zoom ladder.
 
-use super::{AppBrowser, try_into_url};
+use super::{AppBrowser, HOME_URL, try_into_url};
 use crate::config::AppConfig;
 
 #[derive(Clone)]
@@ -9,7 +9,7 @@ pub enum BrowserCommand {
     Forward,
     Reload,
     Load,
-    /// Navigate the active tab to the configured home page (`[home] page`).
+    /// Navigate the active tab to Home.
     Home,
     /// Toggle reader mode on the active page (see [`super::reader`]).
     Reader,
@@ -109,7 +109,7 @@ impl AppBrowser {
         let search = config.browser.search_url();
         match command {
             BrowserCommand::Load => try_into_url(self.state().address(), search),
-            BrowserCommand::Home => try_into_url(&config.home.page, search),
+            BrowserCommand::Home => try_into_url(HOME_URL, search),
             _ => None,
         }
     }
