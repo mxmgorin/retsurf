@@ -2,7 +2,6 @@
 //! lays the chrome out over the page; the widgets live in the submodules. egui
 //! itself belongs to [`crate::platform::window::AppWindow`].
 
-mod bookmark_list;
 mod brand;
 mod chrome;
 mod clear_row;
@@ -38,9 +37,9 @@ mod toolbar;
 mod unloaded;
 mod update_notice;
 
-pub use self::bookmark_list::TAG_ICON;
 pub use self::brand::splash::add_splash;
 pub use self::game::mode::game_mode_hint;
+pub use self::home::TAG_ICON;
 pub use self::labels::{bookmark_label, site_label};
 pub use self::overlays::Focus;
 pub use self::toast::{NOTICE, Toast, browser_toast};
@@ -231,9 +230,6 @@ fn page_icon_wants<'a>(
     }
     if hub.visible {
         match (hub.screen(), hub.section()) {
-            (Screen::Bookmarks, _) => {
-                wanted.extend(hub.bookmarks.all().iter().map(|b| (b.url.as_str(), None)))
-            }
             (Screen::Tabs, _) => {
                 wanted.extend(tabs.iter().map(|t| (t.url.as_str(), t.favicon.as_ref())))
             }
@@ -1255,7 +1251,6 @@ impl AppUi {
                             icons: &self.page_icons,
                             face,
                             button_hints: self.button_hints,
-                            over_lists: self.hub.visible,
                             space_style: self.space_style,
                             caret: row_caret,
                             keys_top: row_caret

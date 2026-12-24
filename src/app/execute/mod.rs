@@ -128,14 +128,8 @@ impl App {
             HubAction::Clear => self.ask_clear(),
             HubAction::OpenUrl(url) => self.open_url(url.clone(), out),
             HubAction::OpenDownload(at) => self.open_download(*at, out),
-            HubAction::OpenBookmark(at) => self.open_bookmark(*at, out),
-            HubAction::FilterBookmarks(filter) => self.ui.hub.bookmarks.set_filter(filter.clone()),
-            HubAction::BookmarkOptions(at) => self.open_bookmark_options(*at),
             HubAction::ToggleBookmark(url) => self.toggle_bookmark(url),
-            HubAction::RemoveAt(index) => match self.ui.hub.screen() {
-                Screen::Bookmarks => self.remove_bookmark(*index),
-                Screen::Hub | Screen::Tabs => self.ui.hub.remove_at(*index),
-            },
+            HubAction::RemoveAt(index) => self.ui.hub.remove_at(*index),
             HubAction::OpenTab(index) => self.open_tab_at(*index),
             HubAction::CloseTab(index) => self.close_tab_at(*index),
             HubAction::ShowSpace(stop) => self.ui.hub.tabs.show(*stop),
@@ -389,11 +383,7 @@ impl App {
     /// switches to the tab (or opens a new one on the "+ New tab" row); in the URL
     /// sections it loads the entry. Closes the Hub either way.
     pub(super) fn hub_open_selected(&mut self, out: &mut Vec<AppCommand>) {
-        if self.ui.hub.screen() == Screen::Bookmarks {
-            if let Some(at) = self.ui.hub.bookmarks.selected_index() {
-                self.open_bookmark(at, out);
-            }
-        } else if self.ui.hub.screen() == Screen::Tabs {
+        if self.ui.hub.screen() == Screen::Tabs {
             match self.selected_tab_index() {
                 Some(index) => self.open_tab_at(index),
                 None => self.hub_new_tab(),
@@ -414,14 +404,9 @@ impl App {
     }
 
     /// Delete the highlighted Hub entry (the **X** button / Delete). In Tabs this
-    /// closes the tab; in the URL sections it removes the bookmark / history entry.
+    /// closes the tab; in the URL sections it removes the history entry.
     pub(super) fn delete_hub_selection(&mut self) {
         match self.ui.hub.screen() {
-            Screen::Bookmarks => {
-                if let Some(index) = self.ui.hub.bookmarks.selected_index() {
-                    self.remove_bookmark(index);
-                }
-            }
             Screen::Tabs => {
                 if let Some(index) = self.selected_tab_index() {
                     self.close_tab_at(index);
@@ -431,16 +416,10 @@ impl App {
         }
     }
 
-    /// The selected entry's second action: bookmark it in History or Tabs,
-    /// fetch a failed download again, or open a bookmark's options.
+    /// The selected entry's second action: bookmark it in History or Tabs, or
+    /// fetch a failed download again.
     pub(super) fn hub_y_action(&mut self) {
         match self.ui.hub.screen() {
-            Screen::Bookmarks => {
-                if let Some(at) = self.ui.hub.bookmarks.selected_index() {
-                    self.open_bookmark_options(at);
-                }
-                return;
-            }
             Screen::Tabs => {
                 let tab = self
                     .selected_tab_index()

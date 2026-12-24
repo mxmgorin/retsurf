@@ -6,14 +6,15 @@
 //! [`HomeAction::Open`].
 
 use super::OskCaret;
-use super::bookmark_list::filter_bar;
 use super::brand::block_logo;
 use super::brand::wordmark;
 use super::brand::{self, Horizon};
 use super::favicon::{Icon, PageIcons};
 use super::keys;
 use super::labels::{bookmark_label, site_label};
-use super::panel::{BarRoom, EPSILON, FADE, SECTION_H, fade, scroll_offset, scrolls_on, settle};
+use super::panel::{
+    BarItem, BarRoom, EPSILON, FADE, SECTION_H, fade, scroll_offset, scrolls_on, settle,
+};
 use super::search_picker::{SearchEngines, search_button};
 use super::svg::SvgTexture;
 use super::theme::{self, ROW_FONT, palette, text_size};
@@ -777,6 +778,41 @@ fn add_filters<'a>(ui: &mut egui::Ui, row: FilterRow<'a>) -> Option<&'a Filter> 
     let room = BarRoom::Centered(ui.available_width());
     let at = filter_bar(ui, room, row.filters, row.filter)?;
     Some(&row.filters[at])
+}
+
+/// `filters` as a section bar in `room`, `shown` lit; returns the index of the
+/// one clicked.
+fn filter_bar(
+    ui: &mut egui::Ui,
+    room: BarRoom,
+    filters: &[Filter],
+    shown: &Filter,
+) -> Option<usize> {
+    let labels: Vec<String> = filters.iter().map(Filter::label).collect();
+    let items: Vec<BarItem> = (filters.iter().zip(&labels))
+        .map(|(filter, label)| BarItem {
+            label,
+            icon: Some(filter_glyph(filter)),
+            mark: None,
+        })
+        .collect();
+    let active = filters
+        .iter()
+        .position(|filter| filter == shown)
+        .expect("the filters offered include the current one");
+    super::panel::section_bar_of(ui, room, &items, active)
+}
+
+/// What marks a tag wherever one shows.
+pub const TAG_ICON: &str = bold::HASH;
+
+/// A filter's glyph on a section bar.
+fn filter_glyph(filter: &Filter) -> &'static str {
+    match filter {
+        Filter::All => bold::SQUARES_FOUR,
+        Filter::Launch(launch) => launch_glyph(*launch).0,
+        Filter::Tag(_) => TAG_ICON,
+    }
 }
 
 /// Shown in place of an empty grid, in this type.

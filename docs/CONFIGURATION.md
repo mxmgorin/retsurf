@@ -254,7 +254,7 @@ when the GPU cannot be used.
 
 ## Bookmarks
 
-Bookmarks are Home's tiles and the rows of Bookmarks. Each is one file,
+Bookmarks are Home's tiles. Each is one file,
 `bookmarks/<id>.toml` in the data dir:
 
 ```toml

@@ -13,7 +13,6 @@ Each is one screen or mode with a name of its own, capitalized as the app writes
 | **Quick Access** | The drawer at the right edge: actions on what is shown, the way in and out of Game Mode, and the rest of the browser |
 | **Hub** | The full-screen view of the history and the downloads, a section for each |
 | **Tabs** | The full-screen view of the open tabs, a section for each space |
-| **Bookmarks** | The full-screen list of the bookmarks, a section for each filter |
 | **Settings** | The full-screen settings, a section for each area |
 | **Game Mode** | A tab run as a game: input goes to the page through an input map |
 | **Intro** | The cards at a start that set the pad and the look, name the main controls and show what is new; each card shows once |
@@ -29,7 +28,7 @@ Kinds of things, written in lowercase.
 | **indicator** | A count or progress beside what it counts |
 | **search picker** | The control that picks the search engine |
 | **drawer** | Quick Tabs or Quick Access: a full-height column at a screen edge |
-| **section** | One part of the Hub, Tabs, Bookmarks, Settings or Quick Access |
+| **section** | One part of the Hub, Tabs, Settings or Quick Access |
 | **tab** | A browser tab |
 | **space** | A numbered set of tabs |
 | **tile** | A bookmark as Home shows it |
@@ -71,7 +70,7 @@ Kinds of things, written in lowercase.
 | Term | What it is |
 | --- | --- |
 | **start page** | The page a new tab opens; Home by default |
-| **bookmark** | A saved site, shown as a tile on Home and as a row in Bookmarks |
+| **bookmark** | A saved site, shown as a tile on Home |
 | **launch mode** | How a bookmark opens: with the browser around it, or on its own |
 | **site settings** | Settings a bookmark keeps for its own site, in force while the site is open |
 | **kiosk** | A game run on its own from the command line, with no browser around it |

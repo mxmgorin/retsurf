@@ -43,14 +43,6 @@ enum Row {
 }
 
 impl ListCursor {
-    /// A cursor over entries alone.
-    pub fn plain() -> Self {
-        Self {
-            action: false,
-            on: Row::Entry(0),
-        }
-    }
-
     /// A cursor over entries and the action row after them.
     pub fn with_action() -> Self {
         Self {

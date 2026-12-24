@@ -236,8 +236,6 @@ pub enum Entry {
     Run(Action),
     /// Open the Hub on a section.
     List(Section),
-    /// Open the bookmarks.
-    Bookmarks,
     /// Open the tabs screen.
     Tabs,
     /// The input map Game Mode runs.
@@ -327,7 +325,6 @@ const ACCESS_HOME: Layout = &[&[Slot::QuickRows(Modes::Home), Slot::Row(Entry::L
 
 const ACCESS_HUB: Layout = &[&[
     Slot::Row(Entry::Tabs),
-    Slot::Row(Entry::Bookmarks),
     Slot::Row(Entry::List(Section::History)),
     Slot::Row(Entry::List(Section::Downloads)),
 ]];
@@ -356,7 +353,6 @@ impl Entry {
             Entry::Run(Action::Address) => "Search or address...",
             Entry::Run(action) => action.label(),
             Entry::List(section) => section.label(),
-            Entry::Bookmarks => "Bookmarks",
             Entry::Tabs => "Tabs",
             Entry::InputMap => "Input map",
             // Not "Keyboard": a map has a `[keyboard]` table of physical keys.
@@ -391,7 +387,6 @@ impl Entry {
             self,
             Entry::InputMap
                 | Entry::List(_)
-                | Entry::Bookmarks
                 | Entry::Tabs
                 | Entry::Settings
                 | Entry::Options(OptionsRow::Tags)
@@ -437,7 +432,7 @@ impl Entry {
         match self {
             Entry::Run(Action::Home) => page,
             // The Hub would leave the game.
-            Entry::List(_) | Entry::Bookmarks | Entry::Tabs | Entry::AllTabs => !game,
+            Entry::List(_) | Entry::Tabs | Entry::AllTabs => !game,
             // Leaving the game's page would leave the game.
             Entry::Back | Entry::Forward => page,
             Entry::Enter | Entry::Run(Action::Reader) => page,
@@ -999,22 +994,6 @@ impl Drawers {
                 tags: tile.tags,
             });
         }
-    }
-
-    /// Show Quick Access on `tile`'s options alone.
-    pub fn open_options(&mut self, tile: HomeTile, config: &AppConfig) {
-        self.lay_out(
-            Drawer::QuickAccess,
-            Over::Home,
-            false,
-            vec![tile_listing(&tile)],
-        );
-        self.refresh(config);
-        self.bookmark = Some(OptionsBookmark {
-            id: tile.id,
-            naming: None,
-            tags: tile.tags,
-        });
     }
 
     /// The tags the list of tags offers, in row order.
@@ -1666,10 +1645,7 @@ mod tests {
                         "JS preset"
                     ])
                 ),
-                (
-                    AccessSection::Hub,
-                    rows(&["Tabs", "Bookmarks", "History", "Downloads"])
-                ),
+                (AccessSection::Hub, rows(&["Tabs", "History", "Downloads"])),
             ]
         );
         assert_eq!(
@@ -2136,18 +2112,6 @@ mod tests {
         assert_eq!(panel.nested(), None);
         assert_eq!(list_entries(&panel), options_rows(true, false));
         assert_eq!(panel.row(), Entry::Options(OptionsRow::Tags));
-    }
-
-    /// Over the bookmarks Quick Access shows a bookmark's options alone.
-    #[test]
-    fn the_options_open_alone() {
-        let mut panel = Drawers::new();
-        panel.open_options(tile(false, false), &AppConfig::default());
-        let sections: Vec<AccessSection> = sections_of(&panel);
-        assert_eq!(sections, [AccessSection::Bookmark]);
-        let listed: Vec<Entry> = panel.list().map(|at| panel.rows()[at].entry).collect();
-        assert_eq!(listed, options_rows(false, false));
-        assert_eq!(panel.bookmark_id(), Some("a"));
     }
 
     #[test]

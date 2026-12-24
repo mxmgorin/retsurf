@@ -4,7 +4,6 @@
 //! contextual [`InputCommand`]s through its central router.
 
 use crate::browser::BrowserCommand;
-use crate::data::bookmarks::Filter;
 use crate::overlay::drawer::{Drawer, DrawerSection};
 use crate::overlay::hub::Section;
 use crate::overlay::osk::{OskCommand, PadInput};
@@ -306,7 +305,7 @@ pub enum IntroAction {
     Face(Pad),
 }
 
-/// Actions on the Hub (Tabs / Bookmarks / History / Downloads).
+/// Actions on the Hub (Tabs / History / Downloads).
 /// Absolute variants carry their target; relative ones act on the focus.
 #[derive(Clone)]
 pub enum HubAction {
@@ -327,12 +326,6 @@ pub enum HubAction {
     OpenUrl(String),
     /// Open the finished download at this index of the list.
     OpenDownload(usize),
-    /// Open the bookmark at this index of the store.
-    OpenBookmark(usize),
-    /// List the bookmarks by this filter.
-    FilterBookmarks(Filter),
-    /// Open the options of the bookmark at this index of the store.
-    BookmarkOptions(usize),
     ToggleBookmark(String),
     /// Remove the entry at `index` in the active section.
     RemoveAt(usize),

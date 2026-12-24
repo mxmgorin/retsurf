@@ -335,14 +335,10 @@ impl Bookmark {
     }
 }
 
-/// Every bookmark, with the highlighted row of their list.
+/// Every bookmark.
 pub struct Bookmarks {
     /// In manual order (see [`manual_order`]).
     items: Vec<Bookmark>,
-    /// Highlighted row in the Hub's Bookmarks section, counted in [`Self::shown`].
-    cursor: super::ListCursor,
-    /// Which bookmarks the Hub's Bookmarks section lists.
-    filter: Filter,
 }
 
 impl Bookmarks {
@@ -357,11 +353,7 @@ impl Bookmarks {
             }
         };
         items.sort_by(manual_order);
-        Self {
-            items,
-            cursor: super::ListCursor::plain(),
-            filter: Filter::All,
-        }
+        Self { items }
     }
 
     /// Every bookmark, in manual order.
@@ -403,15 +395,10 @@ impl Bookmarks {
         self.items.sort_by(manual_order);
     }
 
-    /// Remove the bookmark at `index` in [`Self::all`] and its file. A filter
-    /// left with nothing to list falls back to All.
+    /// Remove the bookmark at `index` in [`Self::all`] and its file.
     pub fn remove(&mut self, index: usize) {
         if index < self.items.len() {
             self.items.remove(index).delete();
-            if !self.items.iter().any(|b| self.filter.admits(b)) {
-                self.filter = Filter::All;
-            }
-            self.cursor.clamp(self.shown().len());
         }
     }
 
@@ -503,23 +490,14 @@ impl Bookmarks {
     }
 
     /// Respell tag `from` as `to` on every bookmark carrying it, merging it
-    /// into a tag spelled `to` already. Writes their files; the Hub's filter
-    /// follows.
+    /// into a tag spelled `to` already. Writes their files.
     pub fn rename_tag(&mut self, from: &str, to: &str) {
         self.retag(from, |list| tags::renamed(list, from, to));
-        if self.filter == Filter::Tag(from.to_string()) {
-            self.filter = Filter::Tag(to.to_string());
-        }
     }
 
-    /// Take `tag` off every bookmark. Writes their files; a filter left with
-    /// nothing to list falls back to All.
+    /// Take `tag` off every bookmark. Writes their files.
     pub fn remove_tag(&mut self, tag: &str) {
         self.retag(tag, |list| tags::without(list, tag));
-        if !self.items.iter().any(|b| self.filter.admits(b)) {
-            self.filter = Filter::All;
-        }
-        self.cursor.clamp(self.shown().len());
     }
 
     /// How many bookmarks carry `tag`.
@@ -567,59 +545,6 @@ impl Bookmarks {
             bookmark.last_opened = now;
             bookmark.save();
         }
-    }
-
-    pub fn selected(&self) -> usize {
-        self.cursor.selected(self.shown().len())
-    }
-
-    /// The highlighted row's index in [`Self::all`].
-    pub fn selected_index(&self) -> Option<usize> {
-        self.cursor
-            .entry_index()
-            .and_then(|row| self.shown().get(row).copied())
-    }
-
-    /// Indices into [`Self::all`] of the bookmarks the Hub lists, in manual order.
-    pub fn shown(&self) -> Vec<usize> {
-        (0..self.items.len())
-            .filter(|&i| self.filter.admits(&self.items[i]))
-            .collect()
-    }
-
-    /// Move the highlight by `dy` rows, past either end to the other.
-    pub fn move_sel(&mut self, dy: i32) {
-        self.cursor.move_sel(dy, self.shown().len());
-    }
-
-    /// Put the highlight on row `index`, counted as [`Self::move_sel`] does.
-    pub fn select(&mut self, index: usize) {
-        self.cursor.select(index, self.shown().len());
-    }
-
-    /// The filter the Hub lists by.
-    pub fn filter(&self) -> &Filter {
-        &self.filter
-    }
-
-    /// The filters worth offering in the Hub; see [`filters`].
-    pub fn filters(&self) -> Vec<Filter> {
-        filters(&self.items, &self.filter)
-    }
-
-    /// List by `filter`, the highlight at the top.
-    pub fn set_filter(&mut self, filter: Filter) {
-        self.filter = filter;
-        self.cursor.reset();
-    }
-
-    /// List by the filter `delta` places along those offered, past either end
-    /// to the other.
-    pub fn step_filter(&mut self, delta: i32) {
-        let offered = self.filters();
-        let at = offered.iter().position(|f| *f == self.filter).unwrap_or(0);
-        let next = offered[crate::data::list::wrap(at, delta, offered.len())].clone();
-        self.set_filter(next);
     }
 }
 
@@ -724,11 +649,7 @@ fn first_run() -> Vec<Bookmark> {
     if let Err(e) = std::fs::create_dir_all(dir()) {
         log::warn!("bookmark: could not create `{}`: {e}", dir());
     }
-    let mut store = Bookmarks {
-        items: Vec::new(),
-        cursor: super::ListCursor::plain(),
-        filter: Filter::All,
-    };
+    let mut store = Bookmarks { items: Vec::new() };
     for (name, url) in DEFAULTS {
         store.add(url, name.to_string(), Launch::Site);
     }
@@ -891,11 +812,7 @@ mod tests {
     }
 
     fn store(items: Vec<Bookmark>) -> Bookmarks {
-        Bookmarks {
-            items,
-            cursor: crate::data::ListCursor::plain(),
-            filter: Filter::All,
-        }
+        Bookmarks { items }
     }
 
     #[test]
@@ -1010,25 +927,6 @@ mod tests {
         let offered = filters(&all, &news);
         assert_eq!(offered.len(), 2);
         assert_eq!(offered[1].label(), "News");
-    }
-
-    #[test]
-    fn the_hub_filter_steps_round_and_picks_from_its_list() {
-        let mut store = store(vec![
-            tagged("a", Launch::Site, &["news"], 0),
-            tagged("b", Launch::Site, &[], 0),
-            tagged("c", Launch::Site, &["news"], 0),
-        ]);
-        store.step_filter(1);
-        assert_eq!(store.filter(), &Filter::Tag("news".to_string()));
-        assert_eq!(store.shown(), [0, 2]);
-        store.move_sel(1);
-        assert_eq!(store.selected_index(), Some(2));
-        store.step_filter(1);
-        assert_eq!(store.filter(), &Filter::All);
-        assert_eq!(store.selected_index(), Some(0));
-        store.step_filter(-1);
-        assert_eq!(store.filter(), &Filter::Tag("news".to_string()));
     }
 
     #[test]

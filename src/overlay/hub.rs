@@ -1,12 +1,11 @@
 //! The full-screen list overlay over the page, on one of its screens: the Hub,
-//! with History / Downloads sections, the open tabs a space at a time
-//! ([`super::tab_list`]), or the bookmarks, a section per filter; the screens
-//! share its controls. Opened from Quick Access's rows and
-//! the toolbar's chips. It owns the overlay state (whether it's shown, which
-//! screen and section are active) and the Bookmarks, History, and Downloads
-//! stores. The central router ([`crate::app`])
-//! maps gamepad / keyboard / mouse input to section switches, selection moves,
-//! open, delete, and clear; [`crate::ui`] renders it.
+//! with History / Downloads sections, or the open tabs a space at a time
+//! ([`super::tab_list`]); the screens share its controls. Opened from Quick
+//! Access's rows and the toolbar's chips. It owns the overlay state (whether
+//! it's shown, which screen and section are active) and the Bookmarks, History,
+//! and Downloads stores. The central router ([`crate::app`]) maps gamepad /
+//! keyboard / mouse input to section switches, selection moves, open, delete,
+//! and clear; [`crate::ui`] renders it.
 
 use super::confirm::Ask;
 use super::tab_list::TabList;
@@ -24,8 +23,6 @@ use std::collections::HashSet;
 pub enum Screen {
     /// The Hub's sections.
     Hub,
-    /// The bookmarks, a section per filter.
-    Bookmarks,
     /// The open tabs, a section per space.
     Tabs,
 }
@@ -58,7 +55,7 @@ impl Section {
 pub struct Hub {
     pub visible: bool,
     screen: Screen,
-    /// The Hub's section, kept while the bookmarks show.
+    /// The Hub's section, kept while the tabs show.
     section: Section,
     pub bookmarks: Bookmarks,
     history: History,
@@ -101,13 +98,6 @@ impl Hub {
         self.tabs.show_tab(tab, spaces);
     }
 
-    /// Show the bookmarks by the filter last shown, the highlight at the top.
-    pub fn open_bookmarks(&mut self) {
-        self.visible = true;
-        self.screen = Screen::Bookmarks;
-        self.bookmarks.select(0);
-    }
-
     pub fn close(&mut self) {
         self.visible = false;
         // History recording defers its disk write; persist on close so a quick
@@ -144,14 +134,13 @@ impl Hub {
     }
 
     /// Switch the active section by `delta`, past either end to the other: the
-    /// Hub's, the bookmarks' filter or the tabs' space.
+    /// Hub's or the tabs' space.
     pub fn switch_section(&mut self, delta: i32) {
         match self.screen {
             Screen::Hub => {
                 let i = crate::data::list::wrap(self.section.index(), delta, Section::ALL.len());
                 self.section = Section::ALL[i];
             }
-            Screen::Bookmarks => self.bookmarks.step_filter(delta),
             Screen::Tabs => self.tabs.step(delta),
         }
     }
@@ -191,7 +180,6 @@ impl Hub {
     /// Move the active section's selection by `dy` rows.
     pub fn move_sel(&mut self, dy: i32) {
         match self.screen {
-            Screen::Bookmarks => self.bookmarks.move_sel(dy),
             Screen::Tabs => self.tabs.move_sel(dy),
             Screen::Hub => match self.section {
                 Section::History => self.history.move_sel(dy),
@@ -204,7 +192,6 @@ impl Hub {
     /// [`Self::move_sel`] does.
     pub fn select(&mut self, index: usize) {
         match self.screen {
-            Screen::Bookmarks => self.bookmarks.select(index),
             Screen::Tabs => self.tabs.select(index),
             Screen::Hub => match self.section {
                 Section::History => self.history.select(index),
@@ -241,8 +228,8 @@ impl Hub {
     }
 
     /// Remove the highlighted entry in the active section (Downloads: cancels the
-    /// entry instead while it's still in flight). A no-op for the tabs and the
-    /// bookmarks, whose removal the caller owns.
+    /// entry instead while it's still in flight). A no-op for the tabs, whose
+    /// removal the caller owns.
     pub fn remove_selected(&mut self) {
         match self.shown_section() {
             Some(Section::History) => self.history.remove_selected(),
@@ -251,8 +238,8 @@ impl Hub {
         }
     }
 
-    /// Remove the entry at `index` in the active section; the tabs and the
-    /// bookmarks as for [`Self::remove_selected`].
+    /// Remove the entry at `index` in the active section; the tabs as for
+    /// [`Self::remove_selected`].
     pub fn remove_at(&mut self, index: usize) {
         match self.shown_section() {
             Some(Section::History) => self.history.remove(index),

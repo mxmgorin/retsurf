@@ -336,14 +336,6 @@ impl AppUi {
         self.hub.open_tabs(tab, spaces);
     }
 
-    /// Open the bookmarks screen, which takes over as the Hub does.
-    #[inline]
-    pub fn bookmarks_open(&mut self) {
-        self.osk.hide();
-        self.hints.hide();
-        self.hub.open_bookmarks();
-    }
-
     /// Open the settings overlay, seeding its draft from the live config. Like
     /// the Hub it takes over the stick and A, so the other user overlays close.
     #[inline]

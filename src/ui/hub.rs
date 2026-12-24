@@ -1,7 +1,7 @@
 //! Rendering of the full-screen list overlay (state lives in
 //! [`crate::overlay::hub`]): the section bar with the close action over the
-//! shown screen's list, the Hub's History / Downloads sections, the open tabs
-//! by space or the bookmarks by filter ([`super::bookmark_list`]).
+//! shown screen's list, the Hub's History / Downloads sections or the open tabs
+//! by space.
 
 use super::clear_row::add_clear;
 use super::download_chip::Chip;
@@ -103,7 +103,6 @@ fn row_verbs(hub: &Hub, tabs: &[TabInfo]) -> RowVerbs {
         false => "bookmark",
     };
     match hub.screen() {
-        Screen::Bookmarks => return super::bookmark_list::row_verbs(&hub.bookmarks),
         Screen::Tabs => {
             return match hub.selected_tab().and_then(|i| tabs.get(i)) {
                 Some(tab) => {
@@ -190,7 +189,6 @@ pub(super) fn add_hub(
                     commands.push(AppCommand::Hub(HubAction::SetSection(section)));
                 }
             }
-            Screen::Bookmarks => super::bookmark_list::add_filter_bar(ui, room, hub, commands),
             Screen::Tabs => {
                 let (count, shown) = (hub.tabs.count(), hub.tabs.stop());
                 if let Some(stop) = add_space_bar(ui, room, count, shown, view.space_style) {
@@ -205,9 +203,6 @@ pub(super) fn add_hub(
         };
 
         match (hub.screen(), hub.section(), view.tab_layout) {
-            (Screen::Bookmarks, ..) => {
-                super::bookmark_list::add_bookmarks(ui, screen, foot, hub, icons, commands)
-            }
             (Screen::Tabs, _, TabLayout::List) => {
                 hub.tabs.set_cols(1);
                 add_tabs_section(ui, screen, foot, hub, tabs, icons, commands);
@@ -240,7 +235,6 @@ pub(super) fn add_hub(
             let back = [face.b];
             let section = match hub.screen() {
                 Screen::Hub => "section",
-                Screen::Bookmarks => "filter",
                 Screen::Tabs => "space",
             };
             hints.push((sections, section));
