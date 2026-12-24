@@ -458,7 +458,7 @@ impl Pipeline {
 
     /// Plays until quit or a fatal error: seeks, output, end of stream, demux and audio decode.
     fn run(&mut self) {
-        'main: loop {
+        loop {
             if self.shared.quit.load(Ordering::SeqCst) {
                 break;
             }
@@ -490,62 +490,70 @@ impl Pipeline {
                 .filter(|v| v.track_id == packet.track_id)
             {
                 v.route(&packet, self.audio.is_some());
-                continue 'main;
+                continue;
             }
-            let Some(a) = &mut self.audio else {
-                continue 'main;
-            };
-            if packet.track_id != a.track_id {
-                continue 'main;
+            if self.decode_audio(&packet).is_break() {
+                break;
             }
-
-            let buffer = match a.decoder.decode(&packet) {
-                Ok(buffer) => buffer,
-                Err(e) => match triage_decode(e) {
-                    DecodeFailure::Skip => continue 'main,
-                    DecodeFailure::Stop => {
-                        log::info!("audio: stream parameters changed mid-play; ending");
-                        self.at_eof = true;
-                        continue 'main;
-                    }
-                    DecodeFailure::Fatal(e) => {
-                        self.shared
-                            .events
-                            .send(PlayerEvent::Error(format!("decode failed: {e}")));
-                        break 'main;
-                    }
-                },
-            };
-            if buffer.frames() == 0 {
-                continue 'main;
-            }
-            if buffer.spec().rate() != a.rate {
-                log::info!("audio: sample rate changed mid-play; ending");
-                self.at_eof = true;
-                continue 'main;
-            }
-
-            let pkt_start = packet_secs(&packet.pts, a.time_base, f64::from(a.rate));
-            let frames = buffer.frames();
-            buffer.copy_to_vec_interleaved::<f32>(&mut self.interleaved);
-            let mut samples = self.interleaved.as_slice();
-
-            // An accurate seek lands before the target; trim up to it.
-            if let Some(target) = a.discard_until {
-                let pkt_end = pkt_start + frames as f64 / f64::from(a.rate);
-                if pkt_end <= target {
-                    continue 'main;
-                }
-                let skip =
-                    (((target - pkt_start) * f64::from(a.rate)).max(0.0) as usize).min(frames);
-                samples = &samples[skip * a.channels..];
-                a.discard_until = None;
-            }
-
-            let mut pcm = lock(&self.shared.pcm);
-            push_stereo(&mut pcm, samples, a.channels);
-            pcm.decoded_secs = pkt_start + frames as f64 / f64::from(a.rate);
         }
+    }
+
+    /// Decodes an audio packet and queues its samples, trimmed to a pending seek target; returns
+    /// `Break` when playback must stop.
+    fn decode_audio(&mut self, packet: &Packet) -> ControlFlow<()> {
+        let Some(a) = &mut self.audio else {
+            return ControlFlow::Continue(());
+        };
+        if packet.track_id != a.track_id {
+            return ControlFlow::Continue(());
+        }
+
+        let buffer = match a.decoder.decode(packet) {
+            Ok(buffer) => buffer,
+            Err(e) => match triage_decode(e) {
+                DecodeFailure::Skip => return ControlFlow::Continue(()),
+                DecodeFailure::Stop => {
+                    log::info!("audio: stream parameters changed mid-play; ending");
+                    self.at_eof = true;
+                    return ControlFlow::Continue(());
+                }
+                DecodeFailure::Fatal(e) => {
+                    self.shared
+                        .events
+                        .send(PlayerEvent::Error(format!("decode failed: {e}")));
+                    return ControlFlow::Break(());
+                }
+            },
+        };
+        if buffer.frames() == 0 {
+            return ControlFlow::Continue(());
+        }
+        if buffer.spec().rate() != a.rate {
+            log::info!("audio: sample rate changed mid-play; ending");
+            self.at_eof = true;
+            return ControlFlow::Continue(());
+        }
+
+        let pkt_start = packet_secs(&packet.pts, a.time_base, f64::from(a.rate));
+        let frames = buffer.frames();
+        buffer.copy_to_vec_interleaved::<f32>(&mut self.interleaved);
+        let mut samples = self.interleaved.as_slice();
+
+        // An accurate seek lands before the target; trim up to it.
+        if let Some(target) = a.discard_until {
+            let pkt_end = pkt_start + frames as f64 / f64::from(a.rate);
+            if pkt_end <= target {
+                return ControlFlow::Continue(());
+            }
+            let skip = (((target - pkt_start) * f64::from(a.rate)).max(0.0) as usize).min(frames);
+            samples = &samples[skip * a.channels..];
+            a.discard_until = None;
+        }
+
+        let mut pcm = lock(&self.shared.pcm);
+        push_stereo(&mut pcm, samples, a.channels);
+        pcm.decoded_secs = pkt_start + frames as f64 / f64::from(a.rate);
+        ControlFlow::Continue(())
     }
 }
 
