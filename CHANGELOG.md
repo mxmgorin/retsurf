@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Tabs: the address row is drawn as a text field, with no rule under it
 - Quick Tabs and Tabs mark the tab on screen with a bar at its left in place of a check
 - Home and Activity (the history and the downloads) moved to Quick Tabs, buttons beside the tab count under the tabs; Quick Access's Hub section is gone, and its Tab section starts at Back
+- Link hints: the code is one tag on the target's top-left corner, typed letters fade in it, and hints that no longer match are hidden
+
+### Removed
+
+- Theme colors `spent` and `spent_ink`: typed hint letters fade instead
 
 ### Fixed
 

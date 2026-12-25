@@ -1,21 +1,31 @@
 //! Rendering of link hints; their state lives in [`crate::overlay::hints`].
-//! Each clickable element gets a frame and its hint code; the code's cells are
-//! painted shapes, since the fonts have no pad button glyphs. Hints whose code
-//! no longer matches what is typed fade out, the selected frame excepted.
+//! Each clickable element gets a frame and its hint code; the code's D-pad
+//! symbols are painted shapes, since the fonts have no pad button glyphs. Hints
+//! whose code no longer matches what is typed are hidden, the selected frame
+//! excepted.
 
 use super::theme::{cell, corner, palette, text_size};
 use crate::config::FaceLabels;
 use crate::overlay::hints::{Hints, Label, Sym};
 use egui_sdl2::egui;
+use std::sync::Arc;
 
-/// Height of one combo-symbol cell (logical px); a code is a row of these.
-const CELL_H: f32 = 13.0;
-/// Width of a single-glyph cell (a letter or a D-pad triangle).
-const CELL_W: f32 = 12.0;
-/// Width of a two-character cell (`L1` / `R1`).
-const CELL_W_WIDE: f32 = 18.0;
-/// Outer-corner rounding of a code's pill row (cells abut with no gap).
-const CELL_RADIUS: u8 = 2;
+/// A code pill's height off a cell grid (logical px).
+const PILL_H: f32 = 15.0;
+/// Space between a pill's ends and its symbols, off a cell grid.
+const PILL_PAD: f32 = 3.0;
+/// Corner rounding of a code's pill.
+const PILL_RADIUS: u8 = 3;
+/// Width of the dark edge that keeps a pill apart from a page of its color.
+const PILL_EDGE: f32 = 1.0;
+/// How far a code's pill hangs out past its target's top-left corner.
+const OVERHANG: egui::Vec2 = egui::vec2(4.0, 6.0);
+/// The share of its ink a typed symbol keeps.
+const TYPED_INK: f32 = 0.4;
+/// Text size of a code's letters.
+const CODE_SIZE: f32 = 11.0;
+/// Width a D-pad triangle takes in a code, off a cell grid.
+const TRIANGLE_W: f32 = 8.0;
 
 /// Draw the hint frames, and with `codes` the hint codes in those face labels,
 /// clipped to `uncovered`: the part of `webview` the chrome leaves in sight.
@@ -52,29 +62,25 @@ pub(super) fn add_hints(
             egui::pos2(hint.x + webview.left(), hint.y + webview.top()),
             egui::vec2(hint.w, hint.h),
         );
-        // Hints whose code no longer prefixes the typed buffer fade out; the rest
-        // (all of them when nothing is typed) stay at full strength.
         let matched = hints.matches_prefix(i);
-        let fade = if matched { 1.0 } else { 0.16 };
 
         if i == hints.selected() {
             painter.rect(
                 rect.expand(2.0),
                 corner(3.0),
-                selected_fill.gamma_multiply(fade),
-                egui::Stroke::new(2.0, palette().accent.gamma_multiply(fade)),
+                selected_fill,
+                egui::Stroke::new(2.0, palette().accent),
                 egui::StrokeKind::Outside,
             );
-        } else {
+        } else if matched {
             painter.rect_stroke(
                 rect,
                 corner(3.0),
-                egui::Stroke::new(1.0, frame.gamma_multiply(fade)),
+                egui::Stroke::new(1.0, frame),
                 egui::StrokeKind::Outside,
             );
         }
 
-        // Only the live targets carry a readable code; faded hints drop it.
         // With combos disabled, no codes at all — just the spatial frames.
         if let Some(face) = codes.filter(|_| matched) {
             draw_code(&painter, rect, uncovered, hints.code(i), typed.len(), face);
@@ -82,95 +88,113 @@ pub(super) fn add_hints(
     }
 }
 
-/// Draw the hint code as a row of label cells just above the element's top-left
-/// corner, overlapping instead when it sits at the top of `uncovered`. `done` is
-/// how many leading cells are already typed (drawn muted).
+/// One symbol of a code, laid out in its ink.
+struct Glyph {
+    shape: Shape,
+    ink: egui::Color32,
+    /// The width it takes in its pill: on a face's cell grid, whole cells.
+    width: f32,
+}
+
+/// A symbol's shape: a letter or a button name as text, a D-pad direction as
+/// a painted triangle.
+enum Shape {
+    Text(Arc<egui::Galley>),
+    Triangle(Sym),
+}
+
+impl Glyph {
+    fn new(painter: &egui::Painter, label: Label, face: FaceLabels, ink: egui::Color32) -> Self {
+        let text = match label {
+            Label::Sym(Sym::X) => face.x.to_owned(),
+            Label::Sym(Sym::Y) => face.y.to_owned(),
+            Label::Sym(Sym::L1) => "L1".to_owned(),
+            Label::Sym(Sym::R1) => "R1".to_owned(),
+            Label::Sym(sym) => {
+                let width = cell().map_or(TRIANGLE_W, |cell| cell.x);
+                return Self {
+                    shape: Shape::Triangle(sym),
+                    ink,
+                    width,
+                };
+            }
+            Label::Key(c) => c.to_ascii_uppercase().to_string(),
+        };
+        let font = egui::FontId::proportional(text_size(CODE_SIZE));
+        let galley = painter.layout_no_wrap(text, font, ink);
+        Self {
+            width: galley.size().x,
+            shape: Shape::Text(galley),
+            ink,
+        }
+    }
+}
+
+/// Draw the hint code as one pill hanging over the target's top-left corner,
+/// moved into `uncovered` where it would leave it. `done` is how many leading
+/// symbols are already typed, drawn in faded ink.
 fn draw_code(
     painter: &egui::Painter,
-    rect: egui::Rect,
+    target: egui::Rect,
     uncovered: egui::Rect,
     code: &[Label],
     done: usize,
     face: FaceLabels,
 ) {
-    let mut x = rect.left();
-    // The selected hint's frame is drawn 2px outside the rect; clear it too.
-    let top = (rect.top() - cell_h() - 3.0).max(uncovered.top());
-    let last = code.len().saturating_sub(1);
-    for (j, &label) in code.iter().enumerate() {
-        let w = cell_width(label);
-        let cell = egui::Rect::from_min_size(egui::pos2(x, top), egui::vec2(w, cell_h()));
-        let (pill, ink) = if j < done {
-            (palette().spent, palette().spent_ink)
-        } else {
-            (palette().accent, palette().on_accent)
-        };
-        // Cells abut with no gap; round only the row's outer corners so a code
-        // reads as one pill.
-        painter.rect_filled(cell, corner(group_corners(j, last)), pill);
-        draw_label(painter, cell, label, ink, face);
-        x += w;
-    }
-}
-
-/// Corner rounding for cell `j` of a `last`-indexed code row: left corners on the
-/// first cell, right corners on the last, square between — one merged pill.
-fn group_corners(j: usize, last: usize) -> egui::CornerRadius {
-    let left = if j == 0 { CELL_RADIUS } else { 0 };
-    let right = if j == last { CELL_RADIUS } else { 0 };
-    egui::CornerRadius {
-        nw: left,
-        sw: left,
-        ne: right,
-        se: right,
-    }
-}
-
-/// A code cell's height: on a face's cell grid, one cell.
-fn cell_h() -> f32 {
-    cell().map_or(CELL_H, |cell| cell.y)
-}
-
-/// A code cell's width: on a face's cell grid, a cell per glyph.
-fn cell_width(label: Label) -> f32 {
-    let wide = matches!(label, Label::Sym(Sym::L1) | Label::Sym(Sym::R1));
-    match (cell(), wide) {
-        (Some(cell), true) => 2.0 * cell.x,
-        (Some(cell), false) => cell.x,
-        (None, true) => CELL_W_WIDE,
-        (None, false) => CELL_W,
-    }
-}
-
-/// Render one code cell centered in its pill: a gamepad symbol (lettered button
-/// or D-pad triangle) or a typed keyboard letter (drawn uppercase).
-fn draw_label(
-    painter: &egui::Painter,
-    cell: egui::Rect,
-    label: Label,
-    ink: egui::Color32,
-    face: FaceLabels,
-) {
-    let mut buf = [0u8; 4];
-    let text: &str = match label {
-        Label::Sym(Sym::X) => face.x,
-        Label::Sym(Sym::Y) => face.y,
-        Label::Sym(Sym::L1) => "L1",
-        Label::Sym(Sym::R1) => "R1",
-        Label::Sym(sym) => {
-            triangle(painter, cell, sym, ink);
-            return;
-        }
-        Label::Key(c) => c.to_ascii_uppercase().encode_utf8(&mut buf),
+    let ink = |j: usize| match j < done {
+        true => palette().on_accent.gamma_multiply(TYPED_INK),
+        false => palette().on_accent,
     };
-    let size = if text.chars().count() == 2 { 9.0 } else { 10.0 };
-    painter.text(
-        cell.center(),
-        egui::Align2::CENTER_CENTER,
-        text,
-        egui::FontId::proportional(text_size(size)),
-        ink,
+    let glyphs: Vec<Glyph> = code
+        .iter()
+        .enumerate()
+        .map(|(j, &label)| Glyph::new(painter, label, face, ink(j)))
+        .collect();
+    // A face on a cell grid keeps its symbols on the grid, edge to edge.
+    let (pad, height) = cell().map_or((PILL_PAD, PILL_H), |cell| (0.0, cell.y));
+    let width = glyphs.iter().map(|glyph| glyph.width).sum::<f32>();
+    let size = egui::vec2(2.0 * pad + width, height);
+    let pill = keep_inside(
+        egui::Rect::from_min_size(target.min - OVERHANG, size),
+        uncovered,
     );
+
+    let radius = corner(PILL_RADIUS);
+    painter.rect_filled(pill, radius, palette().accent);
+    painter.rect_stroke(
+        pill,
+        radius,
+        egui::Stroke::new(PILL_EDGE, palette().brand.far_wave),
+        egui::StrokeKind::Outside,
+    );
+
+    let mut x = pill.left() + pad;
+    for glyph in glyphs {
+        let slot =
+            egui::Rect::from_min_size(egui::pos2(x, pill.top()), egui::vec2(glyph.width, height));
+        x = slot.right();
+        match glyph.shape {
+            Shape::Text(galley) => {
+                let top_left = slot.left_center() - egui::vec2(0.0, galley.size().y / 2.0);
+                painter.galley(top_left, galley, glyph.ink);
+            }
+            Shape::Triangle(sym) => triangle(painter, slot, sym, glyph.ink),
+        }
+    }
+}
+
+/// `rect` moved the least that puts it inside `area`; to `area`'s top-left
+/// corner on an axis it does not fit.
+fn keep_inside(rect: egui::Rect, area: egui::Rect) -> egui::Rect {
+    let x = rect
+        .left()
+        .min(area.right() - rect.width())
+        .max(area.left());
+    let y = rect
+        .top()
+        .min(area.bottom() - rect.height())
+        .max(area.top());
+    egui::Rect::from_min_size(egui::pos2(x, y), rect.size())
 }
 
 /// A small filled triangle pointing in the D-pad direction, centered in `cell`.

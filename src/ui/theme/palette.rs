@@ -48,9 +48,6 @@ pub struct Palette {
     pub cap: Color32,
     /// Ink over an accent fill: a link hint's code.
     pub on_accent: Color32,
-    /// An already-pressed hint cell, and its ink.
-    pub spent: Color32,
-    pub spent_ink: Color32,
     /// A mouse-only control at rest: its ring, and its mark.
     pub control_line: Color32,
     pub control_ink: Color32,
@@ -135,8 +132,6 @@ impl Palette {
             key,
             cap,
             on_accent,
-            spent,
-            spent_ink,
             control_line,
             control_ink,
             icon,
@@ -190,8 +185,6 @@ impl Palette {
             ("key", key),
             ("cap", cap),
             ("on_accent", on_accent),
-            ("spent", spent),
-            ("spent_ink", spent_ink),
             ("control_line", control_line),
             ("control_ink", control_ink),
             ("icon", icon),
@@ -350,7 +343,6 @@ const ROLES: &[Role] = &[
         }),
     ),
     role("key", Rule::Same("button")),
-    role("spent", Rule::Same("button")),
     role(
         "hairline",
         Rule::Step {
@@ -377,7 +369,6 @@ const ROLES: &[Role] = &[
     ),
     role("dim", Rule::Same("muted")),
     role("cap", Rule::Same("muted")),
-    role("spent_ink", Rule::Same("muted")),
     read_over("ink", Rule::Same("text"), "background", TEXT_CONTRAST),
     role("control_ink", Rule::Same("text")),
     read_over(

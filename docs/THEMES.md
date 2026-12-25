@@ -172,7 +172,6 @@ too faint are reported.
 | `border` | Lines and outlines on Home |
 | `button`, `button_hover` | Buttons and switch tracks, at rest and under the pointer |
 | `key` | On-screen keyboard keys |
-| `spent`, `spent_ink` | A link hint already typed, and its text |
 | `hairline` | Thin outlines of cards and panels |
 | `control_line`, `control_ink` | Pointer-only controls such as close buttons: outline and mark |
 | `icon` | Icons on buttons, such as the toolbar's |
