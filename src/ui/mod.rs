@@ -1254,8 +1254,14 @@ impl AppUi {
                             caret: row_caret,
                             keys_top: row_caret
                                 .map(|_| ctx.content_rect().bottom() - self.osk_height),
+                            page: self.webview_rect,
                         };
                         drawer::add_drawer(ctx, &self.drawers, &view, commands);
+                        // The auto-hide toolbar is a Foreground area too, and egui
+                        // stacks those by last interaction: a tap on it would cover the drawer.
+                        if toolbar_overlay && reveal > 0.0 {
+                            ctx.set_sublayer(toolbar::overlay_layer(), drawer::layer());
+                        }
                     }
                     // Over the drawer too, which names a bookmark through it.
                     if self.osk.visible {

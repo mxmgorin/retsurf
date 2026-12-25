@@ -476,6 +476,11 @@ pub(super) fn add_toolbar(
     rect
 }
 
+/// The auto-hide toolbar's layer.
+pub(super) fn overlay_layer() -> egui::LayerId {
+    egui::LayerId::new(egui::Order::Foreground, egui::Id::new("toolbar_overlay"))
+}
+
 /// Draw the toolbar as a floating overlay pinned to `position`'s edge — for
 /// auto-hide, where the web view stays full-height and the caller skips this
 /// call to hide the bar. Returns the bar's screen rect.
@@ -495,8 +500,9 @@ pub(super) fn add_toolbar_overlay(
         ToolbarPosition::Bottom => (egui::Align2::CENTER_BOTTOM, past_edge),
     };
     // Unconstrained to slide past the edge, unfaded so the slide is its one transition.
-    let area = egui::Area::new(egui::Id::new("toolbar_overlay"))
-        .order(egui::Order::Foreground)
+    let layer = overlay_layer();
+    let area = egui::Area::new(layer.id)
+        .order(layer.order)
         .anchor(align, egui::vec2(0.0, offset))
         .constrain(false)
         .fade_in(false)
