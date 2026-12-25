@@ -91,6 +91,9 @@ sort = "manual"            # "manual", "recent" (last opened first) or "name"
 layout = "grid"            # "grid" or "list" (name, site, tags)
 size = "medium"            # tiles and rows: "small", "medium" or "large"
 
+[link_hints]
+codes = true               # link hints show button combos; off = move between them
+
 [controls]
 deadzone = 0.25            # stick deflection treated as centered
 cursor_speed = 600.0       # cursor speed at full deflection
@@ -104,7 +107,6 @@ hold_ms = 400              # press length for a "hold:" gesture
 dpad = "cursor"            # on a page: "cursor", "scroll" or "none"
 left_stick = "cursor"      # on a page: "cursor", "scroll" or "none"
 right_stick = "scroll"     # on a page: "cursor", "scroll" or "none"
-hint_codes = true          # link hints show button combos; off = move between them
 edge_scroll = true         # cursor at a window edge scrolls (not in Game Mode)
 pad_layout = "nintendo"    # button labels shown: "nintendo", "xbox" or "playstation"
 swap_face_buttons = false  # swap A/B and X/Y, for pads that report them swapped

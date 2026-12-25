@@ -758,6 +758,8 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Interface, "Home",       "Layout",                 choice!(home.bookmarks.layout: HomeLayout), false).quick(Modes::Home),
     f(S::Interface, "Home",       "Size",                   choice!(home.bookmarks.size: HomeSize), false).quick(Modes::Home),
 
+    f(S::Interface, "Link hints", "Codes",                  flag!(link_hints.codes), false),
+
     // No sub-header: the door belongs to no group.
     f(S::Controls, "",            "Button bindings",        Kind::Door { door: Door::Bindings }, false),
 
@@ -775,7 +777,6 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Controls, "Cursor & scroll", "Cursor curve",       float!(controls.cursor_curve as f32, bounds::CURSOR_CURVE, 0.25, 2, Some(cursor_curve_label)), false),
     f(S::Controls, "Cursor & scroll", "Scroll speed",       float!(controls.scroll_speed as f32, bounds::SCROLL_SPEED, 100.0, 0), false),
     f(S::Controls, "Cursor & scroll", "Edge scrolling",     flag!(controls.edge_scroll), false),
-    f(S::Controls, "Cursor & scroll", "Hint codes",         flag!(controls.hint_codes), false),
 
     f(S::Controls, "Keyboard",    "On-screen keyboard",     choice!(osk.style: OskStyle), false),
     f(S::Controls, "Keyboard",    "Auto-show keyboard",     flag!(osk.auto_show), false),

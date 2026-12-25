@@ -27,6 +27,7 @@ mod history;
 mod home;
 mod interface;
 pub mod js_preset;
+mod link_hints;
 mod osk;
 pub mod overlay;
 mod paths;
@@ -53,6 +54,7 @@ pub use game_mode::texture_filter::TextureFilter;
 pub use game_mode::texture_limit::TextureLimit;
 pub use game_mode::{GameModeConfig, Scaling};
 pub use history::HistoryConfig;
+pub use link_hints::LinkHintsConfig;
 pub use home::{HomeBookmarksConfig, HomeConfig, HomeLayout, HomeSearch, HomeSize, HomeSort};
 pub use interface::{
     CornerMode, CursorMode, DrawerOpacity, InterfaceConfig, PageIconMode, SelectionMode,
@@ -76,6 +78,7 @@ pub struct AppConfig {
     pub game_mode: GameModeConfig,
     pub interface: InterfaceConfig,
     pub home: HomeConfig,
+    pub link_hints: LinkHintsConfig,
     pub controls: ControlsConfig,
     pub osk: OskConfig,
     pub history: HistoryConfig,

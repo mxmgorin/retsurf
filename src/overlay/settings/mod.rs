@@ -592,7 +592,7 @@ mod tests {
         let mut cfg = AppConfig::default();
         cfg.browser.start_page = "https://example.org/".to_string();
         cfg.interface.scale = 1.45;
-        cfg.controls.hint_codes = !cfg.controls.hint_codes;
+        cfg.link_hints.codes = !cfg.link_hints.codes;
 
         let row = row_of(Task::RestoreDefaults);
         let mut settings = Settings::new();
@@ -613,10 +613,7 @@ mod tests {
         let draft = settings.draft().expect("still open");
         assert_eq!(draft.config.browser.start_page, defaults.browser.start_page);
         assert_eq!(draft.config.interface.scale, defaults.interface.scale);
-        assert_eq!(
-            draft.config.controls.hint_codes,
-            defaults.controls.hint_codes
-        );
+        assert_eq!(draft.config.link_hints.codes, defaults.link_hints.codes);
         assert_eq!(draft.bindings, bindings::default_store());
     }
 

@@ -441,6 +441,7 @@ impl AppUi {
         let AppConfig {
             interface,
             home: home_config,
+            link_hints,
             history,
             downloads,
             osk,
@@ -515,7 +516,7 @@ impl AppUi {
             home_pad: false,
             banner: home::banner(),
             about_icon: settings::about_icon(),
-            hints: Hints::new(controls.hint_codes),
+            hints: Hints::new(link_hints.codes),
             prompt: Prompt::new(),
             confirm: Confirm::default(),
             edge_scroll: (0, 0),
