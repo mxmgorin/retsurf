@@ -187,8 +187,8 @@ const CLEAR_FIELD_JS: &str = include_str!("assets/clear_field.js");
 const LIFT_FOCUS_JS: &str = include_str!("assets/lift_focus.js");
 
 /// Collect the visible clickable elements as a flat `[x, y, w, h, …]` array
-/// (viewport-relative CSS px). Skips off-viewport, zero-size, hidden, and
-/// click-through elements; capped so a link-farm page can't flood the IPC
+/// (viewport-relative CSS px). Skips off-viewport, zero-size, hidden, covered
+/// and click-through elements; capped so a link-farm page can't flood the IPC
 /// channel. Cross-origin iframes are unreachable from the top document — their
 /// content gets no hints (the virtual cursor remains the fallback).
 const COLLECT_HINTS_JS: &str = include_str!("assets/collect_hints.js");
