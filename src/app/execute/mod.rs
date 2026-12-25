@@ -132,11 +132,12 @@ impl App {
             HubAction::RemoveAt(index) => self.ui.hub.remove_at(*index),
             HubAction::OpenTab(index) => self.open_tab_at(*index),
             HubAction::CloseTab(index) => self.close_tab_at(*index),
-            HubAction::ShowSpace(stop) => self.ui.hub.tabs.show(*stop),
+            HubAction::ShowSpace(number) => self.ui.hub.tabs.show(*number),
             HubAction::NewTab => match self.quick_tabs_active() {
                 true => self.new_tab_from_drawer(),
                 false => self.hub_new_tab(),
             },
+            HubAction::NewSpace => self.hub_open_in(None),
         }
     }
 
@@ -282,13 +283,18 @@ impl App {
     }
 
     /// Open a new tab on Home and close the overlay: on the tabs screen in
-    /// the space shown, or on its `+` in a new one.
+    /// the space shown.
     fn hub_new_tab(&mut self) {
         if !self.ui.hub.visible || self.ui.hub.screen() != Screen::Tabs {
             self.new_tab();
             return;
         }
-        let space = self.ui.hub.tabs.new_tab_space();
+        self.hub_open_in(Some(self.ui.hub.tabs.shown_number()));
+    }
+
+    /// Open a tab on Home in the space numbered `space`, or a new one with
+    /// `None`, and close the overlay.
+    fn hub_open_in(&mut self, space: Option<usize>) {
         let start = self.config.browser.start_page.clone();
         self.browser.open_tab_in(&start, space);
         self.ui.hub.close();
@@ -386,6 +392,7 @@ impl App {
         if self.ui.hub.screen() == Screen::Tabs {
             match self.selected_tab_index() {
                 Some(index) => self.open_tab_at(index),
+                None if self.ui.hub.tabs.new_space_selected() => self.hub_open_in(None),
                 None => self.hub_new_tab(),
             }
         } else if self.ui.hub.clear_selected() {

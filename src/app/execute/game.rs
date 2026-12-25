@@ -232,13 +232,18 @@ impl App {
         }
     }
 
-    /// Close Quick Tabs for a tab on Home: in the space shown, or on `+` in a
-    /// space of its own.
+    /// Close Quick Tabs for a tab on Home in the space shown.
     pub(super) fn new_tab_from_drawer(&mut self) {
         let space = match self.ui.drawers.shown_section() {
             Some(DrawerSection::Space(number)) => Some(number),
             _ => None,
         };
+        self.open_from_drawer(space);
+    }
+
+    /// Close Quick Tabs for a tab on Home in the space numbered `space`, or a
+    /// new one with `None`.
+    fn open_from_drawer(&mut self, space: Option<usize>) {
         self.ui.drawers.close();
         let start = self.config.browser.start_page.clone();
         self.browser.open_tab_in(&start, space);
@@ -341,7 +346,8 @@ impl App {
                 self.ui.drawers.close();
                 self.open_tab_at(index);
             }
-            Entry::NewTab | Entry::NewSpace => self.new_tab_from_drawer(),
+            Entry::NewTab => self.new_tab_from_drawer(),
+            Entry::NewSpace => self.open_from_drawer(None),
             Entry::Quick(field) => self.step_quick(field, 1, out),
             Entry::InputMap => {
                 self.ui.drawers.close();

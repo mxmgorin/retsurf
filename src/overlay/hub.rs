@@ -159,22 +159,34 @@ impl Hub {
         }
     }
 
-    /// One D-pad step: across a tab grid's columns, else sideways to the next
-    /// section, and down a list's rows.
+    /// One D-pad step: across a tab grid's columns or the new-tab row's
+    /// actions, else sideways to the next section, and down a list's rows.
     pub fn nav(&mut self, dx: i32, dy: i32) {
         if self.tab_grid() {
             self.tabs.grid_step(dx, dy);
-        } else if dx != 0 {
+        } else if dx != 0 && !self.cross(dx) {
             self.switch_section(dx);
         } else if dy != 0 {
             self.move_sel(dy);
         }
     }
 
+    /// Move the highlight `dx` actions along the new-tab row; returns whether
+    /// it was on that row with more than one.
+    fn cross(&mut self, dx: i32) -> bool {
+        self.screen == Screen::Tabs && self.tabs.move_across(dx)
+    }
+
     /// Whether the tabs show, laid out in columns, where Left/Right move
     /// across them.
     pub fn tab_grid(&self) -> bool {
         self.screen == Screen::Tabs && self.tabs.grid()
+    }
+
+    /// Whether Left/Right move across what is highlighted rather than step the
+    /// section: a tab grid, or the new-tab row with New space on it.
+    pub fn crosses(&self) -> bool {
+        self.tab_grid() || (self.screen == Screen::Tabs && self.tabs.on_shared_row())
     }
 
     /// Move the active section's selection by `dy` rows.

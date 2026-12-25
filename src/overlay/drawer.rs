@@ -14,7 +14,8 @@ use crate::browser::{HOME_URL, PageValue, PageValues, SpaceId, TabMode, Unloaded
 use crate::config::AppConfig;
 use crate::event::bindings::Action;
 use crate::overlay::settings::{self, Kind, Settings};
-use crate::overlay::space_bar::has_plus;
+use crate::overlay::space_bar::has_room;
+use crate::overlay::tab_list::{NEW_SPACE, NEW_TAB};
 
 /// Which drawer is up.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -41,11 +42,11 @@ impl Drawer {
         }
     }
 
-    /// Its tail's rows, top to bottom.
+    /// Its tail's rows, side by side.
     fn tail(self) -> &'static [Entry] {
         match self {
             Drawer::QuickAccess => &[],
-            Drawer::QuickTabs => &[Entry::NewTab],
+            Drawer::QuickTabs => &[Entry::NewTab, Entry::NewSpace],
         }
     }
 
@@ -273,7 +274,7 @@ pub enum Entry {
     NewTab,
     /// Open the tabs screen, from a foot button with no label.
     AllTabs,
-    /// Open a tab in a new space past the last; the section bar's `+` shows it.
+    /// Open a tab in a new space past the last.
     NewSpace,
 }
 
@@ -369,8 +370,8 @@ impl Entry {
             Entry::Tag(_) => "Tag",
             Entry::NewTag => "New tag...",
             Entry::Tab(_) => "Tab",
-            Entry::NewTab => "New tab",
-            Entry::NewSpace => "New space",
+            Entry::NewTab => NEW_TAB,
+            Entry::NewSpace => NEW_SPACE,
             Entry::AllTabs => "All tabs",
         }
     }
@@ -506,13 +507,12 @@ impl Press {
 }
 
 /// A section of a drawer: one of Quick Access's, or one of Quick Tabs'
-/// spaces and the `+` past them that a new tab opens a space in.
+/// spaces.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum DrawerSection {
     Access(AccessSection),
     /// A space by its number, counted from 0.
     Space(usize),
-    NewSpace,
 }
 
 /// A tab held in Quick Tabs to move, with where it was, to put it back.
@@ -547,9 +547,7 @@ fn listings(drawer: Drawer, over: Over, launched: bool, tabs: &[TabRow]) -> Vec<
                 let section = Some(DrawerSection::Space(number));
                 (section, groups(QUICK_TABS, over, launched, &tabs))
             };
-            let new_space = (Some(DrawerSection::NewSpace), vec![vec![Entry::NewSpace]]);
-            let new_space = has_plus(spaces).then_some(new_space);
-            (0..spaces).map(space).chain(new_space).collect()
+            (0..spaces).map(space).collect()
         }
         Drawer::QuickAccess => {
             let sections = match over {
@@ -944,7 +942,11 @@ impl Drawers {
             }
         }
         let tail = rows.len();
-        let entries = drawer.tail().iter().filter(applies);
+        let spaces = (sections.iter())
+            .filter(|(section, _)| matches!(section, DrawerSection::Space(_)))
+            .count();
+        let room = |entry: &&Entry| **entry != Entry::NewSpace || has_room(spaces);
+        let entries = drawer.tail().iter().filter(applies).filter(room);
         rows.extend(entries.map(|&entry| Row::new(entry)));
         let foot = rows.len();
         rows.extend(drawer.foot().iter().map(|&entry| Row {
@@ -1328,34 +1330,49 @@ impl Drawers {
     /// the foot, past either end to the other: the drawers are short enough that
     /// the far row is nearer the other way round. The foot's rows share a line,
     /// entered on its last: the main action sits at the trailing edge.
+    /// The tail's rows share one too, entered on its first.
     pub fn move_sel(&mut self, dy: i32) {
-        let foot = self.foot();
-        let list = self.list().filter(|&at| !self.stands_in(at));
-        let mut lines: Vec<usize> = self.head().chain(list).chain(self.tail()).collect();
+        let (tail, foot) = (self.tail(), self.foot());
+        let mut lines: Vec<usize> = self.head().chain(self.list()).collect();
+        if !tail.is_empty() {
+            lines.push(tail.start);
+        }
         if !foot.is_empty() {
             lines.push(foot.end - 1);
         }
-        let line = match foot.contains(&self.selected) {
-            true => lines.len() - 1,
-            false => lines
-                .iter()
-                .position(|&at| at == self.selected)
-                .unwrap_or(0),
+        let place = |row: usize| lines.iter().position(|&at| at == row).unwrap_or(0);
+        let line = match self.selected {
+            at if foot.contains(&at) => lines.len() - 1,
+            at if tail.contains(&at) => place(tail.start),
+            at => place(at),
         };
         if let Some(&to) = lines.get(crate::data::list::wrap(line, dy, lines.len())) {
             self.selected = to;
         }
     }
 
-    /// Move the highlight `dx` rows along the foot's line, past either end to
-    /// the other; returns whether it was on that line.
+    /// The tail's or the foot's line the highlight is on, when it holds more
+    /// than one row.
+    fn shared_line(&self) -> Option<std::ops::Range<usize>> {
+        [self.tail(), self.foot()]
+            .into_iter()
+            .find(|line| line.contains(&self.selected) && line.len() > 1)
+    }
+
+    /// Whether Left/Right move the highlight along its line rather than step
+    /// the section.
+    pub fn on_shared_line(&self) -> bool {
+        self.shared_line().is_some()
+    }
+
+    /// Move the highlight `dx` rows along the tail's or the foot's line, past
+    /// either end to the other; returns whether it was on such a line.
     pub fn move_across(&mut self, dx: i32) -> bool {
-        let foot = self.foot();
-        if !foot.contains(&self.selected) {
+        let Some(line) = self.shared_line() else {
             return false;
-        }
+        };
         self.selected =
-            foot.start + crate::data::list::wrap(self.selected - foot.start, dx, foot.len());
+            line.start + crate::data::list::wrap(self.selected - line.start, dx, line.len());
         true
     }
 
@@ -1389,7 +1406,7 @@ impl Drawers {
     pub fn section(&self) -> Option<AccessSection> {
         match self.shown_section()? {
             DrawerSection::Access(section) => Some(section),
-            DrawerSection::Space(_) | DrawerSection::NewSpace => None,
+            DrawerSection::Space(_) => None,
         }
     }
 
@@ -1415,17 +1432,7 @@ impl Drawers {
     /// Show the section at `at` in the section bar, highlighting its first row.
     fn show_section(&mut self, at: usize) {
         self.section = at;
-        let first = self.sections[at].1;
-        self.selected = match self.stands_in(first) {
-            true => self.tail().start,
-            false => first,
-        };
-    }
-
-    /// Whether row `index` holds a section's place with nothing to show: the
-    /// `+` space's, whose new tab the tail offers.
-    fn stands_in(&self, index: usize) -> bool {
-        !self.tail().is_empty() && self.rows[index].entry == Entry::NewSpace
+        self.selected = self.sections[at].1;
     }
 
     /// Open on the shown section next time over the same kind of view: a page,
@@ -1503,13 +1510,8 @@ impl Drawers {
             Entry::Tag(at) => self.tag(at),
             _ => None,
         };
-        // On `+` the new tab opens a space.
-        let new_space = (row.entry == Entry::NewTab
-            && self.shown_section() == Some(DrawerSection::NewSpace))
-        .then(|| Entry::NewSpace.label());
         address
             .or(tag)
-            .or(new_space)
             .or(row.label.as_deref())
             .unwrap_or(row.entry.label())
     }
@@ -1542,13 +1544,11 @@ impl Drawers {
         self.rows[self.selected].entry
     }
 
-    /// What A does on the focused row; a new tab on the `+` space makes one,
-    /// and a held tab drops.
+    /// What A does on the focused row; a held tab drops.
     pub fn press(&self) -> Press {
-        match (self.row(), self.shown_section()) {
-            _ if self.held.is_some() => Press::Drop,
-            (Entry::NewTab, Some(DrawerSection::NewSpace)) => Press::NewSpace,
-            (row, _) => row.press(),
+        match self.held {
+            Some(_) => Press::Drop,
+            None => self.row().press(),
         }
     }
 }
@@ -1556,6 +1556,7 @@ impl Drawers {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::browser::MAX_SPACES;
 
     fn open(mode: TabMode) -> Drawers {
         let mut panel = Drawers::new();
@@ -1596,7 +1597,7 @@ mod tests {
     fn sections_of(panel: &Drawers) -> Vec<AccessSection> {
         let access = |section| match section {
             DrawerSection::Access(section) => Some(section),
-            DrawerSection::Space(_) | DrawerSection::NewSpace => None,
+            DrawerSection::Space(_) => None,
         };
         panel.bar().filter_map(access).collect()
     }
@@ -2291,7 +2292,7 @@ mod tests {
         );
         assert_eq!(listed(&panel), (0..titles.len()).collect::<Vec<_>>());
         let parts = (panel.head().len(), panel.tail().len(), panel.foot().len());
-        assert_eq!(parts, (1, 1, 3));
+        assert_eq!(parts, (1, 2, 3));
         assert_eq!(panel.rows()[panel.tail().start].entry, Entry::NewTab);
         assert!(!panel.scrolls(entries_of(&panel).len() - 1));
         assert_eq!(panel.row(), Entry::Tab(shown));
@@ -2306,7 +2307,7 @@ mod tests {
         assert_eq!(panel.label(0), "https://example.com/a");
         assert_eq!((panel.press(), panel.x_verb()), (Press::Type, None));
         // Up wraps to the foot, entered on its last, then the tail's New tab
-        // over it; neither scrolls, and Left/Right cross only the foot's line.
+        // over it; neither scrolls, and Left/Right cross both lines.
         panel.move_sel(-1);
         assert_eq!(
             (panel.row(), panel.press().verb()),
@@ -2323,7 +2324,11 @@ mod tests {
             (Entry::NewTab, "new tab")
         );
         assert!(!panel.scrolls(panel.selected()));
-        assert!(!panel.move_across(1));
+        assert!(panel.move_across(1));
+        assert_eq!(
+            (panel.row(), panel.press().verb()),
+            (Entry::NewSpace, "new space")
+        );
         panel.move_sel(2);
         assert_eq!(panel.row(), address);
         assert!(!panel.move_across(1));
@@ -2381,10 +2386,9 @@ mod tests {
         assert_eq!(address(&panel), shows(2, "https://c.org/"));
         panel.switch_section(1);
         let hint = Entry::Run(Action::Address).label().to_string();
-        assert_eq!(address(&panel), (Some(3), None, hint.clone(), true));
+        assert_eq!(address(&panel), (Some(3), None, hint, true));
         panel.switch_section(1);
-        assert_eq!(panel.shown_section(), Some(DrawerSection::NewSpace));
-        assert_eq!(address(&panel), (None, None, hint, true));
+        assert_eq!(address(&panel), shows(0, "https://a.org/"));
     }
 
     /// Quick Access ends in Settings and Quit under every section, on one line
@@ -2424,8 +2428,25 @@ mod tests {
         assert_eq!(panel.section(), Some(AccessSection::Page));
     }
 
-    /// Quick Tabs shows a space at a time, opening on the shown tab's, with a
-    /// `+` past the last where a new tab makes a space; L1/R1 step them round.
+    /// New space leaves the tail once the spaces are full, and New tab's line
+    /// steps the space again.
+    #[test]
+    fn new_space_needs_room_for_a_space() {
+        let tabs: Vec<TabRow> = (0..MAX_SPACES).map(|at| tab_row(at, "T", at)).collect();
+        let mut panel = Drawers::new();
+        let opening = Opening {
+            tabs: &tabs,
+            ..Opening::bare(Drawer::QuickTabs, Over::Tab(TabMode::Page))
+        };
+        panel.open(&opening, &AppConfig::default());
+        let tail: Vec<Entry> = panel.tail().map(|at| panel.rows()[at].entry).collect();
+        assert_eq!(tail, [Entry::NewTab]);
+        panel.select(panel.tail().start);
+        assert!(!panel.on_shared_line() && !panel.move_across(1));
+    }
+
+    /// Quick Tabs shows a space at a time, opening on the shown tab's, over
+    /// New tab and New space; L1/R1 step them round.
     #[test]
     fn quick_tabs_show_a_space_at_a_time() {
         let tabs = [tab_row(0, "A", 0), tab_row(1, "B", 0), tab_row(2, "C", 1)];
@@ -2438,7 +2459,7 @@ mod tests {
         panel.open(&opening, &AppConfig::default());
         let bar: Vec<DrawerSection> = panel.bar().collect();
         let spaces = [DrawerSection::Space(0), DrawerSection::Space(1)];
-        assert_eq!(bar, [spaces[0], spaces[1], DrawerSection::NewSpace]);
+        assert_eq!(bar, spaces);
         let listed = |panel: &Drawers| -> Vec<Entry> {
             panel.list().map(|at| panel.rows()[at].entry).collect()
         };
@@ -2447,15 +2468,8 @@ mod tests {
             (panel.row(), listed(&panel)),
             (Entry::Tab(2), vec![Entry::Tab(2)])
         );
-        panel.switch_section(1);
-        assert_eq!(panel.shown_section(), Some(DrawerSection::NewSpace));
-        assert_eq!(listed(&panel), [Entry::NewSpace]);
-        // The tail's New tab stands for the `+`, which opens a space.
-        assert_eq!(
-            (panel.row(), panel.press().verb()),
-            (Entry::NewTab, "new space")
-        );
-        assert_eq!(panel.label(panel.selected()), Entry::NewSpace.label());
+        let tail: Vec<Entry> = panel.tail().map(|at| panel.rows()[at].entry).collect();
+        assert_eq!(tail, [Entry::NewTab, Entry::NewSpace]);
         panel.switch_section(1);
         assert_eq!(listed(&panel), [Entry::Tab(0), Entry::Tab(1)]);
         assert_eq!((panel.row(), panel.press()), (Entry::Tab(0), Press::Show));

@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `[home] page` moved to `[browser] start_page` (Settings > Browser > Start page) and sets only what a new tab opens; Home always opens Home
 - Bookmarks live on Home alone: the Bookmarks screen and its row in Quick Access's Hub section are gone
 - Quick Tabs: New tab is a labelled row pinned under the tabs, as on the Tabs screen
+- Quick Tabs and Tabs: New space sits beside New tab under the tabs, in place of + on the space bar
 - Quick Tabs: the address row is drawn as a text field, with no rule under it
 - Quick Tabs and Tabs mark the tab on screen with a bar at its left in place of a check
 - Home and Activity (the history and the downloads) moved to Quick Tabs, buttons beside the tab count under the tabs; Quick Access's Hub section is gone, and its Tab section starts at Back

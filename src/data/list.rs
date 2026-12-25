@@ -30,8 +30,8 @@ pub fn grid_step(selected: usize, dx: i32, dy: i32, cols: usize, len: usize) -> 
 /// the entries. The entry count is passed per call: the owning store holds the
 /// data.
 pub struct ListCursor {
-    /// Whether an action row follows the entries.
-    action: bool,
+    /// How many actions share the row after the entries, side by side.
+    actions: usize,
     on: Row,
 }
 
@@ -39,23 +39,58 @@ pub struct ListCursor {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Row {
     Entry(usize),
-    Action,
+    /// An action of the action row, by its place there.
+    Action(usize),
 }
 
 impl ListCursor {
     /// A cursor over entries and the action row after them.
     pub fn with_action() -> Self {
         Self {
-            action: true,
+            actions: 1,
             on: Row::Entry(0),
         }
     }
 
-    /// The highlighted row of the `len` entries and the action row after them.
+    /// The highlighted row of the `len` entries and the action row after them,
+    /// each action counted as a row of its own.
     pub fn selected(&self, len: usize) -> usize {
         match self.on {
             Row::Entry(at) => at,
-            Row::Action => len,
+            Row::Action(at) => len + at,
+        }
+    }
+
+    /// Share the action row among `actions`; the highlight stays on it.
+    pub fn set_actions(&mut self, actions: usize) {
+        self.actions = actions.max(1);
+        if let Row::Action(at) = self.on {
+            self.on = Row::Action(at.min(self.actions - 1));
+        }
+    }
+
+    /// The highlighted action, by its place on the action row.
+    pub fn action(&self) -> Option<usize> {
+        match self.on {
+            Row::Action(at) => Some(at),
+            Row::Entry(_) => None,
+        }
+    }
+
+    /// Whether the highlight is on an action row of more than one action.
+    pub fn on_shared_row(&self) -> bool {
+        matches!(self.on, Row::Action(_)) && self.actions > 1
+    }
+
+    /// Move the highlight `dx` actions along the action row, past either end
+    /// to the other; returns whether it was on a row of more than one.
+    pub fn move_across(&mut self, dx: i32) -> bool {
+        match self.on {
+            Row::Action(at) if self.actions > 1 => {
+                self.on = Row::Action(wrap(at, dx, self.actions));
+                true
+            }
+            _ => false,
         }
     }
 
@@ -70,8 +105,12 @@ impl ListCursor {
         if len == 0 {
             return;
         }
-        let rows = len + usize::from(self.action);
-        self.select(wrap(self.selected(len), dy, rows), len);
+        // The action row is one line, entered on its first action.
+        let line = match self.on {
+            Row::Entry(at) => at,
+            Row::Action(_) => len,
+        };
+        self.select(wrap(line, dy, len + 1), len);
     }
 
     /// Put the highlight on row `index`, counted as [`Self::selected`] does,
@@ -79,8 +118,7 @@ impl ListCursor {
     pub fn select(&mut self, index: usize, len: usize) {
         self.on = match index < len {
             true => Row::Entry(index),
-            false if self.action => Row::Action,
-            false => Row::Entry(len.saturating_sub(1)),
+            false => Row::Action((index - len).min(self.actions - 1)),
         };
     }
 
@@ -96,14 +134,14 @@ impl ListCursor {
     pub fn entry_index(&self) -> Option<usize> {
         match self.on {
             Row::Entry(at) => Some(at),
-            Row::Action => None,
+            Row::Action(_) => None,
         }
     }
 
     /// Whether the action row is highlighted. Only meaningful on a non-empty
     /// list (the row isn't shown otherwise).
     pub fn on_action_row(&self, len: usize) -> bool {
-        len != 0 && self.on == Row::Action
+        len != 0 && matches!(self.on, Row::Action(_))
     }
 }
 
@@ -132,6 +170,25 @@ mod tests {
         assert_eq!(cursor.entry_index(), Some(LEN - 1));
         cursor.move_sel(2, LEN);
         assert_eq!(cursor.entry_index(), Some(0));
+    }
+
+    #[test]
+    fn the_cursor_crosses_a_shared_action_row() {
+        let mut cursor = ListCursor::with_action();
+        cursor.set_actions(2);
+        cursor.move_sel(-1, LEN);
+        assert_eq!(cursor.action(), Some(0));
+        assert!(cursor.move_across(1));
+        assert_eq!((cursor.action(), cursor.selected(LEN)), (Some(1), LEN + 1));
+        assert!(cursor.move_across(1));
+        assert_eq!(cursor.action(), Some(0));
+        assert!(cursor.move_across(-1));
+        cursor.move_sel(-1, LEN);
+        assert_eq!(cursor.entry_index(), Some(LEN - 1));
+        cursor.select(LEN + 1, LEN);
+        cursor.set_actions(1);
+        assert_eq!(cursor.action(), Some(0));
+        assert!(!cursor.move_across(1));
     }
 
     /// A shrinking list keeps the highlight on an entry, or on the action row.

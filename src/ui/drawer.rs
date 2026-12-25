@@ -11,7 +11,6 @@ use crate::overlay::drawer::{
 };
 use crate::overlay::hub::Section;
 use crate::overlay::settings::Settings;
-use crate::overlay::space_bar::SpaceStop;
 use crate::ui::OskCaret;
 use crate::ui::TAG_ICON;
 use crate::ui::favicon::PageIcons;
@@ -149,10 +148,10 @@ pub(in crate::ui) fn add_drawer(
                         true => 0.0,
                         false => runs_h(&panel.rows()[head.clone()]) + 2.0 * ROW_GAP,
                     };
-                    // The tail's rows, under the list's fade.
-                    let tail_h = match tail.is_empty() {
-                        true => 0.0,
-                        false => runs_h(&panel.rows()[tail.clone()]) + ROW_GAP,
+                    // The tail's rows share one line, under the list's fade.
+                    let tail_h = match panel.rows().get(tail.start).filter(|_| !tail.is_empty()) {
+                        None => 0.0,
+                        Some(row) => runs_h(std::slice::from_ref(row)) + ROW_GAP,
                     };
                     let list_h = head_h + runs_h(list) + tail_h + foot_h;
                     // Last frame's height: the footer is laid out after the list.
@@ -191,12 +190,12 @@ pub(in crate::ui) fn add_drawer(
                         });
                     if !tail.is_empty() {
                         list_rows::paint_fade(ui, scroll.inner_rect, Pinned::Below);
-                        add_tail(ui, row_w, tail, panel, commands);
+                        add_action_line(ui, row_w, tail, panel, view, commands, true);
                     }
                     if !foot.is_empty() && panel.rows()[foot.start].rule_above {
                         panel::divider(ui, row_w);
                     }
-                    add_foot(ui, row_w, foot, panel, view, commands);
+                    add_action_line(ui, row_w, foot, panel, view, commands, false);
                     if button_hints {
                         let h = add_footer(ui, width, panel, face);
                         if (h - footer_h).abs() > EPSILON {
@@ -222,10 +221,6 @@ fn add_rows(
     let first = range.start;
     let rows = panel.rows().iter().enumerate();
     for (index, row) in rows.take(range.end).skip(first) {
-        // The section bar's `+` stands for it.
-        if row.entry == Entry::NewSpace {
-            continue;
-        }
         if row.rule_above && index > first {
             panel::divider(ui, width);
         }
@@ -322,8 +317,7 @@ fn add_rows(
     }
 }
 
-/// The drawer's section bar: Quick Access's sections, or Quick Tabs' spaces
-/// and the `+` that makes the next.
+/// The drawer's section bar: Quick Access's sections, or Quick Tabs' spaces.
 fn add_section_bar(
     ui: &mut egui::Ui,
     room: panel::BarRoom,
@@ -337,10 +331,6 @@ fn add_section_bar(
     };
     if let Some(section) = clicked {
         commands.push(AppCommand::Drawer(DrawerAction::Section(section)));
-        // Its section shows nothing more to click.
-        if section == DrawerSection::NewSpace {
-            commands.push(AppCommand::Drawer(DrawerAction::Activate));
-        }
     }
 }
 
@@ -352,7 +342,7 @@ fn add_access_bar(
 ) -> Option<DrawerSection> {
     let access = |section| match section {
         DrawerSection::Access(section) => Some(section),
-        DrawerSection::Space(_) | DrawerSection::NewSpace => None,
+        DrawerSection::Space(_) => None,
     };
     let sections: Vec<AccessSection> = panel.bar().filter_map(access).collect();
     let items: Vec<BarItem> = sections
@@ -380,47 +370,23 @@ fn add_spaces(
         .bar()
         .filter(|section| matches!(section, DrawerSection::Space(_)));
     let shown = match panel.shown_section() {
-        Some(DrawerSection::Space(number)) => SpaceStop::Space(number),
-        _ => SpaceStop::New,
+        Some(DrawerSection::Space(number)) => number,
+        _ => 0,
     };
-    match add_space_bar(ui, room, spaces.count(), shown, style)? {
-        SpaceStop::Space(number) => Some(DrawerSection::Space(number)),
-        SpaceStop::New => Some(DrawerSection::NewSpace),
-    }
+    let clicked = add_space_bar(ui, room, spaces.count(), shown, style)?;
+    Some(DrawerSection::Space(clicked))
 }
 
-/// The tail's rows, each a labelled action pinned under the list.
-fn add_tail(
-    ui: &mut egui::Ui,
-    width: f32,
-    range: std::ops::Range<usize>,
-    panel: &Drawers,
-    commands: &mut Vec<AppCommand>,
-) {
-    let on_plus = panel.shown_section() == Some(DrawerSection::NewSpace);
-    for index in range {
-        let entry = panel.rows()[index].entry;
-        let selected = index == panel.selected();
-        let icon = match entry {
-            Entry::NewTab if on_plus => ActionIcon::Glyph(NEW_SPACE_ICON),
-            _ => ActionIcon::Glyph(glyph(entry)),
-        };
-        let resp = panel::add_action(ui, width, selected, icon, panel.label(index), tone(entry));
-        if resp.clicked() {
-            commands.push(AppCommand::Drawer(DrawerAction::Click(index)));
-        }
-    }
-}
-
-/// The foot's rows side by side, each an action of the whole drawer: its glyph
-/// alone, the footer naming it.
-fn add_foot(
+/// The rows in `range` side by side on one line, each an action: `labelled`
+/// with its name beside its glyph, else its glyph alone, named on hover.
+fn add_action_line(
     ui: &mut egui::Ui,
     width: f32,
     range: std::ops::Range<usize>,
     panel: &Drawers,
     view: &DrawerView,
     commands: &mut Vec<AppCommand>,
+    labelled: bool,
 ) {
     let first = range.start;
     panel::action_bar(ui, width, range.len(), |ui, i, share| {
@@ -435,8 +401,16 @@ fn add_foot(
             true => Tone::Muted,
             false => tone(entry),
         };
-        let resp = panel::add_action(ui, share, selected, icon, "", tone);
-        if resp.on_hover_text(panel.label(index)).clicked() {
+        let label = match labelled {
+            true => panel.label(index),
+            false => "",
+        };
+        let resp = panel::add_action(ui, share, selected, icon, label, tone);
+        let resp = match labelled {
+            true => resp,
+            false => resp.on_hover_text(panel.label(index)),
+        };
+        if resp.clicked() {
             commands.push(AppCommand::Drawer(DrawerAction::Click(index)));
         }
     });
@@ -536,9 +510,9 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) 
     }
     match panel.shown_section() {
         Some(DrawerSection::Access(_)) => hints.push((&keys::SHOULDERS, "section")),
-        // Left/Right cross the foot's line instead.
-        Some(DrawerSection::Space(_) | DrawerSection::NewSpace) => {
-            let caps: &[&str] = match panel.foot().contains(&panel.selected()) {
+        // Left/Right cross the tail's or the foot's line instead.
+        Some(DrawerSection::Space(_)) => {
+            let caps: &[&str] = match panel.on_shared_line() {
                 true => &keys::SHOULDERS,
                 false => &sideways,
             };

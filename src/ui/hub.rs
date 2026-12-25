@@ -25,7 +25,7 @@ use crate::data::clock;
 use crate::data::downloads::{State, format_progress, format_size};
 use crate::data::session::TabInfo;
 use crate::overlay::hub::{Hub, Screen, Section};
-use crate::overlay::space_bar::SpaceStop;
+use crate::overlay::tab_list::{NEW_SPACE, NEW_TAB};
 use egui_phosphor::{bold, fill};
 use egui_sdl2::egui;
 
@@ -50,8 +50,8 @@ fn clear_row(
     }
 }
 
-/// The tabs screen's New tab row, pinned under the tabs at selection `index`:
-/// its glyph and label, which names a new space on the `+`.
+/// The tabs screen's New tab row, pinned under the tabs from selection
+/// `index`: New tab, and New space beside it while there is room.
 fn new_tab_row(
     ui: &mut egui::Ui,
     width: f32,
@@ -59,21 +59,20 @@ fn new_tab_row(
     index: usize,
     commands: &mut Vec<AppCommand>,
 ) {
-    let selected = hub.tabs.selected() == index;
-    let label = match hub.tabs.stop() {
-        SpaceStop::Space(_) => NEW_TAB,
-        SpaceStop::New => NEW_SPACE,
-    };
-    let glyph = match hub.tabs.stop() {
-        SpaceStop::Space(_) => NEW_TAB_ICON,
-        SpaceStop::New => NEW_SPACE_ICON,
-    };
-    let icon = panel::ActionIcon::Glyph(glyph);
-    let resp = panel::add_action(ui, width, selected, icon, label, Tone::Plain);
-    follow_pointer(&resp, &resp, selected, index, commands);
-    if resp.clicked() {
-        commands.push(AppCommand::Hub(HubAction::NewTab));
-    }
+    let actions = [
+        (NEW_TAB_ICON, NEW_TAB, HubAction::NewTab),
+        (NEW_SPACE_ICON, NEW_SPACE, HubAction::NewSpace),
+    ];
+    panel::action_bar(ui, width, hub.tabs.new_row_actions(), |ui, i, share| {
+        let (glyph, label, action) = &actions[i];
+        let selected = hub.tabs.selected() == index + i;
+        let icon = panel::ActionIcon::Glyph(glyph);
+        let resp = panel::add_action(ui, share, selected, icon, label, Tone::Plain);
+        follow_pointer(&resp, &resp, selected, index + i, commands);
+        if resp.clicked() {
+            commands.push(AppCommand::Hub(action.clone()));
+        }
+    });
 }
 
 /// A Hub section's icon, the same as the Quick Access row that opens it.
@@ -109,7 +108,7 @@ fn row_verbs(hub: &Hub, tabs: &[TabInfo]) -> RowVerbs {
                     let y = hub.can_toggle_bookmark(tab).then(|| bookmark(&tab.url));
                     [Some("switch"), Some("close"), y]
                 }
-                None if hub.tabs.stop() == SpaceStop::New => [Some("new space"), None, None],
+                None if hub.tabs.new_space_selected() => [Some("new space"), None, None],
                 None => [Some("new tab"), None, None],
             };
         }
@@ -190,9 +189,9 @@ pub(super) fn add_hub(
                 }
             }
             Screen::Tabs => {
-                let (count, shown) = (hub.tabs.count(), hub.tabs.stop());
-                if let Some(stop) = add_space_bar(ui, room, count, shown, view.space_style) {
-                    commands.push(AppCommand::Hub(HubAction::ShowSpace(stop)));
+                let (count, shown) = (hub.tabs.count(), hub.tabs.shown_number());
+                if let Some(number) = add_space_bar(ui, room, count, shown, view.space_style) {
+                    commands.push(AppCommand::Hub(HubAction::ShowSpace(number)));
                 }
             }
         }
@@ -228,7 +227,7 @@ pub(super) fn add_hub(
                 .filter_map(|(cap, verb)| Some((&cap[..], verb?)))
                 .collect();
             // A grid takes Left/Right across its columns.
-            let sections: &[&str] = match hub.tab_grid() {
+            let sections: &[&str] = match hub.crosses() {
                 true => &keys::SHOULDERS,
                 false => &[sideways.as_str()],
             };
@@ -246,12 +245,6 @@ pub(super) fn add_hub(
         commands.push(AppCommand::Hub(HubAction::Close));
     }
 }
-
-/// The label of the row that opens a new tab.
-const NEW_TAB: &str = "New tab";
-
-/// The label of the row that opens a tab in a new space.
-const NEW_SPACE: &str = "New space";
 
 /// The icon of what opens a new tab.
 pub(super) const NEW_TAB_ICON: &str = bold::PLUS;
