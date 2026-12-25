@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Android Back went to the game in Game Mode, so a phone keyboard without F keys had no way to Quick Access; Back opens it now
 - The toolbar's Quick Tabs or Quick Access button with the other drawer open: with auto-hide on, the drawer opened under the toolbar and stayed there; with it off, the first click only closed the open drawer
+- Link hint frames of links partly scrolled under the toolbar were drawn over the toolbar
 
 ## [0.14.0] - 2026-12-22
 

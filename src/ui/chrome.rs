@@ -177,6 +177,18 @@ impl AppUi {
         !self.toolbar_rect.y_range().contains(pos.y) && !self.is_over_overlay(pos)
     }
 
+    /// The web view's on-screen share that the toolbar leaves uncovered.
+    pub(super) fn page_uncovered(&self, ctx: &egui::Context) -> egui::Rect {
+        let mut area = self.webview_rect.intersect(ctx.content_rect());
+        if self.toolbar_rect.is_positive() {
+            match self.toolbar_position {
+                ToolbarPosition::Top => area.min.y = area.min.y.max(self.toolbar_rect.bottom()),
+                ToolbarPosition::Bottom => area.max.y = area.max.y.min(self.toolbar_rect.top()),
+            }
+        }
+        area
+    }
+
     /// Whether an interactable area covers `pos`. The page's panel sits on the
     /// background layer, which egui registers as a full-screen area every pass.
     fn is_over_overlay(&self, pos: egui::Pos2) -> bool {

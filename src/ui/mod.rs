@@ -1291,7 +1291,8 @@ impl AppUi {
                     // undrawn: a hint would mark whatever took that place.
                     if !self.hints.is_stale() {
                         let codes = self.hints.show_codes.then_some(face);
-                        hints::add_hints(ctx, &self.hints, self.webview_rect, codes);
+                        let uncovered = self.page_uncovered(ctx);
+                        hints::add_hints(ctx, &self.hints, self.webview_rect, uncovered, codes);
                     }
                 } else if let Some(left) =
                     cursor_visible.filter(|_| self.game_cursor || !snapshot.chrome_hidden.game_mode)

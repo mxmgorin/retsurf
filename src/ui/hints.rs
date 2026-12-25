@@ -17,17 +17,21 @@ const CELL_W_WIDE: f32 = 18.0;
 /// Outer-corner rounding of a code's pill row (cells abut with no gap).
 const CELL_RADIUS: u8 = 2;
 
-/// Draw the hint frames, and with `codes` the hint codes in those face labels.
+/// Draw the hint frames, and with `codes` the hint codes in those face labels,
+/// clipped to `uncovered`: the part of `webview` the chrome leaves in sight.
 pub(super) fn add_hints(
     ctx: &egui::Context,
     hints: &Hints,
     webview: egui::Rect,
+    uncovered: egui::Rect,
     codes: Option<FaceLabels>,
 ) {
-    let painter = ctx.layer_painter(egui::LayerId::new(
-        egui::Order::Foreground,
-        egui::Id::new("hints"),
-    ));
+    let painter = ctx
+        .layer_painter(egui::LayerId::new(
+            egui::Order::Foreground,
+            egui::Id::new("hints"),
+        ))
+        .with_clip_rect(uncovered);
     let frame = egui::Color32::from_rgba_unmultiplied(
         palette().accent.r(),
         palette().accent.g(),
@@ -73,25 +77,25 @@ pub(super) fn add_hints(
         // Only the live targets carry a readable code; faded hints drop it.
         // With combos disabled, no codes at all — just the spatial frames.
         if let Some(face) = codes.filter(|_| matched) {
-            draw_code(&painter, rect, webview, hints.code(i), typed.len(), face);
+            draw_code(&painter, rect, uncovered, hints.code(i), typed.len(), face);
         }
     }
 }
 
 /// Draw the hint code as a row of label cells just above the element's top-left
-/// corner, overlapping instead when it sits at the top of the view. `done` is how
-/// many leading cells are already typed (drawn muted).
+/// corner, overlapping instead when it sits at the top of `uncovered`. `done` is
+/// how many leading cells are already typed (drawn muted).
 fn draw_code(
     painter: &egui::Painter,
     rect: egui::Rect,
-    webview: egui::Rect,
+    uncovered: egui::Rect,
     code: &[Label],
     done: usize,
     face: FaceLabels,
 ) {
     let mut x = rect.left();
     // The selected hint's frame is drawn 2px outside the rect; clear it too.
-    let top = (rect.top() - cell_h() - 3.0).max(webview.top());
+    let top = (rect.top() - cell_h() - 3.0).max(uncovered.top());
     let last = code.len().saturating_sub(1);
     for (j, &label) in code.iter().enumerate() {
         let w = cell_width(label);
