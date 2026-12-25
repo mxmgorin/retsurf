@@ -284,8 +284,33 @@ pub(super) fn marked_row(
 
 /// A field's ring while it is typed into.
 const FIELD_STROKE: f32 = 2.0;
+/// A field's ring otherwise.
+const FIELD_LINE: f32 = 1.0;
 /// The caret's width.
 const CARET_W: f32 = 2.0;
+
+/// The box a row that stands for a text field sits in: the field's fill
+/// ringed in the accent while `typed` into, else thinly in the hairline.
+pub(super) fn field_box(rect: egui::Rect, typed: bool) -> egui::Shape {
+    let stroke = match typed {
+        true => typed_ring(),
+        false => egui::Stroke::new(FIELD_LINE, palette().hairline),
+    };
+    let radius = corner(ROW_RADIUS);
+    let fill = palette().field;
+    egui::epaint::RectShape::new(rect, radius, fill, stroke, egui::StrokeKind::Inside).into()
+}
+
+/// A typed field's ring alone, to put over a lit row that stands for a field.
+pub(super) fn field_ring(rect: egui::Rect) -> egui::Shape {
+    let radius = corner(ROW_RADIUS);
+    egui::epaint::RectShape::stroke(rect, radius, typed_ring(), egui::StrokeKind::Inside).into()
+}
+
+/// The ring of a field typed into.
+fn typed_ring() -> egui::Stroke {
+    egui::Stroke::new(FIELD_STROKE, palette().accent)
+}
 
 /// A row being typed into: a ringed field `width` wide, any `icon` in the
 /// rows' icon column, then `text` under the keyboard's `caret` and selection,
@@ -299,16 +324,8 @@ pub(super) fn field_row(
     caret: Option<OskCaret>,
 ) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, ROW_H), egui::Sense::click());
-    let stroke = egui::Stroke::new(FIELD_STROKE, palette().accent);
-    let radius = corner(ROW_RADIUS);
     let painter = ui.painter();
-    painter.rect(
-        rect,
-        radius,
-        palette().field,
-        stroke,
-        egui::StrokeKind::Inside,
-    );
+    painter.add(field_box(rect, true));
     let font = egui::FontId::proportional(text_size(ROW_FONT));
     let pad = ui.spacing().button_padding.x;
     let mut left = rect.left() + pad;

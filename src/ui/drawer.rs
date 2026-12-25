@@ -137,10 +137,10 @@ pub(in crate::ui) fn add_drawer(
                         None => 0.0,
                         Some(row) => ROW_GAP + runs_h(std::slice::from_ref(row)),
                     };
-                    // A rule parts the head from the list under it.
+                    // A row gap's air parts the head from the list under it.
                     let head_h = match head.is_empty() {
                         true => 0.0,
-                        false => runs_h(&panel.rows()[head.clone()]) + ROW_GAP + DIVIDER_H,
+                        false => runs_h(&panel.rows()[head.clone()]) + 2.0 * ROW_GAP,
                     };
                     // The tail's rows, under the list's fade.
                     let tail_h = match tail.is_empty() {
@@ -169,7 +169,7 @@ pub(in crate::ui) fn add_drawer(
                     };
                     if !head.is_empty() {
                         add_rows(ui, row_w, head, panel, view, commands);
-                        panel::divider(ui, row_w);
+                        ui.add_space(ROW_GAP);
                     }
                     let scroll_h = room - (ui.cursor().top() - list_top) - below - tail_h - foot_h;
                     // The area auto-sizes, so the list scrolls only under a set bound.
@@ -277,6 +277,8 @@ fn add_rows(
             rest,
             dot: panel.own(index),
         };
+        // The address reads as a field: boxed at rest, lit as any row and ringed when focused.
+        let field = (address.is_some() && !selected).then(|| ui.painter().add(egui::Shape::Noop));
         let (resp, step) = match selected && panel.stepper(index) {
             true => panel::stepper_row(ui, width, selected, lead, value, tone),
             false => (
@@ -284,6 +286,12 @@ fn add_rows(
                 None,
             ),
         };
+        if let Some(field) = field {
+            ui.painter().set(field, panel::field_box(resp.rect, false));
+        }
+        if address.is_some() && selected {
+            ui.painter().add(panel::field_ring(resp.rect));
+        }
         if let Some(on) = flag {
             panel::paint_switch(ui, resp.rect, on, selected);
             if pending {
