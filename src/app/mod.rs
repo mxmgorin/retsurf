@@ -400,7 +400,7 @@ impl App {
             changed = true;
         }
         if self.ui.hints.take_refresh_due() {
-            self.browser.collect_hints();
+            self.browser.collect_hints(self.config.link_hints.colors);
             changed = true;
         }
         changed

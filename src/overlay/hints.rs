@@ -51,6 +51,15 @@ pub struct Hint {
     /// tab" gesture skip the click and load it directly. `None` for buttons and
     /// other non-link clickables, which fall back to a normal click.
     pub url: Option<String>,
+    /// The colors the page draws it in, when they were asked for and known.
+    pub colors: Option<PageColors>,
+}
+
+/// An element's colors as the page shows them: its text, and the ground under it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PageColors {
+    pub ink: [u8; 3],
+    pub ground: [u8; 3],
 }
 
 impl Hint {
@@ -586,6 +595,7 @@ mod tests {
             w: 0.0,
             h: 0.0,
             url: None,
+            colors: None,
         }
     }
 

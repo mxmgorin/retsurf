@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings > Controls > Keyboard > Auto-show keyboard (`[osk] auto_show`)
 - `PRIVACY.md`: the connections retsurf makes itself and the data it keeps on the device
 - Settings > Interface > Link hints > Targets (`[link_hints] targets`): mark each element with a tint (default), an outline or nothing
+- Settings > Interface > Link hints > Code colors (`[link_hints] colors`): codes in the accent (default) or in each element's own page colors
 
 ### Changed
 

@@ -19,7 +19,7 @@ impl App {
             ScreenInput::Nav(..) => {}
             ScreenInput::Hints => {
                 self.ui.hints_begin_collect();
-                self.browser.collect_hints();
+                self.browser.collect_hints(self.config.link_hints.colors);
             }
             ScreenInput::Shoulder(delta) => self.step_history(delta),
         }

@@ -4,9 +4,9 @@
 //! whose code no longer matches what is typed are hidden, the selected frame
 //! excepted.
 
-use super::theme::{cell, corner, palette, text_size};
-use crate::config::{FaceLabels, HintTargets};
-use crate::overlay::hints::{Hints, Label, Sym};
+use super::theme::{TEXT_CONTRAST, cell, contrast, corner, palette, text_size};
+use crate::config::{FaceLabels, HintColors, HintTargets, LinkHintsConfig};
+use crate::overlay::hints::{Hints, Label, PageColors, Sym};
 use egui_sdl2::egui;
 use std::sync::Arc;
 
@@ -24,6 +24,9 @@ const PILL_RADIUS: u8 = 3;
 const PILL_EDGE: f32 = 1.0;
 /// How far a code's pill hangs out past its target's top-left corner.
 const OVERHANG: egui::Vec2 = egui::vec2(4.0, 6.0);
+/// The share of its color a pill's edge keeps: the accent's on an accent pill,
+/// the ink's on one in page colors.
+const EDGE_SHARE: f32 = 0.3;
 /// The share of its ink a typed symbol keeps.
 const TYPED_INK: f32 = 0.4;
 /// Text size of a code's letters.
@@ -31,15 +34,31 @@ const CODE_SIZE: f32 = 11.0;
 /// Width a D-pad triangle takes in a code, off a cell grid.
 const TRIANGLE_W: f32 = 8.0;
 
-/// Mark the hints' elements as `targets` asks, and with `codes` draw the hint
-/// codes in those face labels, clipped to `uncovered`: the part of `webview`
-/// the chrome leaves in sight.
+/// How hints mark their elements and color their codes.
+#[derive(Clone, Copy)]
+pub(super) struct Look {
+    pub targets: HintTargets,
+    pub colors: HintColors,
+}
+
+impl From<&LinkHintsConfig> for Look {
+    fn from(config: &LinkHintsConfig) -> Self {
+        Self {
+            targets: config.targets,
+            colors: config.colors,
+        }
+    }
+}
+
+/// Mark the hints' elements and color their codes as `look` asks, and with
+/// `codes` draw the codes in those face labels, clipped to `uncovered`: the
+/// part of `webview` the chrome leaves in sight.
 pub(super) fn add_hints(
     ctx: &egui::Context,
     hints: &Hints,
     webview: egui::Rect,
     uncovered: egui::Rect,
-    targets: HintTargets,
+    look: Look,
     codes: Option<FaceLabels>,
 ) {
     let painter = ctx
@@ -65,7 +84,7 @@ pub(super) fn add_hints(
             continue;
         }
 
-        let (bounds, fill, stroke) = match (selected, targets) {
+        let (bounds, fill, stroke) = match (selected, look.targets) {
             (true, _) => (rect.expand(2.0), wash, selected_stroke),
             (false, HintTargets::Wash) => (rect, wash, egui::Stroke::NONE),
             (false, HintTargets::Frame) => (
@@ -79,7 +98,13 @@ pub(super) fn add_hints(
 
         // With combos disabled, no codes at all — just the spatial frames.
         if let Some(face) = codes.filter(|_| matched) {
-            draw_code(&painter, rect, uncovered, hints.code(i), typed.len(), face);
+            let tag = match (look.colors, hint.colors) {
+                (HintColors::Page, Some(colors)) if !selected => TagColors::page(colors),
+                _ => None,
+            };
+            let tag = tag.unwrap_or_else(TagColors::accent);
+            let code = hints.code(i);
+            draw_code(&painter, rect, uncovered, code, typed.len(), face, tag);
         }
     }
 }
@@ -88,6 +113,35 @@ pub(super) fn add_hints(
 fn accent_alpha(alpha: u8) -> egui::Color32 {
     let accent = palette().accent;
     egui::Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), alpha)
+}
+
+/// The colors a code's pill is drawn in.
+#[derive(Clone, Copy)]
+struct TagColors {
+    fill: egui::Color32,
+    ink: egui::Color32,
+    edge: egui::Color32,
+}
+
+impl TagColors {
+    fn accent() -> Self {
+        Self {
+            fill: palette().accent,
+            ink: palette().on_accent,
+            edge: palette().accent.gamma_multiply(EDGE_SHARE),
+        }
+    }
+
+    /// Its element's own colors; `None` where its text reads poorly on its ground.
+    fn page(colors: PageColors) -> Option<Self> {
+        let [ink, fill] =
+            [colors.ink, colors.ground].map(|[r, g, b]| egui::Color32::from_rgb(r, g, b));
+        (contrast(ink, fill) >= TEXT_CONTRAST).then(|| Self {
+            fill,
+            ink,
+            edge: ink.gamma_multiply(EDGE_SHARE),
+        })
+    }
 }
 
 /// One symbol of a code, laid out in its ink.
@@ -134,7 +188,7 @@ impl Glyph {
 
 /// Draw the hint code as one pill hanging over the target's top-left corner,
 /// moved into `uncovered` where it would leave it. `done` is how many leading
-/// symbols are already typed, drawn in faded ink.
+/// symbols are already typed, drawn in faded ink; `tag` colors the pill.
 fn draw_code(
     painter: &egui::Painter,
     target: egui::Rect,
@@ -142,10 +196,11 @@ fn draw_code(
     code: &[Label],
     done: usize,
     face: FaceLabels,
+    tag: TagColors,
 ) {
     let ink = |j: usize| match j < done {
-        true => palette().on_accent.gamma_multiply(TYPED_INK),
-        false => palette().on_accent,
+        true => tag.ink.gamma_multiply(TYPED_INK),
+        false => tag.ink,
     };
     let glyphs: Vec<Glyph> = code
         .iter()
@@ -162,11 +217,11 @@ fn draw_code(
     );
 
     let radius = corner(PILL_RADIUS);
-    painter.rect_filled(pill, radius, palette().accent);
+    painter.rect_filled(pill, radius, tag.fill);
     painter.rect_stroke(
         pill,
         radius,
-        egui::Stroke::new(PILL_EDGE, palette().brand.far_wave),
+        egui::Stroke::new(PILL_EDGE, tag.edge),
         egui::StrokeKind::Outside,
     );
 

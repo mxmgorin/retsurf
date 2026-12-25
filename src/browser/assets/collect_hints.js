@@ -1,6 +1,7 @@
-(function () {
+(function (PAGE_COLORS) {
     const out = [];
     const vw = window.innerWidth, vh = window.innerHeight;
+    const MAX_HINTS = 150, ENTRIES = 7;
     // A hit test walks the whole page, so a few probes find the fixed and sticky
     // boxes floating over it, and one more per pair of layers tells which is on top.
     const position = new Map();
@@ -41,12 +42,50 @@
             return onTop.get(key);
         });
     };
+
+    // With PAGE_COLORS, each hint also carries the colors its element is drawn
+    // in, as 0xRRGGBB (-1 unknown): its text, and the ground under it.
+    const root = document.documentElement;
+    // Forced dark paints its own root and inverts the rest: colors are read off
+    // the light page, then turned as the filter turns them.
+    const inverted = PAGE_COLORS && window.getComputedStyle(root).filter.includes('invert');
+    // The Filter Effects spec's luminance weights.
+    const LUMA = [0.213, 0.715, 0.072];
+    const WHITE = [255, 255, 255];
+    // A computed `rgb()`/`rgba()` color; null for any other color space.
+    const parse = (css) => {
+        if (!css.startsWith('rgb')) return null;
+        const v = css.match(/[\d.]+/g).map(Number);
+        return { rgb: v.slice(0, 3), a: v.length > 3 ? v[3] : 1 };
+    };
+    // `top` laid over the opaque `under`; null when either is unknown.
+    const over = (top, under) =>
+        top && under && top.rgb.map((c, k) => c * top.a + under[k] * (1 - top.a));
+    const grounds = new Map();
+    const groundOf = (n) => {
+        if (n === null || (inverted && n === root)) return WHITE;
+        if (!grounds.has(n)) {
+            const bg = parse(window.getComputedStyle(n).backgroundColor);
+            grounds.set(n, bg && bg.a >= 1 ? bg.rgb : over(bg, groundOf(n.parentElement)));
+        }
+        return grounds.get(n);
+    };
+    // A color as the page shows it: `invert(1) hue-rotate(180deg)` under forced
+    // dark, where the half turn mirrors a color through its luma exactly.
+    const shown = (rgb) => {
+        if (!inverted) return rgb;
+        const flipped = rgb.map((c) => 255 - c);
+        const luma = flipped.reduce((sum, c, k) => sum + c * LUMA[k], 0);
+        return flipped.map((c) => Math.min(255, Math.max(0, 2 * luma - c)));
+    };
+    const hex = (rgb) => shown(rgb).reduce((n, c) => n * 256 + Math.round(c), 0);
+
     const els = document.querySelectorAll(
         'a[href], button, input:not([type="hidden"]), select, textarea, summary, ' +
         '[onclick], [role="button"], [role="link"], [role="tab"], [contenteditable="true"]'
     );
     for (const el of els) {
-        if (out.length >= 750) break; // 150 hints (5 entries each)
+        if (out.length >= MAX_HINTS * ENTRIES) break;
         const r = el.getBoundingClientRect();
         if (r.width < 2 || r.height < 2) continue;
         if (r.bottom < 0 || r.right < 0 || r.top > vh || r.left > vw) continue;
@@ -58,7 +97,12 @@
         // so "open in new tab" skips javascript:/mailto:/fragment links (those
         // fall back to a normal click). '' marks a non-link clickable.
         const href = (el.tagName === 'A' && /^https?:/i.test(el.href)) ? el.href : '';
-        out.push(r.left, r.top, r.width, r.height, href);
+        let ink = null, ground = null;
+        if (PAGE_COLORS) {
+            ground = groundOf(el);
+            ink = over(parse(s.color), ground);
+        }
+        out.push(r.left, r.top, r.width, r.height, href, ink ? hex(ink) : -1, ink ? hex(ground) : -1);
     }
     return out;
-})()
+})

@@ -11,12 +11,13 @@ mod palette;
 mod style;
 mod visuals;
 
+pub use color::contrast;
 pub use file::{
     DEFAULT, DEFAULT_SCHEME, check, exists, first_scheme, has_scheme, label, list, scheme_label,
     schemes,
 };
 pub use fonts::{ICON_SIZE, brand_icons, icon, icon_fill};
-pub use palette::Palette;
+pub use palette::{Palette, TEXT_CONTRAST};
 pub use style::{
     Cursor, Font, Frames, Icons, Logo, PageIconStyle, Selection, Shadows, Style, Switch, VGA_CELL,
 };

@@ -59,7 +59,7 @@ pub use interface::{
     CornerMode, CursorMode, DrawerOpacity, InterfaceConfig, PageIconMode, SelectionMode,
     SpaceStyle, TabLayout, ToolbarPosition,
 };
-pub use link_hints::{HintTargets, LinkHintsConfig};
+pub use link_hints::{HintColors, HintTargets, LinkHintsConfig};
 pub use osk::{OskConfig, OskStyle};
 pub use paths::{cache_dir, data_dir, device_scale, servo_data_dir};
 pub use performance::{MemoryProfile, PerformanceConfig, TabCap};

@@ -235,7 +235,7 @@ struct Role {
 }
 
 /// WCAG 2's contrast for body text.
-const TEXT_CONTRAST: f32 = 4.5;
+pub const TEXT_CONTRAST: f32 = 4.5;
 /// WCAG 2's contrast for large text and controls.
 const CONTROL_CONTRAST: f32 = 3.0;
 

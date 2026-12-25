@@ -48,8 +48,8 @@ use crate::{
     app::command::AppCommand,
     browser::{AppBrowser, Favicon, effective_user_agent},
     config::{
-        AppConfig, Brand, FaceLabels, HintTargets, HomeConfig, HomeSearch, InterfaceConfig,
-        LinkHintsConfig, MemoryUse, PadLayout, SpaceStyle, TabLayout, ToolbarPosition,
+        AppConfig, Brand, FaceLabels, HomeConfig, HomeSearch, InterfaceConfig, LinkHintsConfig,
+        MemoryUse, PadLayout, SpaceStyle, TabLayout, ToolbarPosition,
     },
     data::bookmarks::{self, Filter, Launch},
     data::session::TabInfo,
@@ -418,8 +418,8 @@ pub struct AppUi {
     theme_problems: Vec<String>,
     /// Link-hint navigation state; the rects come from the browser.
     pub hints: Hints,
-    /// `[link_hints] targets`.
-    hint_targets: HintTargets,
+    /// `[link_hints] targets` and `colors`.
+    hint_look: hints::Look,
     /// Modal page prompts: queued `<select>` pickers and JS dialogs.
     pub prompt: Prompt,
     /// The confirmation popup's question, while one is up.
@@ -519,7 +519,7 @@ impl AppUi {
             banner: home::banner(),
             about_icon: settings::about_icon(),
             hints: Hints::new(link_hints.codes),
-            hint_targets: link_hints.targets,
+            hint_look: link_hints.into(),
             prompt: Prompt::new(),
             confirm: Confirm::default(),
             edge_scroll: (0, 0),
@@ -835,7 +835,7 @@ impl AppUi {
     /// `[link_hints]`, applied live.
     pub fn set_link_hints(&mut self, link_hints: &LinkHintsConfig) {
         self.hints.show_codes = link_hints.codes;
-        self.hint_targets = link_hints.targets;
+        self.hint_look = link_hints.into();
     }
 
     /// `[interface] tab_layout`, applied live.
@@ -1302,8 +1302,8 @@ impl AppUi {
                     if !self.hints.is_stale() {
                         let codes = self.hints.show_codes.then_some(face);
                         let uncovered = self.page_uncovered(ctx);
-                        let (page, targets) = (self.webview_rect, self.hint_targets);
-                        hints::add_hints(ctx, &self.hints, page, uncovered, targets, codes);
+                        let (page, look) = (self.webview_rect, self.hint_look);
+                        hints::add_hints(ctx, &self.hints, page, uncovered, look, codes);
                     }
                 } else if let Some(left) =
                     cursor_visible.filter(|_| self.game_cursor || !snapshot.chrome_hidden.game_mode)
