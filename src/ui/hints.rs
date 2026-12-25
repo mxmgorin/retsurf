@@ -5,11 +5,15 @@
 //! excepted.
 
 use super::theme::{cell, corner, palette, text_size};
-use crate::config::FaceLabels;
+use crate::config::{FaceLabels, HintTargets};
 use crate::overlay::hints::{Hints, Label, Sym};
 use egui_sdl2::egui;
 use std::sync::Arc;
 
+/// The accent's alpha in the tint over a hint's element, selected or not.
+const WASH_ALPHA: u8 = 50;
+/// The accent's alpha in the outline around an unselected hint's element.
+const FRAME_ALPHA: u8 = 110;
 /// A code pill's height off a cell grid (logical px).
 const PILL_H: f32 = 15.0;
 /// Space between a pill's ends and its symbols, off a cell grid.
@@ -27,13 +31,15 @@ const CODE_SIZE: f32 = 11.0;
 /// Width a D-pad triangle takes in a code, off a cell grid.
 const TRIANGLE_W: f32 = 8.0;
 
-/// Draw the hint frames, and with `codes` the hint codes in those face labels,
-/// clipped to `uncovered`: the part of `webview` the chrome leaves in sight.
+/// Mark the hints' elements as `targets` asks, and with `codes` draw the hint
+/// codes in those face labels, clipped to `uncovered`: the part of `webview`
+/// the chrome leaves in sight.
 pub(super) fn add_hints(
     ctx: &egui::Context,
     hints: &Hints,
     webview: egui::Rect,
     uncovered: egui::Rect,
+    targets: HintTargets,
     codes: Option<FaceLabels>,
 ) {
     let painter = ctx
@@ -42,18 +48,9 @@ pub(super) fn add_hints(
             egui::Id::new("hints"),
         ))
         .with_clip_rect(uncovered);
-    let frame = egui::Color32::from_rgba_unmultiplied(
-        palette().accent.r(),
-        palette().accent.g(),
-        palette().accent.b(),
-        110,
-    );
-    let selected_fill = egui::Color32::from_rgba_unmultiplied(
-        palette().accent.r(),
-        palette().accent.g(),
-        palette().accent.b(),
-        45,
-    );
+    let frame = accent_alpha(FRAME_ALPHA);
+    let wash = accent_alpha(WASH_ALPHA);
+    let selected_stroke = egui::Stroke::new(2.0, palette().accent);
     let typed = hints.typed();
 
     for (i, hint) in hints.hints().iter().enumerate() {
@@ -63,29 +60,34 @@ pub(super) fn add_hints(
             egui::vec2(hint.w, hint.h),
         );
         let matched = hints.matches_prefix(i);
-
-        if i == hints.selected() {
-            painter.rect(
-                rect.expand(2.0),
-                corner(3.0),
-                selected_fill,
-                egui::Stroke::new(2.0, palette().accent),
-                egui::StrokeKind::Outside,
-            );
-        } else if matched {
-            painter.rect_stroke(
-                rect,
-                corner(3.0),
-                egui::Stroke::new(1.0, frame),
-                egui::StrokeKind::Outside,
-            );
+        let selected = i == hints.selected();
+        if !matched && !selected {
+            continue;
         }
+
+        let (bounds, fill, stroke) = match (selected, targets) {
+            (true, _) => (rect.expand(2.0), wash, selected_stroke),
+            (false, HintTargets::Wash) => (rect, wash, egui::Stroke::NONE),
+            (false, HintTargets::Frame) => (
+                rect,
+                egui::Color32::TRANSPARENT,
+                egui::Stroke::new(1.0, frame),
+            ),
+            (false, HintTargets::None) => (rect, egui::Color32::TRANSPARENT, egui::Stroke::NONE),
+        };
+        painter.rect(bounds, corner(3.0), fill, stroke, egui::StrokeKind::Outside);
 
         // With combos disabled, no codes at all — just the spatial frames.
         if let Some(face) = codes.filter(|_| matched) {
             draw_code(&painter, rect, uncovered, hints.code(i), typed.len(), face);
         }
     }
+}
+
+/// The accent at `alpha`.
+fn accent_alpha(alpha: u8) -> egui::Color32 {
+    let accent = palette().accent;
+    egui::Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), alpha)
 }
 
 /// One symbol of a code, laid out in its ink.

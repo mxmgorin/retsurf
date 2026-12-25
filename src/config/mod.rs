@@ -54,12 +54,12 @@ pub use game_mode::texture_filter::TextureFilter;
 pub use game_mode::texture_limit::TextureLimit;
 pub use game_mode::{GameModeConfig, Scaling};
 pub use history::HistoryConfig;
-pub use link_hints::LinkHintsConfig;
 pub use home::{HomeBookmarksConfig, HomeConfig, HomeLayout, HomeSearch, HomeSize, HomeSort};
 pub use interface::{
     CornerMode, CursorMode, DrawerOpacity, InterfaceConfig, PageIconMode, SelectionMode,
     SpaceStyle, TabLayout, ToolbarPosition,
 };
+pub use link_hints::{HintTargets, LinkHintsConfig};
 pub use osk::{OskConfig, OskStyle};
 pub use paths::{cache_dir, data_dir, device_scale, servo_data_dir};
 pub use performance::{MemoryProfile, PerformanceConfig, TabCap};

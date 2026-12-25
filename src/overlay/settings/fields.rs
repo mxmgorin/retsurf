@@ -8,9 +8,10 @@ use super::SettingsSection;
 use crate::browser::{PageValue, memory};
 use crate::config::{
     AppConfig, Brand, Channel, CornerMode, CursorMode, DrawerOpacity, ExperimentalPreset,
-    HomeLayout, HomeSearch, HomeSize, HomeSort, LogLevel, MemoryProfile, MemoryUse, OskStyle,
-    PadLayout, PageIconMode, PageTheme, Scaling, SelectionMode, ShaderResolution, SpaceStyle,
-    StickRole, TabCap, TabLayout, TextureFilter, TextureLimit, ToolbarPosition, bounds, js_preset,
+    HintTargets, HomeLayout, HomeSearch, HomeSize, HomeSort, LogLevel, MemoryProfile, MemoryUse,
+    OskStyle, PadLayout, PageIconMode, PageTheme, Scaling, SelectionMode, ShaderResolution,
+    SpaceStyle, StickRole, TabCap, TabLayout, TextureFilter, TextureLimit, ToolbarPosition, bounds,
+    js_preset,
 };
 use crate::overlay::confirm::Ask;
 use crate::overlay::drawer::Modes;
@@ -759,6 +760,7 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Interface, "Home",       "Size",                   choice!(home.bookmarks.size: HomeSize), false).quick(Modes::Home),
 
     f(S::Interface, "Link hints", "Codes",                  flag!(link_hints.codes), false),
+    f(S::Interface, "Link hints", "Targets",                choice!(link_hints.targets: HintTargets), false),
 
     // No sub-header: the door belongs to no group.
     f(S::Controls, "",            "Button bindings",        Kind::Door { door: Door::Bindings }, false),

@@ -687,7 +687,7 @@ impl App {
         self.ui.set_game_cursor(self.config.game_mode.view.cursor);
         self.ui
             .set_toolbar_autohide(self.config.interface.toolbar_autohide);
-        self.ui.hints.show_codes = self.config.link_hints.codes;
+        self.ui.set_link_hints(&self.config.link_hints);
         self.ui
             .set_page_icons(self.config.interface.page_icons.shown());
         self.ui.set_button_hints(self.config.interface.button_hints);

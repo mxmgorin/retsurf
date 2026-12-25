@@ -93,6 +93,7 @@ size = "medium"            # tiles and rows: "small", "medium" or "large"
 
 [link_hints]
 codes = true               # link hints show button combos; off = move between them
+targets = "wash"           # what marks each element: "wash" (tint), "frame" (outline) or "none"
 
 [controls]
 deadzone = 0.25            # stick deflection treated as centered
