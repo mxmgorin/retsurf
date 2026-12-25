@@ -279,8 +279,7 @@ fn add_tabs_section(
             let resp = two_line_row(ui, full_w, sel);
             let icon = tab_icon(icons, tab);
             let home = tab.url == HOME_URL;
-            // The active tab's check takes a slot beside the actions, in line with them.
-            let text = actions_start(resp.rect, 2 + usize::from(tab.active));
+            let text = actions_start(resp.rect, 2);
             let slots = RowSlots::of(ui, text, icon.is_some(), !home);
             let painter = ui.painter();
             if let Some(icon) = icon {
@@ -297,13 +296,7 @@ fn add_tabs_section(
                 paint_url(ui, slots.detail, &tab.url, sel);
             }
             if tab.active {
-                let check = theme::icon(bold::CHECK)
-                    .size(text_size(ICON))
-                    .color(theme::ink(sel, palette().accent));
-                ui.put(
-                    action_slot(resp.rect, 2),
-                    egui::Label::new(check).selectable(false),
-                );
+                panel::paint_shown_bar(ui, resp.rect);
             }
             if sel {
                 center_selected(&resp);

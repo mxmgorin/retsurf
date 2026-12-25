@@ -141,6 +141,26 @@ pub(super) fn paint_pending_switch(ui: &egui::Ui, row: egui::Rect, selected: boo
     );
 }
 
+/// The shown tab's bar: its width, and its share of the row's height.
+const SHOWN_BAR_W: f32 = 3.0;
+const SHOWN_BAR_SHARE: f32 = 0.6;
+
+/// Mark `row` as the shown tab: an accent bar in the gutter before it, clear
+/// of the row's own fill. The gutter must fit the bar and a row gap.
+pub(super) fn paint_shown_bar(ui: &egui::Ui, row: egui::Rect) {
+    let center = egui::pos2(row.left() - ROW_GAP - SHOWN_BAR_W / 2.0, row.center().y);
+    let bar = egui::Rect::from_center_size(
+        center,
+        egui::vec2(SHOWN_BAR_W, row.height() * SHOWN_BAR_SHARE),
+    );
+    // A list clips to its rows' width.
+    let clip = ui.clip_rect().with_min_x(bar.left());
+    let radius = corner(SHOWN_BAR_W / 2.0);
+    ui.painter()
+        .with_clip_rect(clip)
+        .rect_filled(bar, radius, palette().accent);
+}
+
 /// The width [`paint_switch`] takes at a row's trailing edge.
 pub(super) fn switch_width(ui: &egui::Ui) -> f32 {
     let Switch::Marks { on, off } = &style().switch else {

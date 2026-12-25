@@ -252,7 +252,6 @@ fn add_rows(
                     Entry::Tab(index) if panel.held().is_some_and(|held| held.tab == index) => {
                         Some(bold::HAND_GRABBING)
                     }
-                    Entry::Tab(index) if panel.space_tab() == Some(index) => Some(bold::CHECK),
                     _ => pending.then_some(panel::PENDING_ICON),
                 },
                 room: match entry {
@@ -291,6 +290,9 @@ fn add_rows(
         }
         if address.is_some() && selected {
             ui.painter().add(panel::field_ring(resp.rect));
+        }
+        if matches!(entry, Entry::Tab(tab) if panel.space_tab() == Some(tab)) {
+            panel::paint_shown_bar(ui, resp.rect);
         }
         if let Some(on) = flag {
             panel::paint_switch(ui, resp.rect, on, selected);
