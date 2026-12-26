@@ -113,7 +113,7 @@ impl App {
     /// Home and a placeholder hold no page to unload.
     fn unload_shown_for_memory(&mut self, reason: UnloadReason) {
         let index = self.browser.active_tab();
-        let Some(tab) = self.browser.tabs().into_iter().nth(index) else {
+        let Some(tab) = self.browser.tab_info(index) else {
             return;
         };
         if tab.url == HOME_URL || tab.unloaded.is_some() {

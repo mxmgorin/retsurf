@@ -33,32 +33,16 @@ impl AppBrowser {
 
     /// A snapshot of the open tabs for the tab lists.
     pub fn tabs(&self) -> Vec<TabInfo> {
-        let active = self.inner.active.get();
-        let numbers = space_numbers(&self.inner.spaces());
-        let stamps: Vec<u64> = (self.inner.tabs.borrow().iter())
-            .map(|tab| tab.shown.get())
-            .collect();
-        let current = |i: usize| {
-            let space = (0..numbers.len()).filter(|&at| numbers[at] == numbers[i]);
-            space.max_by_key(|&at| (stamps[at], at)) == Some(i)
-        };
-        self.inner
-            .tabs
-            .borrow()
-            .iter()
-            .enumerate()
-            .map(|(i, tab)| TabInfo {
-                title: tab.title(),
-                url: tab.state.shown_url().to_string(),
-                unloaded: tab.state.unloaded.clone(),
-                active: i == active,
-                launched: tab.state.launched.is_some(),
-                space: numbers[i],
-                current: current(i),
-                favicon: tab.favicon.clone(),
-                thumbnail: tab.thumbnail.clone(),
-            })
-            .collect()
+        let tabs = self.inner.tabs.borrow();
+        let standing = Standing::of(&tabs, self.inner.active.get());
+        (0..tabs.len()).map(|i| standing.info(&tabs, i)).collect()
+    }
+
+    /// [`Self::tabs`] for the tab at `index` alone; `None` with no such tab.
+    pub fn tab_info(&self, index: usize) -> Option<TabInfo> {
+        let tabs = self.inner.tabs.borrow();
+        let standing = Standing::of(&tabs, self.inner.active.get());
+        (index < tabs.len()).then(|| standing.info(&tabs, index))
     }
 
     /// Build a webview loading `url` (with the shared per-webview setup), or
@@ -571,6 +555,47 @@ impl super::AppBrowserInner {
             drop(tabs);
             log::info!("loaded tab limit {limit}: unloading tab {victim}");
             self.unload_hidden(victim, &page);
+        }
+    }
+}
+
+/// Where the open tabs stand among each other: which is shown, each one's
+/// space by number, and when each was last shown or opened.
+struct Standing {
+    active: usize,
+    numbers: Vec<usize>,
+    stamps: Vec<u64>,
+}
+
+impl Standing {
+    fn of(tabs: &[Tab], active: usize) -> Self {
+        let spaces: Vec<SpaceId> = tabs.iter().map(|tab| tab.space).collect();
+        Self {
+            active,
+            numbers: space_numbers(&spaces),
+            stamps: tabs.iter().map(|tab| tab.shown.get()).collect(),
+        }
+    }
+
+    /// Whether tab `i`'s space shows it: the tab shown or opened there last.
+    fn current(&self, i: usize) -> bool {
+        let space = (0..self.numbers.len()).filter(|&at| self.numbers[at] == self.numbers[i]);
+        space.max_by_key(|&at| (self.stamps[at], at)) == Some(i)
+    }
+
+    /// The snapshot of the tab at `i` of `tabs`.
+    fn info(&self, tabs: &[Tab], i: usize) -> TabInfo {
+        let tab = &tabs[i];
+        TabInfo {
+            title: tab.title(),
+            url: tab.state.shown_url().to_string(),
+            unloaded: tab.state.unloaded.clone(),
+            active: i == self.active,
+            launched: tab.state.launched.is_some(),
+            space: self.numbers[i],
+            current: self.current(i),
+            favicon: tab.favicon.clone(),
+            thumbnail: tab.thumbnail.clone(),
         }
     }
 }

@@ -430,7 +430,7 @@ impl App {
             Screen::Tabs => {
                 let tab = self
                     .selected_tab_index()
-                    .and_then(|index| self.browser.tabs().into_iter().nth(index));
+                    .and_then(|index| self.browser.tab_info(index));
                 if let Some(tab) = tab.filter(|tab| self.ui.hub.can_toggle_bookmark(tab)) {
                     self.toggle_bookmark(&tab.url);
                 }
