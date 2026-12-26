@@ -1,5 +1,4 @@
 use std::io::{self, Seek};
-use std::ops::ControlFlow;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -198,8 +197,7 @@ fn run_pipeline(
 ) -> Result<(), String> {
     let (mut pipeline, title) = Pipeline::open(shared, seekable, video_renderer)?;
     pipeline.announce(title);
-    pipeline.run();
-    Ok(())
+    pipeline.run()
 }
 
 /// One player's demuxer and decoders, driven by its decoder thread.
@@ -427,14 +425,14 @@ impl Pipeline {
         false
     }
 
-    /// Reads the next packet; returns `Continue(None)` when none is ready, possibly because the
-    /// state changed, and `Break` when playback must stop.
-    fn read_packet(&mut self) -> ControlFlow<(), Option<Packet>> {
+    /// Reads the next packet; returns `None` when none is ready, possibly because the state
+    /// changed, or the demux error.
+    fn read_packet(&mut self) -> Result<Option<Packet>, String> {
         match self.reader.next_packet() {
-            Ok(Some(packet)) => ControlFlow::Continue(Some(packet)),
+            Ok(Some(packet)) => Ok(Some(packet)),
             Ok(None) => {
                 self.at_eof = true;
-                ControlFlow::Continue(None)
+                Ok(None)
             }
             Err(SymphoniaError::IoError(e)) if e.kind() == io::ErrorKind::UnexpectedEof => {
                 // Also how a read aborted by quit or a pending seek surfaces;
@@ -442,22 +440,15 @@ impl Pipeline {
                 if !self.shared.quit.load(Ordering::SeqCst) && !self.shared.seek_pending() {
                     self.at_eof = true;
                 }
-                ControlFlow::Continue(None)
+                Ok(None)
             }
-            Err(e) => {
-                if self.shared.quit.load(Ordering::SeqCst) {
-                    return ControlFlow::Break(());
-                }
-                self.shared
-                    .events
-                    .send(PlayerEvent::Error(format!("demux failed: {e}")));
-                ControlFlow::Break(())
-            }
+            Err(e) => Err(format!("demux failed: {e}")),
         }
     }
 
-    /// Plays until quit or a fatal error: seeks, output, end of stream, demux and audio decode.
-    fn run(&mut self) {
+    /// Plays until quit: seeks, output, end of stream, demux and audio decode; returns the error
+    /// that ends playback early.
+    fn run(&mut self) -> Result<(), String> {
         loop {
             if self.shared.quit.load(Ordering::SeqCst) {
                 break;
@@ -478,10 +469,8 @@ impl Pipeline {
                 continue;
             }
 
-            let packet = match self.read_packet() {
-                ControlFlow::Continue(Some(packet)) => packet,
-                ControlFlow::Continue(None) => continue,
-                ControlFlow::Break(()) => break,
+            let Some(packet) = self.read_packet()? else {
+                continue;
             };
 
             if let Some(v) = self
@@ -492,46 +481,40 @@ impl Pipeline {
                 v.route(&packet, self.audio.is_some());
                 continue;
             }
-            if self.decode_audio(&packet).is_break() {
-                break;
-            }
+            self.decode_audio(&packet)?;
         }
+        Ok(())
     }
 
     /// Decodes an audio packet and queues its samples, trimmed to a pending seek target; returns
-    /// `Break` when playback must stop.
-    fn decode_audio(&mut self, packet: &Packet) -> ControlFlow<()> {
+    /// the decode error.
+    fn decode_audio(&mut self, packet: &Packet) -> Result<(), String> {
         let Some(a) = &mut self.audio else {
-            return ControlFlow::Continue(());
+            return Ok(());
         };
         if packet.track_id != a.track_id {
-            return ControlFlow::Continue(());
+            return Ok(());
         }
 
         let buffer = match a.decoder.decode(packet) {
             Ok(buffer) => buffer,
             Err(e) => match triage_decode(e) {
-                DecodeFailure::Skip => return ControlFlow::Continue(()),
+                DecodeFailure::Skip => return Ok(()),
                 DecodeFailure::Stop => {
                     log::info!("audio: stream parameters changed mid-play; ending");
                     self.at_eof = true;
-                    return ControlFlow::Continue(());
+                    return Ok(());
                 }
-                DecodeFailure::Fatal(e) => {
-                    self.shared
-                        .events
-                        .send(PlayerEvent::Error(format!("decode failed: {e}")));
-                    return ControlFlow::Break(());
-                }
+                DecodeFailure::Fatal(e) => return Err(format!("decode failed: {e}")),
             },
         };
         if buffer.frames() == 0 {
-            return ControlFlow::Continue(());
+            return Ok(());
         }
         if buffer.spec().rate() != a.rate {
             log::info!("audio: sample rate changed mid-play; ending");
             self.at_eof = true;
-            return ControlFlow::Continue(());
+            return Ok(());
         }
 
         let pkt_start = packet_secs(&packet.pts, a.time_base, f64::from(a.rate));
@@ -543,7 +526,7 @@ impl Pipeline {
         if let Some(target) = a.discard_until {
             let pkt_end = pkt_start + frames as f64 / f64::from(a.rate);
             if pkt_end <= target {
-                return ControlFlow::Continue(());
+                return Ok(());
             }
             let skip = (((target - pkt_start) * f64::from(a.rate)).max(0.0) as usize).min(frames);
             samples = &samples[skip * a.channels..];
@@ -553,7 +536,7 @@ impl Pipeline {
         let mut pcm = lock(&self.shared.pcm);
         push_stereo(&mut pcm, samples, a.channels);
         pcm.decoded_secs = pkt_start + frames as f64 / f64::from(a.rate);
-        ControlFlow::Continue(())
+        Ok(())
     }
 }
 
