@@ -8,7 +8,6 @@ use super::{AppBrowserInner, BrowserState, Favicon, Tab, TabMode};
 use crate::event::user::UserEvent;
 use content_security_policy::Destination;
 use servo::WebView;
-use std::cell::{Cell, RefCell};
 use url::Url;
 
 impl AppBrowserInner {
@@ -324,22 +323,12 @@ impl servo::WebViewDelegate for AppBrowserInner {
         if replaces {
             self.tabs.borrow_mut().clear();
         }
-        self.adopt_tab(Tab {
-            webview,
-            state: BrowserState {
-                mode,
-                launched,
-                ..BrowserState::default()
-            },
-            space,
-            page_images: RefCell::default(),
-            favicon: None,
-            shown: Cell::default(),
-            thumbnail: None,
-            painted: Cell::default(),
-            opened_home: false,
-            cleaned: RefCell::default(),
-        });
+        let state = BrowserState {
+            mode,
+            launched,
+            ..BrowserState::default()
+        };
+        self.adopt_tab(Tab::new(Some(webview), state, space));
         self.event_sender.send(UserEvent::BrowserFrameReady);
     }
 

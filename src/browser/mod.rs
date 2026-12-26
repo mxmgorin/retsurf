@@ -225,7 +225,9 @@ impl SpaceId {
 /// that tab. All tabs share the single rendering context; only the active one is
 /// shown (see [`AppBrowser::switch_to`]).
 struct Tab {
-    webview: WebView,
+    /// `None` while unloaded out of view (see [`Unloaded`]); the shown tab
+    /// always has one.
+    webview: Option<WebView>,
     state: BrowserState,
     /// The space it is in; a space's tabs sit side by side.
     space: SpaceId,
@@ -251,19 +253,27 @@ struct Tab {
 }
 
 impl Tab {
-    /// A tab in `space` around a webview that was built already fetching `url`.
-    fn loading(webview: WebView, url: &str, space: SpaceId) -> Self {
+    /// A tab in `space` around `webview` in `state`, never shown yet.
+    fn new(webview: Option<WebView>, state: BrowserState, space: SpaceId) -> Self {
         Self {
             webview,
-            state: BrowserState::loading(),
+            state,
             space,
             page_images: RefCell::default(),
             favicon: None,
             shown: Cell::new(0),
             thumbnail: None,
             painted: Cell::new(false),
-            opened_home: url == pages::home::HOME_URL,
+            opened_home: false,
             cleaned: RefCell::default(),
+        }
+    }
+
+    /// A tab in `space` around a webview that was built already fetching `url`.
+    fn loading(webview: WebView, url: &str, space: SpaceId) -> Self {
+        Self {
+            opened_home: url == pages::home::HOME_URL,
+            ..Self::new(Some(webview), BrowserState::loading(), space)
         }
     }
 
@@ -575,12 +585,10 @@ impl AppBrowserInner {
     /// Show `tab`, put at the end of its space.
     fn adopt_tab(&self, tab: Tab) {
         self.capture_active();
-        if let Some(cur) = self.active_webview() {
-            cur.hide();
-            cur.set_focused(false);
-        }
-        tab.webview.show();
-        tab.webview.set_focused(true);
+        self.hide_active();
+        let webview = tab.webview.as_ref().expect("a tab is adopted built");
+        webview.show();
+        webview.set_focused(true);
         let mut tabs = self.tabs.borrow_mut();
         let spaces: Vec<SpaceId> = tabs.iter().map(|tab| tab.space).collect();
         let at = tab_order::insert_at(&spaces, &tab.space);
@@ -683,12 +691,13 @@ impl AppBrowserInner {
         self.tabs
             .borrow()
             .get(self.active.get())
-            .map(|t| t.webview.clone())
+            .and_then(|t| t.webview.clone())
     }
 
     /// Index of the tab owning `id`, if any.
     fn tab_index(&self, id: servo::WebViewId) -> Option<usize> {
-        self.tabs.borrow().iter().position(|t| t.webview.id() == id)
+        let owns = |t: &Tab| t.webview.as_ref().is_some_and(|w| w.id() == id);
+        self.tabs.borrow().iter().position(owns)
     }
 
     /// Whether another tab fits under `[performance] max_tabs`. Only page-opened

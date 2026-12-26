@@ -157,7 +157,7 @@ impl App {
         let Some(tab) = self.browser.tabs().into_iter().nth(index) else {
             return;
         };
-        if tab.url == HOME_URL || Unloaded::parse(&tab.url).is_some() {
+        if tab.url == HOME_URL || tab.unloaded.is_some() {
             log::warn!("memory guard: tab {index} holds no page to unload; left open");
             return;
         }
@@ -237,6 +237,7 @@ mod tests {
             .map(|url| TabInfo {
                 title: String::new(),
                 url: url.to_string(),
+                unloaded: None,
                 active: false,
                 launched: false,
                 space: 0,

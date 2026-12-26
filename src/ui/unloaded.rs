@@ -123,6 +123,7 @@ fn add_buttons(ui: &mut egui::Ui, selected: Choice, commands: &mut Vec<AppComman
 /// The clause naming why the page went.
 fn cause(reason: UnloadReason) -> &'static str {
     match reason {
+        UnloadReason::Idle => "The tab sat unused while others were open",
         UnloadReason::LowMemory => "The device was almost out of memory",
         UnloadReason::Pressure => "The device ran low on memory and began to slow down",
     }

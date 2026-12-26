@@ -7,6 +7,7 @@
 //! [`RESTORE_SETTLE`] or the app leaves on purpose. A launch that finds the mark
 //! knows the last one died reopening those tabs, and skips them once.
 
+use crate::browser::Unloaded;
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
@@ -23,9 +24,12 @@ const RESTORE_SETTLE: Duration = Duration::from_secs(60);
 pub struct TabInfo {
     /// Page title, falling back to the URL (then "New tab") when unknown.
     pub title: String,
-    /// The tab's current location (the bookmark target for Y on the tabs screen); may
-    /// be empty for a freshly opened tab that hasn't navigated yet.
+    /// The page the tab is on, whether loaded or unloaded (the bookmark target
+    /// for Y on the tabs screen); may be empty for a freshly opened tab that
+    /// hasn't navigated yet.
     pub url: String,
+    /// The page it stands for without holding it, while unloaded.
+    pub unloaded: Option<Unloaded>,
     /// Whether this is the currently shown tab.
     pub active: bool,
     /// Whether it runs a bookmark as an app or a game.
@@ -213,9 +217,11 @@ fn snapshot(tabs: &[TabInfo]) -> Store {
         if tab.active {
             active = urls.len();
         }
-        urls.push(match tab.launched {
-            true => crate::browser::HOME_URL.to_string(),
-            false => tab.url.clone(),
+        // An unloaded tab is saved as its placeholder, not as its page.
+        urls.push(match (tab.launched, &tab.unloaded) {
+            (true, _) => crate::browser::HOME_URL.to_string(),
+            (false, Some(page)) => page.link(),
+            (false, None) => tab.url.clone(),
         });
     }
     // One space needs no record of it.
@@ -239,6 +245,7 @@ mod tests {
         TabInfo {
             title: String::new(),
             url: url.to_string(),
+            unloaded: None,
             active,
             launched: false,
             space: 0,
@@ -292,6 +299,21 @@ mod tests {
         game.launched = true;
         let store = snapshot(&[tab("https://a", false), game]);
         assert_eq!(store.urls, ["https://a", crate::browser::HOME_URL]);
+    }
+
+    /// An unloaded tab is saved as its placeholder, so it comes back as one.
+    #[test]
+    fn snapshot_saves_an_unloaded_tab_as_its_placeholder() {
+        let page = Unloaded {
+            url: "https://a/".to_string(),
+            title: "A".to_string(),
+            reason: crate::browser::UnloadReason::Idle,
+        };
+        let unloaded = TabInfo {
+            unloaded: Some(page.clone()),
+            ..tab("https://a/", false)
+        };
+        assert_eq!(snapshot(&[unloaded]).urls, [page.link()]);
     }
 
     /// Quitting while the active tab is still blank leaves the highlight on the

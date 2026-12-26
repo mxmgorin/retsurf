@@ -67,13 +67,12 @@ impl AppBrowser {
             self.inner.game_scaling_script.replace(Some(user_script));
         }
         let js = script(scaling);
-        for tab in self.inner.tabs.borrow().iter() {
-            tab.webview
-                .evaluate_javascript(js.clone(), |result| match result {
-                    Ok(servo::JSValue::String(status)) => log::debug!("game scaling: {status}"),
-                    Ok(other) => log::warn!("game scaling returned unexpected value: {other:?}"),
-                    Err(e) => log::warn!("game scaling failed: {e:?}"),
-                });
+        for webview in self.inner.tabs.borrow().iter().flat_map(|tab| &tab.webview) {
+            webview.evaluate_javascript(js.clone(), |result| match result {
+                Ok(servo::JSValue::String(status)) => log::debug!("game scaling: {status}"),
+                Ok(other) => log::warn!("game scaling returned unexpected value: {other:?}"),
+                Err(e) => log::warn!("game scaling failed: {e:?}"),
+            });
         }
     }
 

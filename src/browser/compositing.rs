@@ -54,9 +54,8 @@ impl AppBrowser {
         if self.inner.hidpi.replace(scale) == scale {
             return;
         }
-        for tab in self.inner.tabs.borrow().iter() {
-            tab.webview
-                .set_hidpi_scale_factor(euclid::Scale::new(scale));
+        for webview in self.inner.tabs.borrow().iter().flat_map(|tab| &tab.webview) {
+            webview.set_hidpi_scale_factor(euclid::Scale::new(scale));
         }
     }
 

@@ -6,10 +6,11 @@ use super::tab_order::{
     cap_victim, carry_to, focus_after_close, insert_at, nth_space, space_numbers, step_in_space,
     step_space,
 };
-use super::{AppBrowser, MAX_SPACES, SpaceId, Tab, TabMode, Unloaded, pages::home};
+use super::{AppBrowser, MAX_SPACES, SpaceId, Tab, TabMode, UnloadReason, Unloaded, pages::home};
 use crate::config::AppConfig;
 use crate::data::session::{SavedTabs, TabInfo};
 use ::url::Url;
+use servo::WebView;
 
 impl AppBrowser {
     /// Number of open tabs.
@@ -49,16 +50,19 @@ impl AppBrowser {
             .map(|(i, tab)| {
                 let title = match tab.state.page_url == home::HOME_URL {
                     true => home::HOME_TITLE.to_string(),
-                    false => tab
-                        .webview
-                        .page_title()
+                    false => (tab.webview.as_ref())
+                        .and_then(|webview| webview.page_title())
+                        .or_else(|| tab.state.unloaded().map(|page| page.title.clone()))
                         .filter(|t| !t.is_empty())
-                        .or_else(|| Some(tab.state.page_url.clone()).filter(|l| !l.is_empty()))
+                        .or_else(|| {
+                            Some(tab.state.shown_url().to_string()).filter(|l| !l.is_empty())
+                        })
                         .unwrap_or_else(|| "New tab".to_string()),
                 };
                 TabInfo {
                     title,
-                    url: tab.state.page_url.clone(),
+                    url: tab.state.shown_url().to_string(),
+                    unloaded: tab.state.unloaded.clone(),
                     active: i == active,
                     launched: tab.state.launched.is_some(),
                     space: numbers[i],
@@ -91,9 +95,13 @@ impl AppBrowser {
         self.reopen_tab(self.inner.active.get(), url)
     }
 
-    /// Unload the tab at `index` into a placeholder for `page`, out of Game
-    /// Mode; see [`Self::reopen_active`]. `false` when there is no such tab.
+    /// Unload the tab at `index` for `page`, out of Game Mode: the shown tab
+    /// into a placeholder (see [`Self::reopen_active`]), a hidden one into no
+    /// webview at all. `false` when there is no such tab.
     pub fn unload_tab(&self, index: usize, page: &Unloaded) -> bool {
+        if index != self.inner.active.get() {
+            return self.inner.unload_hidden(index, page);
+        }
         if !self.reopen_tab(index, &page.link()) {
             return false;
         }
@@ -107,6 +115,51 @@ impl AppBrowser {
             state.heading = None;
         }
         true
+    }
+
+    /// Give the unloaded tab at `index` a webview before it is shown: its page
+    /// again after an idle unload, else the placeholder whose card says why it
+    /// went. No-op for a tab that has one.
+    fn load_unloaded(&self, index: usize) {
+        let page = match self.inner.tabs.borrow().get(index) {
+            Some(tab) if tab.webview.is_none() => {
+                (tab.state.unloaded.clone()).expect("a tab loses its webview only to an unload")
+            }
+            _ => return,
+        };
+        let page_again = (page.reason == UnloadReason::Idle)
+            .then(|| self.build_tab(&page.url))
+            .flatten();
+        let reloads = page_again.is_some();
+        let webview = page_again.unwrap_or_else(|| {
+            self.build_tab(&page.link())
+                .expect("a placeholder link is a URL")
+        });
+        let now = self.inner.in_force();
+        let mut tabs = self.inner.tabs.borrow_mut();
+        let Some(tab) = tabs.get_mut(index) else {
+            return;
+        };
+        tab.webview = Some(webview);
+        let state = &mut tab.state;
+        state.loading = true;
+        state.loaded = Some(now);
+        if reloads {
+            state.page_url = page.url.clone();
+            state.heading = Some(page.url);
+            state.unloaded = None;
+        }
+    }
+
+    /// Show the tab at `index`, loaded first when it holds no webview, and make
+    /// it the active one.
+    fn show_tab(&self, index: usize) {
+        self.load_unloaded(index);
+        let tabs = self.inner.tabs.borrow();
+        let webview = tabs[index].webview.as_ref().expect("loaded above");
+        webview.show();
+        webview.set_focused(true);
+        self.inner.activate(&tabs, index);
     }
 
     /// Load the page the shown tab's placeholder stands for again, in a fresh
@@ -134,12 +187,14 @@ impl AppBrowser {
             return false;
         };
         if shown {
-            tab.webview.hide();
-            tab.webview.set_focused(false);
+            if let Some(cur) = &tab.webview {
+                cur.hide();
+                cur.set_focused(false);
+            }
             webview.show();
             webview.set_focused(true);
         }
-        let old = std::mem::replace(&mut tab.webview, webview);
+        let old = tab.webview.replace(webview);
         let state = &mut tab.state;
         state.loading = true;
         state.heading = Some(url.to_string());
@@ -313,8 +368,12 @@ impl AppBrowser {
             }
             tabs.push(tab);
         }
-        tabs[shown].webview.show();
-        tabs[shown].webview.set_focused(true);
+        let webview = tabs[shown]
+            .webview
+            .as_ref()
+            .expect("restored tabs are built");
+        webview.show();
+        webview.set_focused(true);
         self.inner.activate(&tabs, shown);
         drop(tabs);
         self.inner.repaint_pending.set(true);
@@ -336,16 +395,8 @@ impl AppBrowser {
             return;
         }
         self.inner.capture_active();
-        let tabs = self.inner.tabs.borrow();
-        if let Some(cur) = tabs.get(active) {
-            cur.webview.hide();
-            cur.webview.set_focused(false);
-        }
-        let target = &tabs[index];
-        target.webview.show();
-        target.webview.set_focused(true);
-        self.inner.activate(&tabs, index);
-        drop(tabs);
+        self.inner.hide_active();
+        self.show_tab(index);
         self.inner.repaint_pending.set(true);
     }
 
@@ -411,7 +462,8 @@ impl AppBrowser {
         let mut tabs = self.inner.tabs.borrow_mut();
         let Some(shown) = tabs
             .get(self.inner.active.get())
-            .map(|tab| tab.webview.id())
+            .and_then(|tab| tab.webview.as_ref())
+            .map(WebView::id)
         else {
             return at;
         };
@@ -419,7 +471,8 @@ impl AppBrowser {
         tab.space = space;
         let index = index.min(tabs.len());
         tabs.insert(index, tab);
-        let active = tabs.iter().position(|tab| tab.webview.id() == shown);
+        let active =
+            (tabs.iter()).position(|tab| tab.webview.as_ref().map(WebView::id) == Some(shown));
         self.inner
             .active
             .set(active.expect("moving a tab closes none"));
@@ -472,14 +525,56 @@ impl AppBrowser {
         } else {
             active
         };
-        self.inner.activate(&tabs, new_active);
-        if was_active {
-            let tab = &tabs[new_active];
-            tab.webview.show();
-            tab.webview.set_focused(true);
-        }
         drop(tabs);
+        match was_active {
+            true => self.show_tab(new_active),
+            false => self.inner.activate(&self.inner.tabs.borrow(), new_active),
+        }
         self.inner.repaint_pending.set(true);
+    }
+}
+
+impl super::AppBrowserInner {
+    /// Hide and unfocus the shown tab's webview, and drop it when it shows a
+    /// placeholder: hidden, it has no page to keep.
+    pub(super) fn hide_active(&self) {
+        let Some(cur) = self.active_webview() else {
+            return;
+        };
+        cur.hide();
+        cur.set_focused(false);
+        drop(cur);
+        let mut tabs = self.tabs.borrow_mut();
+        let old = match tabs.get_mut(self.active.get()) {
+            Some(tab) if tab.state.unloaded.is_some() => tab.webview.take(),
+            _ => None,
+        };
+        drop(tabs);
+        // Dropping the webview closes it in Servo, which may call back in.
+        drop(old);
+    }
+
+    /// [`AppBrowser::unload_tab`] for a hidden tab.
+    fn unload_hidden(&self, index: usize, page: &Unloaded) -> bool {
+        let mut tabs = self.tabs.borrow_mut();
+        let Some(tab) = tabs.get_mut(index) else {
+            return false;
+        };
+        let old = tab.webview.take();
+        tab.page_images.get_mut().clear();
+        tab.cleaned.get_mut().take();
+        let state = &mut tab.state;
+        state.mode = TabMode::Page;
+        state.page_url = page.link();
+        state.unloaded = Some(page.clone());
+        state.heading = None;
+        state.loading = false;
+        state.fullscreen = false;
+        state.reader_checked.clear();
+        drop(tabs);
+        // Dropping the webview closes it in Servo, which may call back in.
+        drop(old);
+        true
     }
 }
 

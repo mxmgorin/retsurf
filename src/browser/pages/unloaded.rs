@@ -2,6 +2,7 @@
 //! served at `retsurf:unloaded`: a blank page under the unloaded page's title,
 //! over which [`crate::ui::unloaded`] draws the card. Its query names the page
 //! and why it went, so a saved session restores the placeholder, not the page.
+//! A hidden unloaded tab holds no page at all; its address is still the link.
 
 use super::escape;
 use ::url::Url;
@@ -16,6 +17,8 @@ const REASON_KEY: &str = "reason";
 /// Why a page was unloaded.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Reason {
+    /// Unloaded out of view, not for want of memory; shown, it loads the page again.
+    Idle,
     /// Free memory ran short.
     LowMemory,
     /// The system stalled while swapping.
@@ -25,13 +28,14 @@ pub enum Reason {
 impl Reason {
     fn as_str(self) -> &'static str {
         match self {
+            Reason::Idle => "idle",
             Reason::LowMemory => "low-memory",
             Reason::Pressure => "pressure",
         }
     }
 
     fn from_str(value: &str) -> Option<Self> {
-        [Reason::LowMemory, Reason::Pressure]
+        [Reason::Idle, Reason::LowMemory, Reason::Pressure]
             .into_iter()
             .find(|reason| reason.as_str() == value)
     }
@@ -113,9 +117,11 @@ mod tests {
 
     #[test]
     fn the_link_carries_the_page() {
-        let page = page();
-        assert!(page.link().starts_with(UNLOADED_URL));
-        assert_eq!(Unloaded::parse(&page.link()), Some(page));
+        for reason in [Reason::Idle, Reason::LowMemory, Reason::Pressure] {
+            let page = Unloaded { reason, ..page() };
+            assert!(page.link().starts_with(UNLOADED_URL));
+            assert_eq!(Unloaded::parse(&page.link()), Some(page));
+        }
     }
 
     #[test]
