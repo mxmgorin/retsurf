@@ -33,6 +33,8 @@ const TYPED_INK: f32 = 0.4;
 const CODE_SIZE: f32 = 11.0;
 /// Width a D-pad triangle takes in a code, off a cell grid.
 const TRIANGLE_W: f32 = 8.0;
+/// Half-extent of a D-pad triangle from its center.
+const TRIANGLE_R: f32 = 3.0;
 
 /// How hints mark their elements and color their codes.
 #[derive(Clone, Copy)]
@@ -257,7 +259,7 @@ fn keep_inside(rect: egui::Rect, area: egui::Rect) -> egui::Rect {
 /// A small filled triangle pointing in the D-pad direction, centered in `cell`.
 fn triangle(painter: &egui::Painter, cell: egui::Rect, sym: Sym, ink: egui::Color32) {
     let c = cell.center();
-    let r = 3.0; // half-extent from the center
+    let r = TRIANGLE_R;
     let pts = match sym {
         Sym::Up => [
             egui::pos2(c.x, c.y - r),

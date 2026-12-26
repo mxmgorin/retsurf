@@ -15,6 +15,12 @@ const REFRESH_DEBOUNCE: Duration = Duration::from_millis(150);
 /// a full screen, so a strip of the old hints stays on-screen for continuity.
 const EDGE_SCROLL_FRACTION: f32 = 0.8;
 
+/// Least distance ahead (logical px) for a hint to count as in the hopped
+/// direction.
+const HOP_MIN_ADVANCE: f32 = 4.0;
+/// Weight of sideways offset against distance ahead in a hop's score.
+const HOP_ASIDE_WEIGHT: f32 = 2.5;
+
 /// What hint mode makes of an [`InputCommand`].
 #[derive(PartialEq, Debug)]
 pub enum Reading {
@@ -449,13 +455,13 @@ impl Hints {
             let v = (c.0 - from.0, c.1 - from.1);
             // Distance along the pressed direction; must actually advance.
             let along = v.0 * d.0 + v.1 * d.1;
-            if along < 4.0 {
+            if along < HOP_MIN_ADVANCE {
                 continue;
             }
             // Penalize sideways offset so a slightly-farther but in-line hint
             // beats a near one off to the side.
             let aside = (v.0 * d.1 - v.1 * d.0).abs();
-            let score = along + 2.5 * aside;
+            let score = along + HOP_ASIDE_WEIGHT * aside;
             if best.is_none_or(|(s, _)| score < s) {
                 best = Some((score, i));
             }
