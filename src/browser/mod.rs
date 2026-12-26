@@ -1046,10 +1046,11 @@ impl AppBrowser {
 
     /// The settings the shown tab's page loaded with another value of than the
     /// one in force.
+    /// None before the first tab: a site's settings are adopted ahead of it.
     pub fn stale_page_values(&self) -> Vec<PageValue> {
-        self.state()
-            .loaded
-            .as_ref()
+        let tabs = self.inner.tabs.borrow();
+        tabs.get(self.inner.active.get())
+            .and_then(|tab| tab.state.loaded.as_ref())
             .map_or_else(Vec::new, |page| page.stale(&self.inner.in_force()))
     }
 

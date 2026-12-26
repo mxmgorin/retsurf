@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The toolbar's Quick Tabs or Quick Access button with the other drawer open: with auto-hide on, the drawer opened under the toolbar and stayed there; with it off, the first click only closed the open drawer
 - Link hint frames of links partly scrolled under the toolbar were drawn over the toolbar
 - Link hints marked links hidden under a sticky header, a banner or a dialog, and picking one clicked what covered it
+- Starting on a bookmark (`--open ID`, `--kiosk --open ID`, or a PATH a bookmark matches) crashed at startup
 
 ## [0.14.0] - 2026-12-22
 
