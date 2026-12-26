@@ -280,67 +280,53 @@ impl AppBrowser {
     }
 
     /// Reopen a saved session (see [`crate::data::session`]): a tab per URL in its
-    /// space, with `active` shown, cut to `loaded_tabs` and past unparseable URLs.
+    /// space, past unparseable URLs, with `active` shown and the rest unloaded.
     /// `false` when nothing was restored. Startup only: it assumes an empty tab list.
     pub fn restore_tabs(&mut self, saved: &SavedTabs) -> bool {
         let urls = saved.urls;
-        let window = session_window(urls.len(), saved.active, self.inner.loaded_tabs.get());
-        if window.len() < urls.len() {
-            log::info!(
-                "session: {} of {} tabs fit the cap",
-                window.len(),
-                urls.len()
-            );
-        }
-        let active = saved.active - window.start;
         // A record that does not cover every tab reads as one space.
         let number = |at: usize| match saved.spaces.len() == urls.len() {
             // Tabs past the last space allowed join it.
             true => saved.spaces[at].min(MAX_SPACES - 1),
             false => 0,
         };
-
-        let mut kept = Vec::with_capacity(window.len());
-        let mut built = Vec::with_capacity(window.len());
-        for (i, url) in urls[window.clone()].iter().enumerate() {
-            match self.build_tab(url) {
-                Some(webview) => {
-                    kept.push(i);
-                    built.push((webview, url, window.start + i));
-                }
-                None => log::warn!("session: dropping unparseable url `{url}`"),
+        let parses = |at: &usize| {
+            let parses = Url::parse(&urls[*at]).is_ok();
+            if !parses {
+                log::warn!("session: dropping unparseable url `{}`", urls[*at]);
             }
-        }
-        if built.is_empty() {
+            parses
+        };
+        let kept: Vec<usize> = (0..urls.len()).filter(parses).collect();
+        if kept.is_empty() {
             return false;
         }
-        let shown = shown_index(&kept, active);
-        log::info!("session: restoring {} tabs, showing {shown}", built.len());
+        let shown = shown_index(&kept, saved.active);
+        log::info!("session: restoring {} tabs, showing {shown}", kept.len());
 
         // A space per run of one number, so a space's tabs sit side by side.
         let mut runs: Option<(usize, SpaceId)> = None;
         let mut tabs = self.inner.tabs.borrow_mut();
-        for (webview, url, at) in built {
+        for &at in &kept {
             let space = match runs {
                 Some((n, space)) if n == number(at) => space,
                 _ => self.inner.new_space(),
             };
             runs = Some((number(at), space));
-            let tab = Tab::loading(webview, url, space);
+            let page = Unloaded::parse(&urls[at]).unwrap_or_else(|| Unloaded {
+                url: urls[at].clone(),
+                title: saved.titles.get(at).cloned().unwrap_or_default(),
+                reason: UnloadReason::Idle,
+            });
+            let tab = Tab::unloaded(page, space);
             // Each space's tab shown last before the one shown now, stamped last.
             if saved.current.contains(&at) {
                 self.inner.stamp(&tab);
             }
             tabs.push(tab);
         }
-        let webview = tabs[shown]
-            .webview
-            .as_ref()
-            .expect("restored tabs are built");
-        webview.show();
-        webview.set_focused(true);
-        self.inner.activate(&tabs, shown);
         drop(tabs);
+        self.show_tab(shown);
         self.inner.repaint_pending.set(true);
         true
     }
@@ -599,16 +585,6 @@ fn shown_index(kept: &[usize], active: usize) -> usize {
     kept.iter().rposition(|&i| i <= active).unwrap_or(0)
 }
 
-/// The stretch of a saved session that fits `cap` (`0` is unlimited): oldest
-/// tabs go first, but the window always covers `active`, so `start <= active`.
-fn session_window(len: usize, active: usize, cap: usize) -> std::ops::Range<usize> {
-    if cap == 0 || len <= cap {
-        return 0..len;
-    }
-    let start = (len - cap).min(active);
-    start..start + cap
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -628,23 +604,5 @@ mod tests {
     fn shown_index_falls_back_when_the_active_tab_is_dropped() {
         assert_eq!(shown_index(&[0, 3], 2), 0);
         assert_eq!(shown_index(&[2, 3], 1), 0);
-    }
-
-    /// A session within the cap (or with no cap at all) restores whole.
-    #[test]
-    fn session_window_keeps_everything_that_fits() {
-        assert_eq!(session_window(3, 1, 8), 0..3);
-        assert_eq!(session_window(3, 1, 3), 0..3);
-        assert_eq!(session_window(50, 49, 0), 0..50);
-    }
-
-    /// Over the cap the oldest tabs go — unless the one in view is among them,
-    /// which pins the window to it.
-    #[test]
-    fn session_window_drops_the_oldest_but_keeps_the_active_tab() {
-        assert_eq!(session_window(10, 9, 4), 6..10);
-        assert_eq!(session_window(10, 6, 4), 6..10);
-        assert_eq!(session_window(10, 2, 4), 2..6);
-        assert_eq!(session_window(10, 0, 1), 0..1);
     }
 }

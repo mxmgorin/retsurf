@@ -57,6 +57,9 @@ struct Store {
     /// Each space's tab shown last, as an index into `urls`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     current: Vec<usize>,
+    /// Each tab's title, for the tabs that come back unloaded.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    titles: Vec<String>,
 }
 
 /// The tabs a session reopens.
@@ -68,6 +71,8 @@ pub struct SavedTabs<'a> {
     pub spaces: &'a [usize],
     /// Each space's tab shown last, as an index into `urls`; empty when unknown.
     pub current: &'a [usize],
+    /// Each tab's title; any may be missing.
+    pub titles: &'a [String],
 }
 
 /// How the saved tabs came back at launch.
@@ -122,6 +127,7 @@ impl Session {
             active: self.saved.active,
             spaces: &self.saved.spaces,
             current: &self.saved.current,
+            titles: &self.saved.titles,
         };
         if restore(&saved) {
             return Reopen::Restored;
@@ -198,6 +204,7 @@ fn snapshot(tabs: &[TabInfo]) -> Store {
     let mut active = 0;
     let mut spaces: Vec<usize> = Vec::with_capacity(tabs.len());
     let mut current = Vec::new();
+    let mut titles = Vec::with_capacity(tabs.len());
     // The kept tabs' spaces, numbered again past any left empty.
     let mut last = None;
     for tab in tabs {
@@ -218,11 +225,13 @@ fn snapshot(tabs: &[TabInfo]) -> Store {
             active = urls.len();
         }
         // An unloaded tab is saved as its placeholder, not as its page.
-        urls.push(match (tab.launched, &tab.unloaded) {
-            (true, _) => crate::browser::HOME_URL.to_string(),
-            (false, Some(page)) => page.link(),
-            (false, None) => tab.url.clone(),
-        });
+        let (url, title) = match (tab.launched, &tab.unloaded) {
+            (true, _) => (crate::browser::HOME_URL.to_string(), String::new()),
+            (false, Some(page)) => (page.link(), tab.title.clone()),
+            (false, None) => (tab.url.clone(), tab.title.clone()),
+        };
+        urls.push(url);
+        titles.push(title);
     }
     // One space needs no record of it.
     if current.len() < 2 {
@@ -234,6 +243,7 @@ fn snapshot(tabs: &[TabInfo]) -> Store {
         active,
         spaces,
         current,
+        titles,
     }
 }
 
@@ -314,6 +324,19 @@ mod tests {
             ..tab("https://a/", false)
         };
         assert_eq!(snapshot(&[unloaded]).urls, [page.link()]);
+    }
+
+    /// Titles go with their tabs; a launched bookmark comes back as Home, untitled.
+    #[test]
+    fn snapshot_records_the_titles() {
+        let mut game = tab("https://game.example/", false);
+        game.launched = true;
+        game.title = "Game".to_string();
+        let titled = TabInfo {
+            title: "A".to_string(),
+            ..tab("https://a", true)
+        };
+        assert_eq!(snapshot(&[titled, game]).titles, ["A", ""]);
     }
 
     /// Quitting while the active tab is still blank leaves the highlight on the

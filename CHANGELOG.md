@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `[controls] hint_codes` moved to `[link_hints] codes` (Settings > Interface > Link hints > Codes)
 - `[performance] max_tabs` is `loaded_tabs` (Settings > System > Performance > Loaded tabs): it limits the loaded tabs, not the open ones, and a page may always open a tab
 - A tab opened in the background loads when first shown
+- Restored tabs load when first shown
 
 ### Removed
 

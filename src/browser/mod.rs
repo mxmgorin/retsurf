@@ -280,7 +280,7 @@ impl Tab {
 
     /// Its title: the page's, else its address, else "New tab".
     fn title(&self) -> String {
-        if self.state.page_url == pages::home::HOME_URL {
+        if self.state.shown_url() == pages::home::HOME_URL {
             return pages::home::HOME_TITLE.to_string();
         }
         (self.webview.as_ref())
