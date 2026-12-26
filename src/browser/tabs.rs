@@ -245,6 +245,24 @@ impl AppBrowser {
         self.inner.tabs.borrow_mut().insert(at, tab);
     }
 
+    /// Whether a hidden tab holds a page that could be unloaded.
+    pub fn hidden_loaded(&self) -> bool {
+        let active = self.inner.active.get();
+        (self.inner.tabs.borrow().iter().enumerate()).any(|(at, tab)| can_unload(at, tab, active))
+    }
+
+    /// Unload every hidden tab holding a page, to load again when shown;
+    /// returns how many.
+    pub fn unload_hidden_tabs(&self) -> usize {
+        let candidates = unloadable(&self.inner.tabs.borrow(), self.inner.active.get());
+        let victims: Vec<usize> = (0..candidates.len()).filter(|&i| candidates[i]).collect();
+        for &victim in &victims {
+            let page = idle_page(&self.inner.tabs.borrow()[victim]);
+            self.inner.unload_hidden(victim, &page);
+        }
+        victims.len()
+    }
+
     /// Adopt an edited `[performance] loaded_tabs`, unloading the hidden tabs
     /// past it.
     pub fn set_loaded_tabs(&self, limit: u32) {
@@ -549,15 +567,20 @@ impl super::AppBrowserInner {
             let Some(victim) = cap_victim(&stamps, &candidates) else {
                 return;
             };
-            let page = Unloaded {
-                url: tabs[victim].state.site_url().to_string(),
-                title: tabs[victim].title(),
-                reason: UnloadReason::Idle,
-            };
+            let page = idle_page(&tabs[victim]);
             drop(tabs);
             log::info!("loaded tab limit {limit}: unloading tab {victim}");
             self.unload_hidden(victim, &page);
         }
+    }
+}
+
+/// What unloading `tab` idle leaves it standing for.
+fn idle_page(tab: &Tab) -> Unloaded {
+    Unloaded {
+        url: tab.state.site_url().to_string(),
+        title: tab.title(),
+        reason: UnloadReason::Idle,
     }
 }
 

@@ -131,7 +131,7 @@ memory_profile = "auto"
 loaded_tabs = "auto"
 cpu_boost_on_load = false  # full CPU speed while a page loads (needs root)
 swap_tuning = false        # zram + swap sysctls on boards up to 1.5 GB (Linux, root); restart
-memory_guard = true        # unload the heaviest tab when the system runs out of memory (Linux)
+memory_guard = true        # unload hidden tabs, then the shown one, when the system runs out of memory (Linux)
 memory_guard_floor_mb = 0  # free RAM + swap that trips it, 0 = a fifth of RAM (max 512); restart
 memory_guard_pressure = 10 # PSI % that trips it while swapping, 0 = off; restart
 layout_threads = 0         # 0 = the memory profile's choice

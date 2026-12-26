@@ -75,7 +75,7 @@ pub struct App {
     /// Hands the allocator's free memory back once a closed or replaced
     /// document has gone away.
     heap_trim: heap::TrimTimer,
-    /// Closes the heaviest tab when memory runs out (`[performance] memory_guard`).
+    /// Unloads tabs when memory runs out (`[performance] memory_guard`).
     memory_guard: memory_guard::Guard,
     /// The `[debug]` instruments; inert unless one is on.
     diag: Diagnostics,

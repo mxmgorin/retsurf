@@ -40,7 +40,7 @@ mod update_notice;
 pub use self::brand::splash::add_splash;
 pub use self::game::mode::game_mode_hint;
 pub use self::home::TAG_ICON;
-pub use self::labels::{bookmark_label, site_label};
+pub use self::labels::bookmark_label;
 pub use self::overlays::Focus;
 pub use self::toast::{NOTICE, Toast};
 
