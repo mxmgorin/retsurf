@@ -5,7 +5,6 @@
 
 use super::AppUi;
 use super::theme::{ROW_FONT, corner, palette, text_size};
-use crate::browser::BrowserToast;
 use crate::config::ToolbarPosition;
 use egui_phosphor::bold;
 use egui_sdl2::egui;
@@ -173,16 +172,4 @@ fn add_pill(ui: &mut egui::Ui, toast: &Toast, content: f32) {
                 }
             });
         });
-}
-
-/// How a [`BrowserToast`] reads on screen.
-pub fn browser_toast(toast: BrowserToast) -> Toast {
-    Toast::warn(match toast {
-        BrowserToast::UnusedTabClosed { cap } => {
-            format!("Tab limit ({cap}): closed the tab used longest ago")
-        }
-        BrowserToast::PopupRefused { cap } => {
-            format!("Tab limit ({cap}): the page could not open a tab")
-        }
-    })
 }

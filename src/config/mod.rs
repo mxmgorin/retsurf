@@ -171,8 +171,8 @@ impl AppConfig {
 
         fix_u32("display.width", &mut self.display.width, b::WIDTH);
         fix_u32("display.height", &mut self.display.height, b::HEIGHT);
-        if let TabCap::Count(count) = &mut self.performance.max_tabs {
-            fix_u32("performance.max_tabs", count, b::MAX_TABS);
+        if let TabCap::Count(count) = &mut self.performance.loaded_tabs {
+            fix_u32("performance.loaded_tabs", count, b::LOADED_TABS);
         }
         fix_u32(
             "performance.max_fps",

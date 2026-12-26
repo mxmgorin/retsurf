@@ -1,5 +1,5 @@
 //! Memory profiles: each [`MemoryProfile`] tier is a set of Servo prefs and an
-//! open-tab cap for a class of hardware, lower tiers trading speed for memory;
+//! loaded-tab cap for a class of hardware, lower tiers trading speed for memory;
 //! `Auto` resolves to a tier by build target and RAM.
 //!
 //! Thread counts are baselines, clamped to the cores and overridden by
@@ -36,16 +36,16 @@ pub fn preferences(profile: MemoryProfile) -> Preferences {
     }
 }
 
-/// The open-tab ceiling `config` sets, `0` unlimited: a `[performance] max_tabs`
-/// count, or under `auto` what the memory profile affords.
+/// The loaded-tab ceiling `config` sets, `0` unlimited: a `[performance]
+/// loaded_tabs` count, or under `auto` what the memory profile affords.
 pub fn tab_cap(config: &AppConfig) -> u32 {
-    match config.performance.max_tabs {
+    match config.performance.loaded_tabs {
         TabCap::Count(count) => count,
         TabCap::Auto => tier_tabs(resolve(config.performance.memory_profile)),
     }
 }
 
-/// The tabs a tier holds at once, `0` unlimited.
+/// The tabs a tier keeps loaded at once, `0` unlimited.
 fn tier_tabs(profile: MemoryProfile) -> u32 {
     match profile {
         MemoryProfile::Micro => 1,

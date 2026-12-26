@@ -37,7 +37,7 @@ Kinds of things, written in lowercase.
 | **prompt** | A page's own dialog or picker, shown over the page |
 | **toast** | A short message that fades on its own |
 | **update notice** | The card that offers a newer release |
-| **unloaded tab** | A tab whose page the memory guard unloaded to free memory; a card stands in its place |
+| **unloaded tab** | A tab kept in the list without its page in memory |
 | **cursor** | The pointer a pad moves over the page |
 | **link hints** | Marks over the page's clickable elements, to click one without the cursor |
 | **hint code** | The letters or buttons on a link hint, typed to click it |

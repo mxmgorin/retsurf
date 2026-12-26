@@ -82,15 +82,6 @@ const FOCUS_IN_VIEW_JS: &str = include_str!("assets/focus_in_view.js");
 /// Caps WebGL's texture units; `WEBGL_TEXTURE_UNITS` is the cap.
 const WEBGL_TEXTURE_UNITS_JS: &str = include_str!("assets/webgl_texture_units.js");
 
-/// Something the browser did on its own that the user should hear about.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BrowserToast {
-    /// Opening a tab past the cap closed the one used longest ago, not in view.
-    UnusedTabClosed { cap: usize },
-    /// A page asked for a new tab at the cap and was refused.
-    PopupRefused { cap: usize },
-}
-
 pub struct AppBrowser {
     inner: Rc<AppBrowserInner>,
     /// The memory profile's JS engine values, under every preset.
@@ -277,6 +268,29 @@ impl Tab {
         }
     }
 
+    /// A tab in `space` holding no page, which loads `page` when shown.
+    fn unloaded(page: Unloaded, space: SpaceId) -> Self {
+        let state = BrowserState {
+            page_url: page.link(),
+            unloaded: Some(page),
+            ..BrowserState::default()
+        };
+        Self::new(None, state, space)
+    }
+
+    /// Its title: the page's, else its address, else "New tab".
+    fn title(&self) -> String {
+        if self.state.page_url == pages::home::HOME_URL {
+            return pages::home::HOME_TITLE.to_string();
+        }
+        (self.webview.as_ref())
+            .and_then(|webview| webview.page_title())
+            .or_else(|| self.state.unloaded().map(|page| page.title.clone()))
+            .filter(|t| !t.is_empty())
+            .or_else(|| Some(self.state.shown_url().to_string()).filter(|l| !l.is_empty()))
+            .unwrap_or_else(|| "New tab".to_string())
+    }
+
     /// Whether it shows Home: loaded there, or opened at it with no
     /// URL committed yet.
     fn on_home(&self) -> bool {
@@ -310,7 +324,6 @@ struct AppBrowserInner {
     /// Page icons that arrived since the last drain, with the URL of the page
     /// that named them.
     new_icons: FrameQueue<(String, Favicon)>,
-    toasts: FrameQueue<BrowserToast>,
     /// Download navigations denied by [`delegate`], drained once per frame.
     download_requests: FrameQueue<DownloadRequest>,
     /// Webviews whose page signalled a captured blob download (see
@@ -365,9 +378,9 @@ struct AppBrowserInner {
     /// Device pixel ratio in force — the UI scale, so a CSS pixel and a chrome
     /// point are the same size. A `Cell`: the scale follows the window.
     hidpi: Cell<f32>,
-    /// `[performance] max_tabs` (`0` unlimited); a `Cell` so a settings save can
-    /// change it live.
-    max_tabs: Cell<usize>,
+    /// `[performance] loaded_tabs` (`0` unlimited); a `Cell` so a settings save
+    /// can change it live.
+    loaded_tabs: Cell<usize>,
     /// `[browser] page_theme`. Behind a `Cell` so a settings save can retheme
     /// the open tabs and still be inherited by tabs opened later.
     page_theme: Cell<PageTheme>,
@@ -480,7 +493,6 @@ impl AppBrowserInner {
             visited: FrameQueue::silent(event_sender.clone()),
             titled: FrameQueue::silent(event_sender.clone()),
             new_icons: FrameQueue::silent(event_sender.clone()),
-            toasts: FrameQueue::new(UserEvent::BrowserFrameReady, event_sender.clone()),
             download_requests: FrameQueue::new(UserEvent::DownloadUpdate, event_sender.clone()),
             blob_pings: FrameQueue::new(UserEvent::DownloadUpdate, event_sender.clone()),
             blob_downloads: FrameQueue::new(UserEvent::DownloadUpdate, event_sender.clone()),
@@ -505,7 +517,7 @@ impl AppBrowserInner {
             user_content,
             default_zoom,
             hidpi: Cell::new(crate::config::device_scale().unwrap_or(1.0)),
-            max_tabs: Cell::new(memory::tab_cap(config) as usize),
+            loaded_tabs: Cell::new(memory::tab_cap(config) as usize),
             page_theme: Cell::new(browser.page_theme),
             user_agent: RefCell::new(effective_user_agent(browser)),
             font_size: Cell::new(browser.page_font_size),
@@ -699,13 +711,6 @@ impl AppBrowserInner {
         let owns = |t: &Tab| t.webview.as_ref().is_some_and(|w| w.id() == id);
         self.tabs.borrow().iter().position(owns)
     }
-
-    /// Whether another tab fits under `[performance] max_tabs`. Only page-opened
-    /// tabs ask: they are declined at the cap, never granted an eviction.
-    fn has_tab_room(&self) -> bool {
-        let cap = self.max_tabs.get();
-        cap == 0 || self.tabs.borrow().len() < cap
-    }
 }
 
 impl AppBrowser {
@@ -880,8 +885,7 @@ impl AppBrowser {
         self.take_user_agent(&config.browser);
         self.set_page_font_size(config.browser.page_font_size);
         self.set_js_preset(config);
-        // Binds later opens; the tabs already open stay.
-        self.set_max_tabs(memory::tab_cap(config));
+        self.set_loaded_tabs(memory::tab_cap(config));
         self.set_page_icons(config.interface.page_icons.shown());
         self.set_thumbnails(config.interface.tab_layout == TabLayout::Grid);
     }
@@ -907,12 +911,6 @@ impl AppBrowser {
     /// since the last call, for the history log.
     pub fn take_titles(&self) -> Vec<(String, String)> {
         self.inner.titled.take()
-    }
-
-    /// Take and clear the toasts raised since the last call.
-    #[inline]
-    pub fn take_toasts(&self) -> Vec<BrowserToast> {
-        self.inner.toasts.take()
     }
 
     /// Take and clear the page icons that arrived since the last call, each

@@ -289,16 +289,6 @@ impl servo::WebViewDelegate for AppBrowserInner {
             log::info!("kiosk: refused a page-opened tab");
             return;
         }
-        // A page must not evict a tab of the user's, so the popup is declined
-        // at the cap — except at one, where declining is a dead link.
-        let replaces = self.max_tabs.get() == 1;
-        if !replaces && !self.has_tab_room() {
-            log::warn!("tab cap reached: declined a page-opened tab");
-            self.toasts.push(super::BrowserToast::PopupRefused {
-                cap: self.max_tabs.get(),
-            });
-            return;
-        }
         let webview = self.build_webview(
             request.builder(self.rendering_ctx.clone()),
             parent_webview.delegate(),
@@ -318,17 +308,13 @@ impl servo::WebViewDelegate for AppBrowserInner {
             }
             None => (TabMode::Page, None, self.current_space()),
         };
-        // Dropping a `WebView` closes it in Servo, so the tab it replaces goes
-        // with it rather than lingering behind the cap.
-        if replaces {
-            self.tabs.borrow_mut().clear();
-        }
         let state = BrowserState {
             mode,
             launched,
             ..BrowserState::default()
         };
         self.adopt_tab(Tab::new(Some(webview), state, space));
+        self.unload_past_limit();
         self.event_sender.send(UserEvent::BrowserFrameReady);
     }
 

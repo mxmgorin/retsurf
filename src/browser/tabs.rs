@@ -6,7 +6,7 @@ use super::tab_order::{
     cap_victim, carry_to, focus_after_close, insert_at, nth_space, space_numbers, step_in_space,
     step_space,
 };
-use super::{AppBrowser, MAX_SPACES, SpaceId, Tab, TabMode, UnloadReason, Unloaded, pages::home};
+use super::{AppBrowser, MAX_SPACES, SpaceId, Tab, TabMode, UnloadReason, Unloaded};
 use crate::config::AppConfig;
 use crate::data::session::{SavedTabs, TabInfo};
 use ::url::Url;
@@ -47,29 +47,16 @@ impl AppBrowser {
             .borrow()
             .iter()
             .enumerate()
-            .map(|(i, tab)| {
-                let title = match tab.state.page_url == home::HOME_URL {
-                    true => home::HOME_TITLE.to_string(),
-                    false => (tab.webview.as_ref())
-                        .and_then(|webview| webview.page_title())
-                        .or_else(|| tab.state.unloaded().map(|page| page.title.clone()))
-                        .filter(|t| !t.is_empty())
-                        .or_else(|| {
-                            Some(tab.state.shown_url().to_string()).filter(|l| !l.is_empty())
-                        })
-                        .unwrap_or_else(|| "New tab".to_string()),
-                };
-                TabInfo {
-                    title,
-                    url: tab.state.shown_url().to_string(),
-                    unloaded: tab.state.unloaded.clone(),
-                    active: i == active,
-                    launched: tab.state.launched.is_some(),
-                    space: numbers[i],
-                    current: current(i),
-                    favicon: tab.favicon.clone(),
-                    thumbnail: tab.thumbnail.clone(),
-                }
+            .map(|(i, tab)| TabInfo {
+                title: tab.title(),
+                url: tab.state.shown_url().to_string(),
+                unloaded: tab.state.unloaded.clone(),
+                active: i == active,
+                launched: tab.state.launched.is_some(),
+                space: numbers[i],
+                current: current(i),
+                favicon: tab.favicon.clone(),
+                thumbnail: tab.thumbnail.clone(),
             })
             .collect()
     }
@@ -217,7 +204,7 @@ impl AppBrowser {
         };
         let space = self.inner.current_space();
         self.inner.adopt_tab(Tab::loading(webview, url, space));
-        self.trim_tabs();
+        self.inner.unload_past_limit();
     }
 
     /// Open a new tab at `url` at the end of the space numbered `space`, or of
@@ -231,60 +218,38 @@ impl AppBrowser {
         let space = space.and_then(|number| nth_space(&spaces, number));
         let space = space.unwrap_or_else(|| self.inner.space_past_last(&spaces));
         self.inner.adopt_tab(Tab::loading(webview, url, space));
-        self.trim_tabs();
+        self.inner.unload_past_limit();
     }
 
-    /// Open `url` in a new background tab: built and loading, but left unshown
-    /// and unfocused so the current tab stays in view (the link-hints "open in
-    /// new tab" gesture). Loading is independent of `show()`.
+    /// Open `url` in a new hidden tab, unloaded until first shown.
     pub fn open_tab_background(&mut self, url: &str) {
         // A link to a file downloads instead: a new webview's load skips the
         // navigation check that would catch it.
-        if let Some(file) = Url::parse(url)
-            .ok()
-            .filter(|u| self.inner.is_download_url(u))
-        {
-            let referer = super::delegate::referer_for(self.state().page_url());
-            self.inner.queue_download(&file, referer);
-            return;
-        }
-        let Some(webview) = self.build_tab(url) else {
+        let Ok(parsed) = Url::parse(url) else {
             return;
         };
-        let tab = Tab::loading(webview, url, self.inner.current_space());
+        if self.inner.is_download_url(&parsed) {
+            let referer = super::delegate::referer_for(self.state().page_url());
+            self.inner.queue_download(&parsed, referer);
+            return;
+        }
+        let page = Unloaded {
+            url: url.to_string(),
+            title: String::new(),
+            reason: UnloadReason::Idle,
+        };
+        let tab = Tab::unloaded(page, self.inner.current_space());
         self.inner.stamp(&tab);
         // At the end of the shown tab's space, so after it: the shown index holds.
         let at = insert_at(&self.inner.spaces(), &tab.space);
         self.inner.tabs.borrow_mut().insert(at, tab);
-        self.trim_tabs();
     }
 
-    /// Trim to `[performance] max_tabs` after a push (`0` is unlimited): close the
-    /// tabs used longest ago that aren't in view, so a cap of one replaces instead.
-    fn trim_tabs(&self) {
-        let cap = self.inner.max_tabs.get();
-        if cap == 0 {
-            return;
-        }
-        while self.tab_count() > cap {
-            let stamps: Vec<u64> = (self.inner.tabs.borrow().iter())
-                .map(|tab| tab.shown.get())
-                .collect();
-            let Some(victim) = cap_victim(&stamps, self.inner.active.get()) else {
-                return;
-            };
-            log::info!("tab cap {cap} reached: closing tab {victim}");
-            self.remove_tab(victim);
-            self.inner
-                .toasts
-                .push(super::BrowserToast::UnusedTabClosed { cap });
-        }
-    }
-
-    /// Adopt an edited cap (settings overlay); it bounds later opens only.
-    #[inline]
-    pub fn set_max_tabs(&self, max_tabs: u32) {
-        self.inner.max_tabs.set(max_tabs as usize);
+    /// Adopt an edited `[performance] loaded_tabs`, unloading the hidden tabs
+    /// past it.
+    pub fn set_loaded_tabs(&self, limit: u32) {
+        self.inner.loaded_tabs.set(limit as usize);
+        self.inner.unload_past_limit();
     }
 
     /// Turning icons off frees the stored ones; turning them on shows each
@@ -315,11 +280,11 @@ impl AppBrowser {
     }
 
     /// Reopen a saved session (see [`crate::data::session`]): a tab per URL in its
-    /// space, with `active` shown, cut to `max_tabs` and past unparseable URLs.
+    /// space, with `active` shown, cut to `loaded_tabs` and past unparseable URLs.
     /// `false` when nothing was restored. Startup only: it assumes an empty tab list.
     pub fn restore_tabs(&mut self, saved: &SavedTabs) -> bool {
         let urls = saved.urls;
-        let window = session_window(urls.len(), saved.active, self.inner.max_tabs.get());
+        let window = session_window(urls.len(), saved.active, self.inner.loaded_tabs.get());
         if window.len() < urls.len() {
             log::info!(
                 "session: {} of {} tabs fit the cap",
@@ -397,6 +362,7 @@ impl AppBrowser {
         self.inner.capture_active();
         self.inner.hide_active();
         self.show_tab(index);
+        self.inner.unload_past_limit();
         self.inner.repaint_pending.set(true);
     }
 
@@ -564,7 +530,10 @@ impl super::AppBrowserInner {
         tab.page_images.get_mut().clear();
         tab.cleaned.get_mut().take();
         let state = &mut tab.state;
-        state.mode = TabMode::Page;
+        // Game Mode comes back with an idle tab's page; a card shows in none.
+        if page.reason != UnloadReason::Idle || state.mode == TabMode::Reader {
+            state.mode = TabMode::Page;
+        }
         state.page_url = page.link();
         state.unloaded = Some(page.clone());
         state.heading = None;
@@ -576,6 +545,52 @@ impl super::AppBrowserInner {
         drop(old);
         true
     }
+
+    /// Unload the hidden tabs used longest ago while more than `[performance]
+    /// loaded_tabs` hold a page (`0` is unlimited).
+    pub(super) fn unload_past_limit(&self) {
+        let limit = self.loaded_tabs.get();
+        if limit == 0 {
+            return;
+        }
+        loop {
+            let tabs = self.tabs.borrow();
+            if tabs.iter().filter(|tab| holds_page(tab)).count() <= limit {
+                return;
+            }
+            let stamps: Vec<u64> = tabs.iter().map(|tab| tab.shown.get()).collect();
+            let candidates = unloadable(&tabs, self.active.get());
+            let Some(victim) = cap_victim(&stamps, &candidates) else {
+                return;
+            };
+            let page = Unloaded {
+                url: tabs[victim].state.site_url().to_string(),
+                title: tabs[victim].title(),
+                reason: UnloadReason::Idle,
+            };
+            drop(tabs);
+            log::info!("loaded tab limit {limit}: unloading tab {victim}");
+            self.unload_hidden(victim, &page);
+        }
+    }
+}
+
+/// Whether `tab` holds a page: a webview showing one, not a placeholder.
+fn holds_page(tab: &Tab) -> bool {
+    tab.webview.is_some() && tab.state.unloaded.is_none()
+}
+
+/// Whether the tab at `at`, with `active` shown, may unload: hidden, holding a
+/// page, and with an address to load it from again.
+fn can_unload(at: usize, tab: &Tab, active: usize) -> bool {
+    at != active && holds_page(tab) && !tab.state.site_url().is_empty()
+}
+
+/// [`can_unload`] for each of `tabs`.
+fn unloadable(tabs: &[Tab], active: usize) -> Vec<bool> {
+    (tabs.iter().enumerate())
+        .map(|(at, tab)| can_unload(at, tab, active))
+        .collect()
 }
 
 /// Which restored tab to show: the saved `active` one, or the nearest earlier

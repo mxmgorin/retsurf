@@ -355,8 +355,8 @@ impl App {
         changed || unloaded
     }
 
-    /// Take in what the pages reported since the last pass: visits, titles,
-    /// icons and toasts.
+    /// Take in what the pages reported since the last pass: visits, titles and
+    /// icons.
     fn drain_page_events(&mut self) {
         // Record any pages the focused webview navigated to this frame. Sourced
         // from real navigations (not address-bar text), so typing doesn't log.
@@ -370,9 +370,6 @@ impl App {
         }
         for (url, icon) in self.browser.take_new_icons() {
             self.store_page_icon(&url, &icon);
-        }
-        for toast in self.browser.take_toasts() {
-            self.ui.toast(crate::ui::browser_toast(toast));
         }
     }
 

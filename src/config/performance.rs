@@ -14,10 +14,10 @@ pub struct PerformanceConfig {
     /// picks one from the platform and detected RAM. The two thread knobs below
     /// override the tier's thread counts when set non-zero.
     pub memory_profile: MemoryProfile,
-    /// Open-tab ceiling; `auto` takes the memory profile's (see [`TabCap`]).
-    /// Each tab is a live webview Servo cannot suspend, so opening past the cap
-    /// closes the oldest inactive one.
-    pub max_tabs: TabCap,
+    /// Tabs kept loaded; `auto` takes the memory profile's (see [`TabCap`]).
+    /// Servo cannot suspend a page, so past the cap the hidden tab used longest
+    /// ago drops its page, and loads it again when shown.
+    pub loaded_tabs: TabCap,
     /// Stylo/layout threads. `0` = keep the memory profile's choice; non-zero
     /// overrides it.
     pub layout_threads: u32,
@@ -80,7 +80,7 @@ impl Default for PerformanceConfig {
     fn default() -> Self {
         Self {
             memory_profile: MemoryProfile::default(),
-            max_tabs: TabCap::Auto,
+            loaded_tabs: TabCap::Auto,
             layout_threads: 0,
             worker_pool_max: 0,
             cpu_boost_on_load: false,
@@ -134,7 +134,7 @@ token_enum! {
     }
 }
 
-/// The open-tab ceiling: the one the memory profile affords, or a count (`0`
+/// The loaded-tab ceiling: the one the memory profile affords, or a count (`0`
 /// unlimited). Written as [`Self::AUTO`] or the count; any other value reads as
 /// auto.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -172,20 +172,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn max_tabs_reads_the_auto_word_or_a_count() {
+    fn loaded_tabs_reads_the_auto_word_or_a_count() {
         let read = |text: &str| {
             toml::from_str::<PerformanceConfig>(text)
                 .expect("one bad key keeps the parse")
-                .max_tabs
+                .loaded_tabs
         };
-        assert_eq!(read("max_tabs = \"auto\""), TabCap::Auto);
-        assert_eq!(read("max_tabs = 3"), TabCap::Count(3));
-        assert_eq!(read("max_tabs = 0"), TabCap::Count(0));
-        assert_eq!(read("max_tabs = -1"), TabCap::Auto);
-        assert_eq!(read("max_tabs = true"), TabCap::Auto);
+        assert_eq!(read("loaded_tabs = \"auto\""), TabCap::Auto);
+        assert_eq!(read("loaded_tabs = 3"), TabCap::Count(3));
+        assert_eq!(read("loaded_tabs = 0"), TabCap::Count(0));
+        assert_eq!(read("loaded_tabs = -1"), TabCap::Auto);
+        assert_eq!(read("loaded_tabs = true"), TabCap::Auto);
         for cap in [TabCap::Auto, TabCap::Count(4)] {
             let config = PerformanceConfig {
-                max_tabs: cap,
+                loaded_tabs: cap,
                 ..PerformanceConfig::default()
             };
             let text = toml::to_string(&config).expect("serializes");

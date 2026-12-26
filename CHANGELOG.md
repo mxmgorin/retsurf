@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PRIVACY.md`: the connections retsurf makes itself and the data it keeps on the device
 - Settings > Interface > Link hints > Targets (`[link_hints] targets`): mark each element with a tint (default), an outline or nothing
 - Settings > Interface > Link hints > Code colors (`[link_hints] colors`): codes in the accent (default) or in each element's own page colors
+- Unloaded tabs: past Loaded tabs (Settings > System > Performance) the hidden tab used longest ago unloads and stays in the list; showing it loads the page again
 
 ### Changed
 
@@ -29,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Home and Activity (the history and the downloads) moved to Quick Tabs, buttons beside the tab count under the tabs; Quick Access's Hub section is gone, and its Tab section starts at Back
 - Link hints: the code is one tag on the target's top-left corner, typed letters fade in it, and hints that no longer match are hidden
 - `[controls] hint_codes` moved to `[link_hints] codes` (Settings > Interface > Link hints > Codes)
+- `[performance] max_tabs` is `loaded_tabs` (Settings > System > Performance > Loaded tabs): it limits the loaded tabs, not the open ones, and a page may always open a tab
+- A tab opened in the background loads when first shown
 
 ### Removed
 

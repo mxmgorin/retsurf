@@ -117,13 +117,13 @@ pub(super) fn carry_to<S: PartialEq>(spaces: &[S], at: usize, delta: i32) -> Opt
     (to < count).then_some(to)
 }
 
-/// The tab the cap closes: the one shown or opened longest ago other than
-/// `active`, the first opened on a tie; `None` with no other tab.
-pub(super) fn cap_victim(stamps: &[u64], active: usize) -> Option<usize> {
+/// The tab the limit unloads: of the `candidates`, the one shown or opened
+/// longest ago, the first opened on a tie; `None` with no candidate.
+pub(super) fn cap_victim(stamps: &[u64], candidates: &[bool]) -> Option<usize> {
     let (at, _) = stamps
         .iter()
         .enumerate()
-        .filter(|&(i, _)| i != active)
+        .filter(|&(i, _)| candidates[i])
         .min_by_key(|&(i, &stamp)| (stamp, i))?;
     Some(at)
 }
@@ -229,10 +229,10 @@ mod tests {
     }
 
     #[test]
-    fn the_cap_closes_the_tab_used_longest_ago() {
-        assert_eq!(cap_victim(&[5, 2, 7], 2), Some(1));
-        assert_eq!(cap_victim(&[1, 8, 3], 0), Some(2));
-        assert_eq!(cap_victim(&[0, 0, 4], 2), Some(0));
-        assert_eq!(cap_victim(&[3], 0), None);
+    fn the_limit_unloads_the_tab_used_longest_ago() {
+        assert_eq!(cap_victim(&[5, 2, 7], &[true, true, false]), Some(1));
+        assert_eq!(cap_victim(&[1, 8, 3], &[false, true, true]), Some(2));
+        assert_eq!(cap_victim(&[0, 0, 4], &[true, true, false]), Some(0));
+        assert_eq!(cap_victim(&[3], &[false]), None);
     }
 }

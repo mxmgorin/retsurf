@@ -634,25 +634,25 @@ fn percent(share: f32) -> String {
     format!("{:.0}%", share * PERCENT)
 }
 
-/// The Max tabs row's step below the least count, standing for [`TabCap::Auto`].
-const TABS_AUTO: i64 = bounds::MAX_TABS.min - 1;
+/// The Loaded tabs row's step below the least count, standing for [`TabCap::Auto`].
+const TABS_AUTO: i64 = bounds::LOADED_TABS.min - 1;
 
-/// Max tabs: Auto, then the counts from unlimited up.
-const MAX_TABS: Kind = Kind::Int {
+/// Loaded tabs: Auto, then the counts from unlimited up.
+const LOADED_TABS: Kind = Kind::Int {
     min: TABS_AUTO,
-    max: bounds::MAX_TABS.max,
+    max: bounds::LOADED_TABS.max,
     step: 1,
     zero: Some("Unlimited"),
     least: Some(|c| match memory::tab_cap(c) {
         0 => "Auto (Unlimited)".to_string(),
         cap => format!("Auto ({cap})"),
     }),
-    get: |c| match c.performance.max_tabs {
+    get: |c| match c.performance.loaded_tabs {
         TabCap::Auto => TABS_AUTO,
         TabCap::Count(count) => count as i64,
     },
     set: |c, v| {
-        c.performance.max_tabs = match v {
+        c.performance.loaded_tabs = match v {
             TABS_AUTO => TabCap::Auto,
             count => TabCap::Count(count as u32),
         }
@@ -817,7 +817,7 @@ pub(super) static FIELDS: &[Field] = &[
     f(S::Content, "Video",       "Video playback",       flag!(video.enabled), true),
 
     f(S::System,   "Performance", "Memory profile",          choice!(performance.memory_profile: MemoryProfile), true),
-    f(S::System,   "Performance", "Max tabs",               MAX_TABS, false),
+    f(S::System,   "Performance", "Loaded tabs",            LOADED_TABS, false),
     f(S::System,   "Performance", "Layout threads (0=auto)", int!(performance.layout_threads as u32, bounds::LAYOUT_THREADS, 1), true),
     f(S::System,   "Performance", "Worker pool max (0=auto)", int!(performance.worker_pool_max as u32, bounds::WORKER_POOL_MAX, 1), true),
     f(S::System,   "Performance", "CPU boost on load",       flag!(performance.cpu_boost_on_load), false),

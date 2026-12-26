@@ -125,10 +125,10 @@ auto_show = true           # open when a text field is focused by touch or pad
 # device. micro (~128 MB, Miyoo Mini), embedded (~512 MB), tight (~1 GB), balanced
 # (~2 GB), generous (~4 GB), android, desktop.
 memory_profile = "auto"
-# Open tabs at most: "auto" (by the memory profile: 1 on micro, 2 embedded, 3 tight,
-# 6 balanced, 12 generous, unlimited on android and desktop), a number, or 0 = unlimited.
-# Past it the hidden tab used longest ago closes.
-max_tabs = "auto"
+# Tabs kept loaded: "auto" (by the memory profile: 1 on micro, 2 embedded, 3 tight,
+# 6 balanced, 12 generous, all on android and desktop), a number, or 0 = all.
+# Past it the hidden tab used longest ago unloads; it loads again when shown.
+loaded_tabs = "auto"
 cpu_boost_on_load = false  # full CPU speed while a page loads (needs root)
 swap_tuning = false        # zram + swap sysctls on boards up to 1.5 GB (Linux, root); restart
 memory_guard = true        # unload the heaviest tab when the system runs out of memory (Linux)

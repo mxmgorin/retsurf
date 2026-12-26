@@ -116,8 +116,8 @@ pub const IMAGES_PER_PAGE: IntBounds = IntBounds { min: 0, max: 500 };
 pub const DECODE_SECONDS: IntBounds = IntBounds { min: 0, max: 3600 };
 
 // Performance
-/// `0` is unlimited; `1` makes every new tab replace the one before it.
-pub const MAX_TABS: IntBounds = IntBounds { min: 0, max: 32 };
+/// `0` is unlimited.
+pub const LOADED_TABS: IntBounds = IntBounds { min: 0, max: 32 };
 pub const LAYOUT_THREADS: IntBounds = IntBounds { min: 0, max: 8 };
 pub const WORKER_POOL_MAX: IntBounds = IntBounds { min: 0, max: 16 };
 /// Ceiling is deliberately modest: the store lives on the same card as the games.

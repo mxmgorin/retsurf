@@ -42,7 +42,7 @@ pub use self::game::mode::game_mode_hint;
 pub use self::home::TAG_ICON;
 pub use self::labels::{bookmark_label, site_label};
 pub use self::overlays::Focus;
-pub use self::toast::{NOTICE, Toast, browser_toast};
+pub use self::toast::{NOTICE, Toast};
 
 use crate::{
     app::command::AppCommand,
