@@ -14,8 +14,7 @@ use crate::browser::{HOME_URL, PageValue, PageValues, SpaceId, TabMode, Unloaded
 use crate::config::AppConfig;
 use crate::event::bindings::Action;
 use crate::overlay::settings::{self, Kind, Settings};
-use crate::overlay::space_bar::has_room;
-use crate::overlay::tab_list::{NEW_SPACE, NEW_TAB};
+use crate::overlay::tab_list::{NEW_SPACE, NEW_TAB, has_room, shows_bar};
 
 /// Which drawer is up.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1392,6 +1391,14 @@ impl Drawers {
         }
     }
 
+    /// Whether the section bar shows: Quick Tabs' only with more than one space.
+    pub fn shows_bar(&self) -> bool {
+        match self.drawer {
+            Drawer::QuickAccess => !self.sections.is_empty(),
+            Drawer::QuickTabs => shows_bar(self.sections.len()),
+        }
+    }
+
     /// The shown section, on a drawer with sections.
     pub fn shown_section(&self) -> Option<DrawerSection> {
         self.sections.get(self.section).map(|&(section, _)| section)
@@ -2426,6 +2433,22 @@ mod tests {
         assert_eq!(panel.row(), Entry::Run(Action::Reader));
         panel.select(panel.foot().end - 1);
         assert_eq!(panel.section(), Some(AccessSection::Page));
+    }
+
+    #[test]
+    fn quick_tabs_hide_the_bar_of_one_space() {
+        let mut panel = Drawers::new();
+        let mut open_on = |tabs: &[TabRow]| {
+            let opening = Opening {
+                tabs,
+                ..Opening::bare(Drawer::QuickTabs, Over::Tab(TabMode::Page))
+            };
+            panel.open(&opening, &AppConfig::default());
+            panel.shows_bar()
+        };
+        assert!(!open_on(&[tab_row(0, "A", 0), tab_row(1, "B", 0)]));
+        assert!(open_on(&[tab_row(0, "A", 0), tab_row(1, "B", 1)]));
+        assert!(open(TabMode::Page).shows_bar());
     }
 
     /// New space leaves the tail once the spaces are full, and New tab's line

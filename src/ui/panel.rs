@@ -827,6 +827,16 @@ pub(super) fn section_room(screen: egui::Rect) -> BarRoom {
     BarRoom::Left(screen.width() - SIDES - (CLOSE_SIZE + 8.0))
 }
 
+/// Leave the room a section bar takes, for a screen showing none.
+pub(super) fn skip_section_bar(ui: &mut egui::Ui) {
+    ui.allocate_exact_size(egui::vec2(0.0, section_bar_h(ui)), egui::Sense::hover());
+}
+
+/// A section bar's height: its buttons', or what a touch can hit.
+fn section_bar_h(ui: &egui::Ui) -> f32 {
+    SECTION_H.max(ui.spacing().interact_size.y)
+}
+
 /// Space between two buttons of a [`section_bar`].
 const SECTION_GAP: f32 = 6.0;
 
@@ -1037,7 +1047,7 @@ pub(super) fn section_bar_of(
         BarRoom::Centered(width) => packed_w.max(width),
         BarRoom::Spread(_) => ui.available_width(),
     };
-    let bar_h = SECTION_H.max(ui.spacing().interact_size.y);
+    let bar_h = section_bar_h(ui);
     let mut add_bar = |ui: &mut egui::Ui| {
         let (bar, _) = ui.allocate_exact_size(egui::vec2(bar_w, bar_h), egui::Sense::hover());
         // A button lays its content out to its ui's alignment: centred here.

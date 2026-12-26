@@ -5,8 +5,7 @@
 //! stays as spaces before it come and go; once it is gone the space to its left
 //! shows, the first for the first.
 
-use super::space_bar::has_room;
-use crate::browser::SpaceId;
+use crate::browser::{MAX_SPACES, SpaceId};
 use crate::data::list::{ListCursor, grid_step, wrap};
 
 /// The label of the row that opens a new tab.
@@ -16,6 +15,16 @@ pub const NEW_SPACE: &str = "New space";
 
 /// New space's place on the new-tab row, after New tab.
 const NEW_SPACE_AT: usize = 1;
+
+/// Whether a bar of `count` spaces shows: a lone space has none to step to.
+pub fn shows_bar(count: usize) -> bool {
+    count > 1
+}
+
+/// Whether `count` spaces leave room for a new one.
+pub fn has_room(count: usize) -> bool {
+    count < MAX_SPACES
+}
 
 /// The Tabs screen: the space it shows and the highlight in it.
 pub struct TabList {
@@ -97,6 +106,11 @@ impl TabList {
     /// How many spaces the bar shows.
     pub fn count(&self) -> usize {
         self.order().len()
+    }
+
+    /// Whether the space bar shows: only with more than one space.
+    pub fn shows_bar(&self) -> bool {
+        shows_bar(self.count())
     }
 
     /// The shown space's number on the bar, counted from 0.
@@ -203,8 +217,6 @@ fn tab_grid_step(selected: usize, dx: i32, dy: i32, cols: usize, tabs: usize) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::browser::MAX_SPACES;
-
     /// Tabs in spaces by the ids `ids`.
     fn spaces(ids: &[u32]) -> Vec<SpaceId> {
         ids.iter().map(|&id| SpaceId::of(id)).collect()

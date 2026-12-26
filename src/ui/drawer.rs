@@ -121,7 +121,7 @@ pub(in crate::ui) fn add_drawer(
                 ui.set_width(width);
                 ui.set_min_height(screen.height() - margin.y);
                 ui.spacing_mut().item_spacing.y = ROW_GAP;
-                if panel.shown_section().is_some() {
+                if panel.shows_bar() {
                     let room = panel::BarRoom::Spread(egui::Rangef::new(left, left + outer));
                     add_section_bar(ui, room, panel, view.space_style, commands);
                     panel::divider(ui, width);
@@ -511,14 +511,14 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) 
     match panel.shown_section() {
         Some(DrawerSection::Access(_)) => hints.push((&keys::SHOULDERS, "section")),
         // Left/Right cross the tail's or the foot's line instead.
-        Some(DrawerSection::Space(_)) => {
+        Some(DrawerSection::Space(_)) if panel.shows_bar() => {
             let caps: &[&str] = match panel.on_shared_line() {
                 true => &keys::SHOULDERS,
                 false => &sideways,
             };
             hints.push((caps, "space"))
         }
-        None => {}
+        Some(DrawerSection::Space(_)) | None => {}
     }
     hints.push((&b, "back"));
     footer_hints(ui, width, &hints)

@@ -188,6 +188,7 @@ pub(super) fn add_hub(
                     commands.push(AppCommand::Hub(HubAction::SetSection(section)));
                 }
             }
+            Screen::Tabs if !hub.tabs.shows_bar() => panel::skip_section_bar(ui),
             Screen::Tabs => {
                 let (count, shown) = (hub.tabs.count(), hub.tabs.shown_number());
                 if let Some(number) = add_space_bar(ui, room, count, shown, view.space_style) {
@@ -233,10 +234,12 @@ pub(super) fn add_hub(
             };
             let back = [face.b];
             let section = match hub.screen() {
-                Screen::Activity => "section",
-                Screen::Tabs => "space",
+                Screen::Activity => Some("section"),
+                Screen::Tabs => hub.tabs.shows_bar().then_some("space"),
             };
-            hints.push((sections, section));
+            if let Some(section) = section {
+                hints.push((sections, section));
+            }
             hints.push((&back, "back"));
             panel::footer(ui, screen, PANEL_ID, &hints);
         }
