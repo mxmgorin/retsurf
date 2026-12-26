@@ -23,6 +23,7 @@ use servo_media::player::{PlaybackState, Player, PlayerError, PlayerEvent, Strea
 use servo_media::streams::registry::MediaStreamId;
 use servo_media::traits::{MediaInstance, MediaInstanceError};
 
+mod audio;
 mod pipeline;
 mod shared;
 mod source;

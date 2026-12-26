@@ -6,28 +6,19 @@ use std::thread;
 use servo_media::player::metadata::Metadata;
 use servo_media::player::video::VideoFrameRenderer;
 use servo_media::player::{PlaybackState, PlayerEvent, StreamType};
-use symphonia::core::codecs::CodecParameters;
-use symphonia::core::codecs::audio::AudioDecoder as SymphoniaDecoder;
-use symphonia::core::codecs::audio::AudioDecoderOptions as SymphoniaOptions;
 use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::probe::Hint;
-use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
+use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::{MetadataOptions, StandardTag};
 use symphonia::core::packet::Packet;
-use symphonia::core::units::{Time, TimeBase};
+use symphonia::core::units::Time;
 
-use super::shared::{
-    POSITION_EVENT_SECONDS, Pcm, Shared, lock, packet_secs, track_duration_secs, wait,
-};
+use super::audio::{AudioPipeline, AudioTrack, Decoded};
+use super::shared::{POSITION_EVENT_SECONDS, Pcm, Shared, lock, wait};
 use super::source::ByteReader;
 use super::video::VideoPipeline;
-use crate::media::device::CHANNELS;
 use crate::media::mixer::{self, Attachment};
-use crate::media::{DecodeFailure, triage_decode};
-
-/// Decoded PCM buffered ahead of the device; rides out refetch latency.
-const PCM_TARGET_SECONDS: f64 = 1.0;
 
 pub(super) fn spawn_decoder(
     shared: Arc<Shared>,
@@ -61,113 +52,6 @@ fn decoder_thread(
                 shared.events.send(PlayerEvent::Error(message));
             }
         }
-    }
-}
-
-/// Audio-track half of the pipeline.
-struct AudioPipe {
-    track_id: u32,
-    time_base: Option<TimeBase>,
-    decoder: Box<dyn SymphoniaDecoder>,
-    rate: u32,
-    channels: usize,
-    target_samples: usize,
-    duration_secs: Option<f64>,
-    /// Accurate seeks land before the target; trim decoded output up to it.
-    discard_until: Option<f64>,
-}
-
-/// An audio track with its decoder built, before the preroll pins its rate and channels.
-struct AudioTrack {
-    track_id: u32,
-    time_base: Option<TimeBase>,
-    decoder: Box<dyn SymphoniaDecoder>,
-    params_rate: Option<u32>,
-    num_frames: Option<u64>,
-    duration_secs: Option<f64>,
-}
-
-impl AudioTrack {
-    /// Builds a decoder for the first audio track of a known codec; returns `None` if there is
-    /// no such track or the decoder cannot start.
-    fn open(reader: &dyn FormatReader) -> Option<Self> {
-        let track = reader.first_track_known_codec(TrackType::Audio)?;
-        let params = track
-            .codec_params
-            .as_ref()
-            .and_then(CodecParameters::audio)?;
-        let decoder = symphonia::default::get_codecs()
-            .make_audio_decoder(params, &SymphoniaOptions::default())
-            .map_err(|e| log::warn!("audio: decoder init failed: {e}"))
-            .ok()?;
-        Some(Self {
-            track_id: track.id,
-            time_base: track.time_base,
-            decoder,
-            params_rate: params.sample_rate,
-            num_frames: track.num_frames,
-            duration_secs: track_duration_secs(track),
-        })
-    }
-
-    /// Decodes up to the first audible packet and queues it, routing video packets met on the
-    /// way; returns the pipe at the rate and channels that packet carried.
-    fn preroll(
-        mut self,
-        reader: &mut dyn FormatReader,
-        video: &mut Option<VideoPipeline>,
-        shared: &Shared,
-        interleaved: &mut Vec<f32>,
-    ) -> Result<AudioPipe, String> {
-        let (rate, channels, first_secs) = loop {
-            let packet = match reader.next_packet() {
-                Ok(Some(packet)) if packet.track_id == self.track_id => packet,
-                Ok(Some(packet)) => {
-                    if let Some(v) = video {
-                        v.route(&packet, true);
-                    }
-                    continue;
-                }
-                Ok(None) => return Err("stream ended before any audio decoded".into()),
-                Err(e) => return Err(format!("demux failed: {e}")),
-            };
-            match self.decoder.decode(&packet) {
-                Ok(buffer) if buffer.frames() > 0 => {
-                    let rate = buffer.spec().rate();
-                    let channels = buffer.num_planes();
-                    buffer.copy_to_vec_interleaved::<f32>(interleaved);
-                    let secs = packet_secs(&packet.pts, self.time_base, f64::from(rate));
-                    break (rate, channels, secs);
-                }
-                Ok(_) => continue,
-                Err(e) => match triage_decode(e) {
-                    DecodeFailure::Skip => continue,
-                    DecodeFailure::Stop => {
-                        return Err("stream parameters changed before any audio decoded".into());
-                    }
-                    DecodeFailure::Fatal(e) => return Err(format!("decode failed: {e}")),
-                },
-            }
-        };
-        let duration_secs = self
-            .num_frames
-            .map(|frames| frames as f64 / f64::from(self.params_rate.unwrap_or(rate)))
-            .or(self.duration_secs);
-        lock(&shared.clock).audio_rate = Some(rate);
-        let mut pcm = lock(&shared.pcm);
-        push_stereo(&mut pcm, interleaved, channels);
-        pcm.decoded_secs =
-            first_secs + interleaved.len() as f64 / channels as f64 / f64::from(rate);
-        Ok(AudioPipe {
-            track_id: self.track_id,
-            time_base: self.time_base,
-            decoder: self.decoder,
-            rate,
-            channels,
-            target_samples: (PCM_TARGET_SECONDS * f64::from(rate)) as usize * CHANNELS as usize,
-            duration_secs,
-            discard_until: None,
-        })
     }
 }
 
@@ -205,10 +89,8 @@ struct Pipeline {
     shared: Arc<Shared>,
     seekable: bool,
     reader: Box<dyn FormatReader>,
-    audio: Option<AudioPipe>,
+    audio: Option<AudioPipeline>,
     video: Option<VideoPipeline>,
-    /// One decoded audio packet, interleaved.
-    interleaved: Vec<f32>,
     attachment: Option<Attachment>,
     open_failed: bool,
     /// The demuxer ran dry for good; cleared only by a seek (`loop` attribute).
@@ -246,9 +128,8 @@ impl Pipeline {
 
         // Audio preroll: one decoded packet pins the true sample rate before
         // anything is announced. Video packets met on the way are routed onward.
-        let mut interleaved = Vec::new();
         let audio = audio_track
-            .map(|track| track.preroll(&mut *reader, &mut video, shared, &mut interleaved))
+            .map(|track| track.preroll(&mut *reader, &mut video, shared))
             .transpose()?;
 
         let pipeline = Self {
@@ -257,7 +138,6 @@ impl Pipeline {
             reader,
             audio,
             video,
-            interleaved,
             attachment: None,
             open_failed: false,
             at_eof: false,
@@ -318,14 +198,7 @@ impl Pipeline {
             }
         }
         if let Some(a) = &mut self.audio {
-            let mut pcm = lock(&self.shared.pcm);
-            pcm.queue.clear();
-            pcm.pushed_frames = 0;
-            pcm.base_secs = target;
-            pcm.decoded_secs = target;
-            pcm.last_emitted_pos = target;
-            drop(pcm);
-            a.decoder.reset();
+            a.flush_to(&self.shared, target);
         }
         self.shared.clock_jump(target);
         if let Some(v) = &mut self.video {
@@ -481,61 +354,15 @@ impl Pipeline {
                 v.route(&packet, self.audio.is_some());
                 continue;
             }
-            self.decode_audio(&packet)?;
-        }
-        Ok(())
-    }
-
-    /// Decodes an audio packet and queues its samples, trimmed to a pending seek target; returns
-    /// the decode error.
-    fn decode_audio(&mut self, packet: &Packet) -> Result<(), String> {
-        let Some(a) = &mut self.audio else {
-            return Ok(());
-        };
-        if packet.track_id != a.track_id {
-            return Ok(());
-        }
-
-        let buffer = match a.decoder.decode(packet) {
-            Ok(buffer) => buffer,
-            Err(e) => match triage_decode(e) {
-                DecodeFailure::Skip => return Ok(()),
-                DecodeFailure::Stop => {
-                    log::info!("audio: stream parameters changed mid-play; ending");
-                    self.at_eof = true;
-                    return Ok(());
-                }
-                DecodeFailure::Fatal(e) => return Err(format!("decode failed: {e}")),
-            },
-        };
-        if buffer.frames() == 0 {
-            return Ok(());
-        }
-        if buffer.spec().rate() != a.rate {
-            log::info!("audio: sample rate changed mid-play; ending");
-            self.at_eof = true;
-            return Ok(());
-        }
-
-        let pkt_start = packet_secs(&packet.pts, a.time_base, f64::from(a.rate));
-        let frames = buffer.frames();
-        buffer.copy_to_vec_interleaved::<f32>(&mut self.interleaved);
-        let mut samples = self.interleaved.as_slice();
-
-        // An accurate seek lands before the target; trim up to it.
-        if let Some(target) = a.discard_until {
-            let pkt_end = pkt_start + frames as f64 / f64::from(a.rate);
-            if pkt_end <= target {
-                return Ok(());
+            if let Some(a) = self
+                .audio
+                .as_mut()
+                .filter(|a| a.track_id == packet.track_id)
+                && a.decode(&packet, &self.shared)? == Decoded::Ended
+            {
+                self.at_eof = true;
             }
-            let skip = (((target - pkt_start) * f64::from(a.rate)).max(0.0) as usize).min(frames);
-            samples = &samples[skip * a.channels..];
-            a.discard_until = None;
         }
-
-        let mut pcm = lock(&self.shared.pcm);
-        push_stereo(&mut pcm, samples, a.channels);
-        pcm.decoded_secs = pkt_start + frames as f64 / f64::from(a.rate);
         Ok(())
     }
 }
@@ -546,7 +373,7 @@ impl Pipeline {
 fn seek_to(
     reader: &mut dyn FormatReader,
     target: f64,
-    audio: &Option<AudioPipe>,
+    audio: &Option<AudioPipeline>,
     video: &mut Option<VideoPipeline>,
 ) -> Result<(), SymphoniaError> {
     const KEYFRAME_SCAN_STEP: f64 = 2.0;
@@ -587,27 +414,6 @@ fn seek_to(
             break;
         }
     }
-}
-
-/// Interleaved anything -> interleaved stereo: mono duplicates, wider keeps the
-/// front pair.
-fn push_stereo(pcm: &mut Pcm, samples: &[f32], channels: usize) {
-    match channels {
-        1 => {
-            for &sample in samples {
-                pcm.queue.push_back(sample);
-                pcm.queue.push_back(sample);
-            }
-        }
-        2 => pcm.queue.extend(samples.iter().copied()),
-        n => {
-            for frame in samples.chunks_exact(n) {
-                pcm.queue.push_back(frame[0]);
-                pcm.queue.push_back(frame[1]);
-            }
-        }
-    }
-    pcm.pushed_frames += samples.len() as u64 / channels.max(1) as u64;
 }
 
 fn emit_position(shared: &Shared, pcm: &mut Pcm, rate: u32, playing: bool) {
