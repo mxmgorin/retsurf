@@ -28,7 +28,7 @@ mod frame;
 mod present;
 
 use self::avcc::AvccFormat;
-use self::decoder::H264Decoder;
+use self::decoder::{Backend, Decode};
 use self::present::{PACE_MIN, Pace, Presenter, Triage, triage};
 use super::Shared;
 use super::shared::{packet_secs, track_duration_secs};
@@ -238,7 +238,7 @@ fn video_thread(
     done: Arc<AtomicBool>,
     headers: Vec<u8>,
 ) {
-    let mut decoder: Option<H264Decoder> = None;
+    let mut decoder: Option<Box<dyn Decode>> = None;
     let mut epoch = 0u64;
     let mut presenter = Presenter::new(shared.clone(), renderer);
 
@@ -277,7 +277,7 @@ fn video_thread(
                 }
                 if verdict == Triage::Decode {
                     if decoder.is_none() && keyframe {
-                        match H264Decoder::open(&headers) {
+                        match Backend::OpenH264.open(&headers) {
                             Ok(fresh) => decoder = Some(fresh),
                             Err(e) => {
                                 log::warn!("video: decoder init failed: {e}");
@@ -287,7 +287,8 @@ fn video_thread(
                     }
                     // Corrupt bitstream: rebuild at the next keyframe.
                     if let Some(active) = decoder.as_mut()
-                        && let Err(e) = active.decode(&annexb, pts, |frame| presenter.queue(frame))
+                        && let Err(e) =
+                            active.decode(&annexb, pts, &mut |frame| presenter.queue(frame))
                     {
                         log::debug!("video: decode failed: {e}");
                         decoder = None;
@@ -297,7 +298,7 @@ fn video_thread(
             }
             VideoMsg::Eos { .. } => {
                 if let Some(active) = decoder.take() {
-                    active.finish(|frame| presenter.queue(frame));
+                    active.finish(&mut |frame| presenter.queue(frame));
                 }
                 if matches!(presenter.present_due(epoch, &flush, true), Pace::Drained) {
                     done.store(true, Ordering::SeqCst);

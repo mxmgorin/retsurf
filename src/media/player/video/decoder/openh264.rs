@@ -5,17 +5,18 @@ use openh264::OpenH264API;
 use openh264::decoder::{DecodedYUV, Decoder, DecoderConfig, Flush};
 use openh264::formats::YUVSource;
 
-use super::frame::{Frame, Plane};
+use super::Decode;
+use crate::media::player::video::frame::{Frame, Plane};
 
 /// An openh264 decoder that stamps every picture it outputs with its presentation time.
-pub(super) struct H264Decoder {
+pub(super) struct OpenH264Decoder {
     inner: Decoder,
     /// openh264 emits pictures in display order with a reorder delay, so each
     /// output gets the smallest PTS still outstanding, not its packet's.
     pending_pts: BinaryHeap<Reverse<i64>>,
 }
 
-impl H264Decoder {
+impl OpenH264Decoder {
     /// Opens a decoder primed with the stream's Annex-B parameter sets; returns the error if
     /// openh264 cannot start.
     pub(super) fn open(headers: &[u8]) -> Result<Self, openh264::Error> {
@@ -31,17 +32,17 @@ impl H264Decoder {
             pending_pts: BinaryHeap::new(),
         })
     }
+}
 
-    /// Decodes an Annex-B access unit shown at `pts` seconds and passes every picture it completes
-    /// to `out`; returns the error for a unit openh264 rejects.
-    pub(super) fn decode(
+impl Decode for OpenH264Decoder {
+    fn decode(
         &mut self,
         annexb: &[u8],
         pts: f64,
-        mut out: impl FnMut(Frame),
-    ) -> Result<(), openh264::Error> {
+        out: &mut dyn FnMut(Frame),
+    ) -> Result<(), String> {
         self.pending_pts.push(Reverse((pts * 1e6) as i64));
-        if let Some(yuv) = self.inner.decode(annexb)? {
+        if let Some(yuv) = self.inner.decode(annexb).map_err(|e| e.to_string())? {
             let stamp = self
                 .pending_pts
                 .pop()
@@ -51,8 +52,7 @@ impl H264Decoder {
         Ok(())
     }
 
-    /// Passes the pictures still held for reordering to `out`, ending the stream.
-    pub(super) fn finish(mut self, mut out: impl FnMut(Frame)) {
+    fn finish(mut self: Box<Self>, out: &mut dyn FnMut(Frame)) {
         let Ok(pictures) = self.inner.flush_remaining() else {
             return;
         };
