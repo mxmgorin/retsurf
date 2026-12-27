@@ -134,6 +134,10 @@ impl Device {
         self.paused
             .store(paused, std::sync::atomic::Ordering::SeqCst);
     }
+
+    pub fn is_paused(&self) -> bool {
+        self.paused.load(std::sync::atomic::Ordering::SeqCst)
+    }
 }
 
 #[cfg(test)]

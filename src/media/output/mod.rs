@@ -151,6 +151,7 @@ fn mix(sources: &[Entry], out: &mut [f32]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::media::fixtures::wait_for;
 
     struct Queue(Mutex<VecDeque<f32>>);
 
@@ -193,5 +194,43 @@ mod tests {
         mix(&[a, b], &mut out);
 
         assert_eq!(out, [1.0, -1.0]);
+    }
+
+    /// A bus opens with its first attachment, runs only while one is active, drains only
+    /// the active sources, and closes with its last attachment.
+    #[test]
+    fn bus_follows_its_attachments() {
+        // A rate of its own: buses are per rate, and the player tests run alongside.
+        const RATE: f32 = 8_000.0;
+        let bus = || {
+            lock(&BUSES)
+                .iter()
+                .find(|bus| bus.rate == RATE as c_int)
+                .cloned()
+        };
+        let device_paused = |bus: &Bus| lock(&bus.device).as_ref().unwrap().is_paused();
+        let a = Arc::new(Queue(Mutex::new((0..4096).map(|_| 0.5).collect())));
+        let b = Arc::new(Queue(Mutex::new((0..4096).map(|_| 0.5).collect())));
+        assert!(bus().is_none());
+
+        let first = attach(RATE, a.clone()).unwrap();
+        let second = attach(RATE, b.clone()).unwrap();
+        let opened = bus().expect("the first attachment opened the bus");
+        assert!(device_paused(&opened));
+
+        first.set_active(true);
+        assert!(!device_paused(&opened));
+        wait_for("the active source to drain", || lock(&a.0).is_empty());
+        assert_eq!(lock(&b.0).len(), 4096, "an inactive source is not drained");
+
+        first.set_active(false);
+        assert!(device_paused(&opened));
+        drop(first);
+        assert!(bus().is_some(), "the second attachment keeps the bus");
+
+        second.set_active(true);
+        wait_for("the second source to drain", || lock(&b.0).is_empty());
+        drop(second);
+        assert!(bus().is_none(), "the last attachment closed the bus");
     }
 }
