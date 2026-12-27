@@ -92,6 +92,19 @@ enum Output {
     Failed,
 }
 
+/// Where playback stands against the end of the stream; only a seek (`loop` attribute) moves
+/// it back to `Reading`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    Reading,
+    /// The demuxer ran dry for good; the video thread has not heard yet.
+    Dry,
+    /// Playing out what is queued.
+    Draining,
+    /// `EndOfStream` sent.
+    Ended,
+}
+
 /// One player's demuxer and decoders, driven by its decoder thread.
 struct Pipeline {
     shared: Arc<Shared>,
@@ -100,10 +113,7 @@ struct Pipeline {
     audio: Option<AudioPipeline>,
     video: Option<VideoPipeline>,
     output: Output,
-    /// The demuxer ran dry for good; cleared only by a seek (`loop` attribute).
-    at_eof: bool,
-    eos_sent: bool,
-    eos_announced: bool,
+    stage: Stage,
 }
 
 impl Pipeline {
@@ -146,9 +156,7 @@ impl Pipeline {
             audio,
             video,
             output: Output::Unopened,
-            at_eof: false,
-            eos_sent: false,
-            eos_announced: false,
+            stage: Stage::Reading,
         };
         Ok((pipeline, title))
     }
@@ -196,7 +204,7 @@ impl Pipeline {
     /// Restarts playback at `target` seconds: drops queued audio and video, repositions the
     /// demuxer and reports the seek done.
     fn seek(&mut self, target: f64) {
-        if self.at_eof {
+        if self.stage != Stage::Reading {
             // A reader that has hit the end cannot always read after a seek; reopen it.
             match open_reader(&self.shared, self.seekable) {
                 Ok(fresh) => self.reader = fresh,
@@ -219,9 +227,7 @@ impl Pipeline {
             // Report done anyway: silence beats an element stuck `seeking`.
             Err(e) => log::warn!("player: seek to {target:.2}s failed: {e}"),
         }
-        self.at_eof = false;
-        self.eos_sent = false;
-        self.eos_announced = false;
+        self.stage = Stage::Reading;
         self.shared.events.send(PlayerEvent::SeekDone(target));
     }
 
@@ -229,7 +235,8 @@ impl Pipeline {
     fn audio_should_play(&self, queue_empty: bool) -> bool {
         // Mixing follows the flags, and nothing left to play stops it too: an ended
         // element would keep the hardware ticking silence.
-        !(self.shared.paused.load(Ordering::SeqCst) || (self.at_eof && queue_empty))
+        !(self.shared.paused.load(Ordering::SeqCst)
+            || (self.stage != Stage::Reading && queue_empty))
     }
 
     /// Opens the playback device once audio should play, and keeps it running only while it
@@ -257,8 +264,8 @@ impl Pipeline {
     /// Plays out what is left once the demuxer ran dry and announces the end when audio and
     /// video are both done; waits for the next wake otherwise.
     fn finish(&mut self) {
-        if !self.eos_sent {
-            self.eos_sent = true;
+        if self.stage == Stage::Dry {
+            self.stage = Stage::Draining;
             if let Some(v) = &self.video {
                 v.send_eos();
             }
@@ -270,8 +277,8 @@ impl Pipeline {
             emit_position(&self.shared, &mut pcm, a.rate, playing);
         }
         let video_done = self.video.as_ref().is_none_or(VideoPipeline::is_done);
-        if audio_drained && video_done && !self.eos_announced {
-            self.eos_announced = true;
+        if audio_drained && video_done && self.stage == Stage::Draining {
+            self.stage = Stage::Ended;
             if self.audio.is_some() {
                 // Land currentTime on the clip's end, not the last 250 ms
                 // tick, before the element hears `ended`.
@@ -313,14 +320,14 @@ impl Pipeline {
         match self.reader.next_packet() {
             Ok(Some(packet)) => Ok(Some(packet)),
             Ok(None) => {
-                self.at_eof = true;
+                self.stage = Stage::Dry;
                 Ok(None)
             }
             Err(SymphoniaError::IoError(e)) if e.kind() == io::ErrorKind::UnexpectedEof => {
                 // Also how a read aborted by quit or a pending seek surfaces;
                 // the loop top sorts the three cases apart.
                 if !self.shared.quit.load(Ordering::SeqCst) && !self.shared.seek_pending() {
-                    self.at_eof = true;
+                    self.stage = Stage::Dry;
                 }
                 Ok(None)
             }
@@ -342,7 +349,7 @@ impl Pipeline {
 
             self.drive_output();
 
-            if self.at_eof {
+            if self.stage != Stage::Reading {
                 self.finish();
                 continue;
             }
@@ -369,7 +376,7 @@ impl Pipeline {
                 .filter(|a| a.track_id == packet.track_id)
                 && a.decode(&packet, &self.shared)? == Decoded::Ended
             {
-                self.at_eof = true;
+                self.stage = Stage::Dry;
             }
         }
         Ok(())
