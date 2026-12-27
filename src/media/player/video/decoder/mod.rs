@@ -1,7 +1,13 @@
 //! H.264 decoder backends behind one interface.
 
+#[cfg(test)]
+mod mock;
 mod openh264;
+#[cfg(test)]
+mod tests;
 
+#[cfg(test)]
+use self::mock::{MockDecoder, Script};
 use self::openh264::OpenH264Decoder;
 use super::frame::Frame;
 
@@ -9,6 +15,8 @@ use super::frame::Frame;
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Backend {
     OpenH264,
+    #[cfg(test)]
+    Mock(Script),
 }
 
 impl Backend {
@@ -22,6 +30,8 @@ impl Backend {
     fn open(self, headers: &[u8]) -> Result<Box<dyn Decode>, String> {
         Ok(match self {
             Self::OpenH264 => Box::new(OpenH264Decoder::open(headers).map_err(|e| e.to_string())?),
+            #[cfg(test)]
+            Self::Mock(script) => Box::new(MockDecoder::open(script)?),
         })
     }
 }
@@ -38,6 +48,7 @@ trait Decode {
 }
 
 /// Every backend failed to start.
+#[derive(Debug)]
 pub(super) struct NoDecoder;
 
 /// A stream's decoder: the first backend that starts, in order of preference.
