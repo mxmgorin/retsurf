@@ -1,3 +1,6 @@
+//! Frame presentation: triages packets by lateness and shows each decoded frame when it falls
+//! due on the player's clock.
+
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 use std::sync::{Arc, Mutex};

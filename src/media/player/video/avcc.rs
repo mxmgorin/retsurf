@@ -1,3 +1,5 @@
+//! AVCC to Annex-B: MP4 sample framing, parameter sets and NAL unit flags.
+
 /// AVCC framing: length-prefix size and Annex-B SPS/PPS from avcC.
 pub(super) struct AvccFormat {
     len_size: usize,

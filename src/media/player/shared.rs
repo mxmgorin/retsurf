@@ -1,3 +1,5 @@
+//! State one player shares between its script-thread methods, decoder thread and SDL callback.
+
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard};

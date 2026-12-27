@@ -1,3 +1,5 @@
+//! The player's audio track: decodes packets into a stereo PCM queue.
+
 use symphonia::core::codecs::CodecParameters;
 use symphonia::core::codecs::audio::AudioDecoder as SymphoniaDecoder;
 use symphonia::core::codecs::audio::AudioDecoderOptions as SymphoniaOptions;

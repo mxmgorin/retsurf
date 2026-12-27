@@ -1,3 +1,5 @@
+//! Software H.264 decoding through openh264.
+
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 

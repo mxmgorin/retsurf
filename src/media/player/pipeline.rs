@@ -1,3 +1,6 @@
+//! The player's decoder thread: probes and demuxes the resource, routes packets to the audio
+//! and video tracks, opens the output and carries out seeks.
+
 use std::io::{self, Seek};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};

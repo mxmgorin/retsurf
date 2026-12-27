@@ -1,3 +1,5 @@
+//! Decoded pictures as tight YUV planes.
+
 use std::sync::Arc;
 
 use servo_malloc_size_of::{MallocConditionalSizeOf, MallocSizeOf, MallocSizeOfOps};

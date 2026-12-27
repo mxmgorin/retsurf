@@ -1,3 +1,5 @@
+//! A scripted decoder backend for the chain tests.
+
 use std::collections::VecDeque;
 
 use super::Decode;

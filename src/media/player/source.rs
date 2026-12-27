@@ -1,3 +1,5 @@
+//! The byte source symphonia reads the element's pushed bytes through.
+
 use std::io;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
