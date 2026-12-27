@@ -7,6 +7,7 @@ pub(super) struct AvccFormat {
 const START_CODE: [u8; 4] = [0, 0, 0, 1];
 
 const NAL_TYPE_MASK: u8 = 0x1F;
+const NAL_REF_IDC_MASK: u8 = 0x60;
 const NAL_TYPE_IDR: u8 = 5;
 const NAL_TYPE_SPS: u8 = 7;
 
@@ -74,6 +75,12 @@ impl AvccFormat {
         self.units(sample).any(is_idr)
     }
 
+    /// Whether a length-prefixed sample carries a unit with a nonzero nal_ref_idc; skipping a
+    /// sample without one breaks no later picture.
+    pub(super) fn has_reference(&self, sample: &[u8]) -> bool {
+        self.units(sample).any(is_reference)
+    }
+
     /// The NAL units of a length-prefixed sample, up to the first empty or truncated one.
     fn units<'a>(&self, sample: &'a [u8]) -> impl Iterator<Item = &'a [u8]> {
         let len_size = self.len_size;
@@ -96,6 +103,10 @@ impl AvccFormat {
 fn is_idr(unit: &[u8]) -> bool {
     unit.first()
         .is_some_and(|nal| nal & NAL_TYPE_MASK == NAL_TYPE_IDR)
+}
+
+fn is_reference(unit: &[u8]) -> bool {
+    unit.first().is_some_and(|nal| nal & NAL_REF_IDC_MASK != 0)
 }
 
 #[cfg(test)]
@@ -189,6 +200,25 @@ mod tests {
             format.to_annexb(&supported).0,
             [&START_CODE[..], &sps(31)].concat()
         );
+    }
+
+    #[test]
+    fn flags_reference_units() {
+        let format = AvccFormat::parse(&avcc()).unwrap();
+        let sample = |units: &[&[u8]]| {
+            let mut out = Vec::new();
+            for unit in units {
+                out.extend_from_slice(&(unit.len() as u32).to_be_bytes());
+                out.extend_from_slice(unit);
+            }
+            out
+        };
+        // SEI and a non-reference slice: nal_ref_idc 0 in both.
+        assert!(!format.has_reference(&sample(&[&[0x06, 0xAA], &[0x01, 0xBB]])));
+        assert!(format.has_reference(&sample(&[&[0x06, 0xAA], &[0x41, 0xBB]])));
+        assert!(format.has_reference(&sample(&[&[0x65, 0xBB]])));
+        // In-band parameter sets ahead of a non-reference slice.
+        assert!(format.has_reference(&sample(&[&[0x67, 1, 2], &[0x01, 0xBB]])));
     }
 
     /// Truncated or lying length prefixes must not panic or read past the end.

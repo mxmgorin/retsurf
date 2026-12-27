@@ -29,7 +29,7 @@ mod present;
 
 use self::avcc::AvccFormat;
 use self::decoder::H264Decoder;
-use self::present::{PACE_MIN, Pace, Presenter};
+use self::present::{PACE_MIN, Pace, Presenter, Triage, triage};
 use super::Shared;
 use super::shared::{packet_secs, track_duration_secs};
 
@@ -48,6 +48,7 @@ enum VideoMsg {
         pts: f64,
         annexb: Vec<u8>,
         keyframe: bool,
+        reference: bool,
     },
     Eos {
         epoch: u64,
@@ -190,6 +191,7 @@ impl VideoPipeline {
             pts,
             annexb,
             keyframe,
+            reference: self.format.has_reference(sample),
         };
         if block {
             return self.tx.send(msg).is_ok();
@@ -263,28 +265,33 @@ fn video_thread(
                 pts,
                 annexb,
                 keyframe,
+                reference,
                 ..
             } => {
                 log::trace!("video: packet {pts:.3}s keyframe={keyframe}");
-                if decoder.is_none() {
-                    if !keyframe {
-                        continue;
-                    }
-                    match H264Decoder::open(&headers) {
-                        Ok(fresh) => decoder = Some(fresh),
-                        Err(e) => {
-                            log::warn!("video: decoder init failed: {e}");
-                            break;
+                let verdict = presenter
+                    .lateness(pts)
+                    .map_or(Triage::Decode, |late| triage(late, reference));
+                if verdict == Triage::Resync && decoder.take().is_some() {
+                    log::debug!("video: frame {pts:.3}s too late, resyncing at the next keyframe");
+                }
+                if verdict == Triage::Decode {
+                    if decoder.is_none() && keyframe {
+                        match H264Decoder::open(&headers) {
+                            Ok(fresh) => decoder = Some(fresh),
+                            Err(e) => {
+                                log::warn!("video: decoder init failed: {e}");
+                                break;
+                            }
                         }
                     }
-                }
-                let Some(active) = decoder.as_mut() else {
-                    continue;
-                };
-                // Corrupt bitstream: rebuild at the next keyframe.
-                if let Err(e) = active.decode(&annexb, pts, |frame| presenter.queue(frame)) {
-                    log::debug!("video: decode failed: {e}");
-                    decoder = None;
+                    // Corrupt bitstream: rebuild at the next keyframe.
+                    if let Some(active) = decoder.as_mut()
+                        && let Err(e) = active.decode(&annexb, pts, |frame| presenter.queue(frame))
+                    {
+                        log::debug!("video: decode failed: {e}");
+                        decoder = None;
+                    }
                 }
                 presenter.present_due(epoch, &flush, false);
             }

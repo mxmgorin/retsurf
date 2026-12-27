@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Link hints marked links hidden under a sticky header, a banner or a dialog, and picking one clicked what covered it
 - Starting on a bookmark (`--open ID`, `--kiosk --open ID`, or a PATH a bookmark matches) crashed at startup
 - Audio and video left unpaused at their end, so play did not start them again
+- Video freezing on devices too slow to decode it in real time
 
 ## [0.14.0] - 2026-12-22
 
