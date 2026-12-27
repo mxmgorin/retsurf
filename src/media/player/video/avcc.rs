@@ -59,25 +59,43 @@ impl AvccFormat {
     pub(super) fn to_annexb(&self, sample: &[u8]) -> (Vec<u8>, bool) {
         let mut out = Vec::with_capacity(sample.len() + 8);
         let mut keyframe = false;
-        let mut pos = 0;
-        while pos + self.len_size <= sample.len() {
-            let mut len = 0usize;
-            for &byte in &sample[pos..pos + self.len_size] {
-                len = len << 8 | byte as usize;
-            }
-            pos += self.len_size;
-            if len == 0 || pos + len > sample.len() {
-                break;
-            }
-            keyframe |= sample[pos] & NAL_TYPE_MASK == NAL_TYPE_IDR;
+        for unit in self.units(sample) {
+            keyframe |= is_idr(unit);
             out.extend_from_slice(&START_CODE);
             let start = out.len();
-            out.extend_from_slice(&sample[pos..pos + len]);
+            out.extend_from_slice(unit);
             clamp_sps_level(&mut out[start..]);
-            pos += len;
         }
         (out, keyframe)
     }
+
+    /// Whether a length-prefixed sample carries an IDR unit.
+    pub(super) fn has_idr(&self, sample: &[u8]) -> bool {
+        self.units(sample).any(is_idr)
+    }
+
+    /// The NAL units of a length-prefixed sample, up to the first empty or truncated one.
+    fn units<'a>(&self, sample: &'a [u8]) -> impl Iterator<Item = &'a [u8]> {
+        let len_size = self.len_size;
+        let mut pos = 0;
+        std::iter::from_fn(move || {
+            let prefix = sample.get(pos..pos + len_size)?;
+            let len = prefix
+                .iter()
+                .fold(0usize, |len, &byte| len << 8 | usize::from(byte));
+            let start = pos + len_size;
+            let unit = sample
+                .get(start..start.checked_add(len)?)
+                .filter(|unit| !unit.is_empty())?;
+            pos = start + len;
+            Some(unit)
+        })
+    }
+}
+
+fn is_idr(unit: &[u8]) -> bool {
+    unit.first()
+        .is_some_and(|nal| nal & NAL_TYPE_MASK == NAL_TYPE_IDR)
 }
 
 #[cfg(test)]
@@ -119,6 +137,7 @@ mod tests {
 
         let (annexb, keyframe) = format.to_annexb(&sample);
         assert!(keyframe);
+        assert!(format.has_idr(&sample));
         assert_eq!(
             annexb,
             [
@@ -132,6 +151,7 @@ mod tests {
 
         let (only_p, keyframe) = format.to_annexb(&sample[..6]);
         assert!(!keyframe);
+        assert!(!format.has_idr(&sample[..6]));
         assert_eq!(only_p, [&START_CODE[..], &[0x41, 0xAA]].concat());
     }
 
@@ -181,6 +201,7 @@ mod tests {
         let (out, keyframe) = format.to_annexb(&lying);
         assert!(out.is_empty());
         assert!(!keyframe);
+        assert!(!format.has_idr(&lying));
         assert_eq!(format.to_annexb(&[0, 0]).0, Vec::<u8>::new());
     }
 }

@@ -218,7 +218,7 @@ impl VideoPipeline {
 
     /// Whether an MP4 sample carries an IDR; the demuxer's seek scan needs it.
     pub(crate) fn is_keyframe(&self, sample: &[u8]) -> bool {
-        self.format.to_annexb(sample).1
+        self.format.has_idr(sample)
     }
 
     pub(crate) fn send_eos(&self) {
