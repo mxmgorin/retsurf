@@ -4,6 +4,37 @@ use servo_malloc_size_of::{MallocConditionalSizeOf, MallocSizeOf, MallocSizeOfOp
 use servo_media::player::video::{Buffer, VideoFrame, VideoFrameData};
 use yuv::{YuvPlanarImage, YuvRange, YuvStandardMatrix, yuv420_to_bgra};
 
+/// One plane of a decoded picture: rows lie `row_stride` bytes apart, samples `pixel_stride`.
+pub(super) struct Plane<'a> {
+    pub(super) data: &'a [u8],
+    pub(super) row_stride: usize,
+    pub(super) pixel_stride: usize,
+}
+
+impl<'a> Plane<'a> {
+    /// A plane whose samples lie next to each other.
+    pub(super) fn planar(data: &'a [u8], row_stride: usize) -> Self {
+        Self {
+            data,
+            row_stride,
+            pixel_stride: 1,
+        }
+    }
+
+    /// Copies the top-left `width` x `height` samples; returns them without row padding.
+    fn tight(&self, width: usize, height: usize) -> Vec<u8> {
+        let mut out = Vec::with_capacity(width * height);
+        for row in self.data.chunks(self.row_stride).take(height) {
+            if self.pixel_stride == 1 {
+                out.extend_from_slice(&row[..width]);
+            } else {
+                out.extend(row.iter().step_by(self.pixel_stride).take(width));
+            }
+        }
+        out
+    }
+}
+
 /// A decoded frame waiting for its presentation time; tight YUV 420 planes.
 pub(super) struct Frame {
     pts_us: i64,
@@ -15,28 +46,20 @@ pub(super) struct Frame {
 }
 
 impl Frame {
-    /// Copies I420 planes whose rows lie `strides` bytes apart into a frame shown at `pts` seconds.
-    pub(super) fn copy_i420(
+    /// Copies 4:2:0 Y, U and V planes into a frame shown at `pts` seconds.
+    pub(super) fn copy_yuv420(
         pts: f64,
         (width, height): (usize, usize),
-        [y, u, v]: [&[u8]; 3],
-        [sy, su, sv]: [usize; 3],
+        [y, u, v]: [Plane; 3],
     ) -> Self {
         let (cw, ch) = (width.div_ceil(2), height.div_ceil(2));
-        let tight = |src: &[u8], stride: usize, w: usize, h: usize| {
-            let mut out = Vec::with_capacity(w * h);
-            for row in 0..h {
-                out.extend_from_slice(&src[row * stride..row * stride + w]);
-            }
-            out
-        };
         Self {
             pts_us: (pts * 1e6) as i64,
             width,
             height,
-            y: tight(y, sy, width, height),
-            u: tight(u, su, cw, ch),
-            v: tight(v, sv, cw, ch),
+            y: y.tight(width, height),
+            u: u.tight(cw, ch),
+            v: v.tight(cw, ch),
         }
     }
 
@@ -106,5 +129,36 @@ impl MallocSizeOf for BgraBuffer {
 impl Buffer for BgraBuffer {
     fn to_vec(&self) -> Option<VideoFrameData> {
         Some(VideoFrameData::Raw(self.0.clone()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_interleaved_chroma() {
+        let y = [1, 2, 3, 4, 0, 0, 5, 6, 7, 8, 0, 0];
+        let uv = [10, 20, 11, 21, 0, 0];
+        let frame = Frame::copy_yuv420(
+            0.0,
+            (4, 2),
+            [
+                Plane::planar(&y, 6),
+                Plane {
+                    data: &uv,
+                    row_stride: 6,
+                    pixel_stride: 2,
+                },
+                Plane {
+                    data: &uv[1..],
+                    row_stride: 6,
+                    pixel_stride: 2,
+                },
+            ],
+        );
+        assert_eq!(frame.y, [1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(frame.u, [10, 11]);
+        assert_eq!(frame.v, [20, 21]);
     }
 }

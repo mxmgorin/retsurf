@@ -5,7 +5,7 @@ use openh264::OpenH264API;
 use openh264::decoder::{DecodedYUV, Decoder, DecoderConfig, Flush};
 use openh264::formats::YUVSource;
 
-use super::frame::Frame;
+use super::frame::{Frame, Plane};
 
 /// An openh264 decoder that stamps every picture it outputs with its presentation time.
 pub(super) struct H264Decoder {
@@ -70,10 +70,14 @@ impl H264Decoder {
 
 /// Copies an openh264 picture into a frame shown at `pts` seconds.
 fn copy_picture(yuv: &DecodedYUV, pts: f64) -> Frame {
-    Frame::copy_i420(
+    let (sy, su, sv) = yuv.strides();
+    Frame::copy_yuv420(
         pts,
         yuv.dimensions(),
-        [yuv.y(), yuv.u(), yuv.v()],
-        yuv.strides().into(),
+        [
+            Plane::planar(yuv.y(), sy),
+            Plane::planar(yuv.u(), su),
+            Plane::planar(yuv.v(), sv),
+        ],
     )
 }
