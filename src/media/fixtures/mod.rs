@@ -8,6 +8,7 @@ pub(super) const TONE_PEAK: f32 = 0.5;
 /// Clips from `make.sh`: H.264 with an AAC track, and the same video alone.
 pub(super) const AV_CLIP: &[u8] = include_bytes!("av.mp4");
 pub(super) const VIDEO_CLIP: &[u8] = include_bytes!("v.mp4");
+pub(super) const VIDEO_SECONDS: f64 = 1.0;
 pub(super) const VIDEO_FRAMES: usize = 30;
 pub(super) const VIDEO_SIZE: (i32, i32) = (64, 64);
 
