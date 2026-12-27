@@ -5,12 +5,11 @@
 //! backend-independent, so WebAudio only needed somewhere for the rendered blocks to
 //! go (see [`sink`]) and a decoder for `decodeAudioData` (see [`decoder`]);
 //! `<audio>` gets a demuxing [`Player`] on symphonia (see [`player`]). Both reach
-//! the speakers through one SDL device per sample rate (see [`mixer`]). MediaStream/
+//! the speakers through one SDL device per sample rate (see [`output`]). MediaStream/
 //! WebRTC would need a capture stack, not SDL2's job — those keep the dummy types.
 
 mod decoder;
-mod device;
-mod mixer;
+mod output;
 mod player;
 mod sink;
 
@@ -380,4 +379,12 @@ pub(crate) fn triage_decode(e: symphonia::core::errors::Error) -> DecodeFailure 
         Error::ResetRequired => DecodeFailure::Stop,
         e => DecodeFailure::Fatal(e),
     }
+}
+
+/// Poison-tolerant lock: an SDL callback must not unwind across FFI, and a
+/// panicked producer thread must not take its peer down with it.
+pub(crate) fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }

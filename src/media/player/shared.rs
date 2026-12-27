@@ -9,8 +9,8 @@ use servo_media::player::PlayerEvent;
 use symphonia::core::formats::Track;
 use symphonia::core::units::{TimeBase, Timestamp};
 
-use crate::media::device::CHANNELS;
-use crate::media::mixer::{MixSource, mix_from};
+use crate::media::output::device::CHANNELS;
+use crate::media::output::{MixSource, mix_from};
 
 /// `push_data` refuses bytes past this much buffered input; the element cancels
 /// the fetch and the decoder requests a refetch when it runs dry. Bounds what a
@@ -29,7 +29,7 @@ const NO_SEEK: u64 = u64::MAX;
 /// them (whichever is driving), so both must throttle alike.
 pub(super) const POSITION_EVENT_SECONDS: f64 = 0.25;
 
-pub(super) use crate::media::device::lock;
+pub(super) use crate::media::lock;
 
 pub(super) fn wait<'a, T>(cv: &Condvar, guard: MutexGuard<'a, T>) -> MutexGuard<'a, T> {
     cv.wait(guard)

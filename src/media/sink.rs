@@ -1,4 +1,4 @@
-//! WebAudio output: a servo-media [`AudioSink`] playing through the mixer.
+//! WebAudio output: a servo-media [`AudioSink`] playing through the shared output.
 //!
 //! Servo's render thread parks as soon as [`AudioSink::has_enough_data`] is true and
 //! only [`AudioRenderThreadMsg::SinkNeedData`] wakes it, so draining the queue must
@@ -15,15 +15,16 @@ use servo_media::audio::render_thread::{AudioRenderThreadMsg, SinkEosCallback};
 use servo_media::audio::sink::{AudioSink, AudioSinkError};
 use servo_media::streams::MediaSocket;
 
-use super::device::{BUFFER_FRAMES, CHANNELS, lock};
-use super::mixer::{self, Attachment, MixSource, mix_from};
+use crate::media::lock;
+use crate::media::output::device::{BUFFER_FRAMES, CHANNELS};
+use crate::media::output::{self, Attachment, MixSource, mix_from};
 
 /// Queue depth ahead of the device: the render thread idles above this mark and is
 /// woken below it. Four device buffers ride out a slow render pass.
 const QUEUE_TARGET_SAMPLES: usize = 4 * BUFFER_FRAMES as usize * CHANNELS as usize;
 
 /// Shared between Servo's render thread and SDL's audio thread. One mutex covers
-/// both fields: the mixer needs them together and each section is a memcpy.
+/// both fields: `mix_into` needs them together.
 #[derive(Default)]
 struct Queue {
     /// Interleaved stereo samples waiting to be played.
@@ -93,7 +94,7 @@ impl AudioSink for SdlAudioSink {
         let mut attachment = self.attachment.borrow_mut();
         if attachment.is_none() {
             let source: Arc<dyn MixSource> = self.queue.clone();
-            *attachment = Some(mixer::attach(self.sample_rate.get(), source).map_err(|e| {
+            *attachment = Some(output::attach(self.sample_rate.get(), source).map_err(|e| {
                 log::warn!("audio: could not open playback device: {e}");
                 AudioSinkError::Backend(e)
             })?);

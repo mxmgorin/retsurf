@@ -1,5 +1,5 @@
 //! `<audio>` and `<video>`: a servo-media [`Player`] that demuxes with symphonia and plays
-//! through SDL2 (see [`super::device`]). The element pushes the response bytes
+//! through SDL2 (see [`super::output::device`]). The element pushes the response bytes
 //! in, but only after the player asks with `NeedData`: every fetch, a seek's
 //! included, starts locked. Backpressure is `push_data` returning
 //! `Err(EnoughData)`, which cancels the fetch, and bytes at an offset come only

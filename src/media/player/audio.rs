@@ -7,7 +7,7 @@ use symphonia::core::units::TimeBase;
 
 use super::shared::{Pcm, Shared, lock, packet_secs, track_duration_secs};
 use super::video::VideoPipeline;
-use crate::media::device::CHANNELS;
+use crate::media::output::device::CHANNELS;
 use crate::media::{DecodeFailure, triage_decode};
 
 /// Decoded PCM buffered ahead of the device; rides out refetch latency.

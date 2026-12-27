@@ -18,7 +18,7 @@ use super::audio::{AudioPipeline, AudioTrack, Decoded};
 use super::shared::{POSITION_EVENT_SECONDS, Pcm, Shared, lock, wait};
 use super::source::ByteReader;
 use super::video::VideoPipeline;
-use crate::media::mixer::{self, Attachment};
+use crate::media::output::{self, Attachment};
 
 pub(super) fn spawn_decoder(
     shared: Arc<Shared>,
@@ -246,7 +246,7 @@ impl Pipeline {
             let queue_empty = lock(&self.shared.pcm).queue.is_empty();
             let want_play = self.audio_should_play(queue_empty);
             if want_play && matches!(self.output, Output::Unopened) {
-                self.output = match mixer::attach(a.rate as f32, self.shared.clone()) {
+                self.output = match output::attach(a.rate as f32, self.shared.clone()) {
                     Ok(attachment) => Output::Open(attachment),
                     Err(e) => {
                         // Decoding continues; the queue fills and everything parks.

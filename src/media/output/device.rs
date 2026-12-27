@@ -1,4 +1,4 @@
-//! Raw-SDL playback device, opened by the mixer once per sample rate.
+//! Raw-SDL playback device.
 //!
 //! Runs through `sdl2::sys` because rust-sdl2's safe `AudioDevice` owns an `!Send`
 //! `AudioSubsystem`, while both users live on threads other than main. Keeping
@@ -65,14 +65,6 @@ impl Drop for Device {
         // Joins SDL's audio thread, so no callback can be in flight afterwards.
         unsafe { sys::SDL_CloseAudioDevice(self.id) };
     }
-}
-
-/// Poison-tolerant lock: an SDL callback must not unwind across FFI, and a
-/// panicked producer thread must not take its peer down with it.
-pub(crate) fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// The callback's `stream` as the f32 slice SDL sized it as. Safety:

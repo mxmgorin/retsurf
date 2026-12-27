@@ -12,7 +12,10 @@ use std::ffi::{c_int, c_void};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use super::device::{Device, lock, out_slice};
+pub(super) mod device;
+
+use self::device::{Device, out_slice};
+use super::lock;
 
 /// Audio that can be summed into a shared device buffer.
 pub(crate) trait MixSource: Send + Sync {
