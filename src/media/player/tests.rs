@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 
 const RATE: u32 = 44_100;
 const CLIP_SECONDS: u32 = 2;
+/// Frames in a clip whose duration is no whole number of nanoseconds.
+const ODD_CLIP_FRAMES: u32 = 2618;
 
 /// Player test clips from `fixtures/make.sh`: H.264 with an AAC track, and the same video alone.
 const AV_CLIP: &[u8] = include_bytes!("fixtures/av.mp4");
@@ -445,6 +447,50 @@ fn seek_after_the_end_replays_mp4() {
     wait_for("the second end", || ended(&events) == 2);
     let second = frames.lock().unwrap().0.len() - first;
     assert!(second >= VIDEO_FRAMES / 2, "{second} frames on the replay");
+}
+
+/// The element ends playback only at or past the duration it was given, so the
+/// last position before EndOfStream may not fall short of it.
+#[test]
+fn ends_at_the_announced_duration() {
+    let (player, events) = new_player(StreamType::Seekable);
+    let wav = synth_wav(RATE, 1, ODD_CLIP_FRAMES);
+    player.set_input_size(wav.len() as u64).unwrap();
+    player.push_data(wav).unwrap();
+    player.end_of_stream().unwrap();
+    wait_for("preroll", || {
+        has(&events, |e| {
+            matches!(e, PlayerEvent::StateChanged(PlaybackState::Paused))
+        })
+    });
+    player.play().unwrap();
+
+    // No SDL in tests: stand in for the device by draining the queue.
+    wait_for("end of stream", || {
+        lock(&player.shared.pcm).queue.clear();
+        player.shared.work_cv.notify_all();
+        has(&events, |e| matches!(e, PlayerEvent::EndOfStream))
+    });
+
+    let events = events.lock().unwrap();
+    let duration = events
+        .iter()
+        .find_map(|e| match e {
+            PlayerEvent::MetadataUpdated(m) => m.duration,
+            _ => None,
+        })
+        .expect("wav length is known")
+        .as_secs_f64();
+    let last = events
+        .iter()
+        .take_while(|e| !matches!(e, PlayerEvent::EndOfStream))
+        .filter_map(|e| match e {
+            PlayerEvent::PositionChanged(p) => Some(*p),
+            _ => None,
+        })
+        .last()
+        .expect("a position before the end");
+    assert!(last >= duration, "ended at {last}, duration {duration}");
 }
 
 #[test]

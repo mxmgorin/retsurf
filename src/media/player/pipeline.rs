@@ -270,6 +270,7 @@ impl Pipeline {
                 v.send_eos();
             }
         }
+        let duration = lock(&self.shared.meta).duration_secs;
         let mut pcm = lock(&self.shared.pcm);
         let audio_drained = pcm.queue.is_empty();
         if let Some(a) = &self.audio {
@@ -282,7 +283,8 @@ impl Pipeline {
             if self.audio.is_some() {
                 // Land currentTime on the clip's end, not the last 250 ms
                 // tick, before the element hears `ended`.
-                let end = pcm.decoded_secs;
+                // At least the announced duration: the element ends playback no sooner.
+                let end = duration.map_or(pcm.decoded_secs, |d| pcm.decoded_secs.max(d));
                 if end > pcm.last_emitted_pos {
                     pcm.last_emitted_pos = end;
                     self.shared.events.send(PlayerEvent::PositionChanged(end));
