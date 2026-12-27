@@ -23,6 +23,8 @@ use symphonia::core::formats::{FormatOptions, TrackType};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 
+use crate::media::{DecodeFailure, triage_decode};
+
 /// Channel ceiling: `progress` identifies a channel by a bit in a `u32` mask.
 const MAX_CHANNELS: usize = u32::BITS as usize;
 
@@ -114,11 +116,11 @@ fn decode_planar(
 
         let audio = match decoder.decode(&packet) {
             Ok(audio) => audio,
-            Err(e) => match super::triage_decode(e) {
-                super::DecodeFailure::Skip => continue,
+            Err(e) => match triage_decode(e) {
+                DecodeFailure::Skip => continue,
                 // Keep what decoded up to the parameter change.
-                super::DecodeFailure::Stop => break,
-                super::DecodeFailure::Fatal(e) => return Err(from_symphonia(e)),
+                DecodeFailure::Stop => break,
+                DecodeFailure::Fatal(e) => return Err(from_symphonia(e)),
             },
         };
         if audio.frames() == 0 {

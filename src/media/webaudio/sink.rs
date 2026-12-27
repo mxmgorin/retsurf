@@ -24,7 +24,7 @@ use crate::media::output::{self, Attachment, MixSource, mix_from};
 const QUEUE_TARGET_SAMPLES: usize = 4 * BUFFER_FRAMES as usize * CHANNELS as usize;
 
 /// Shared between Servo's render thread and SDL's audio thread. One mutex covers
-/// both fields: `mix_into` needs them together.
+/// both fields: they are read together and each section is a memcpy.
 #[derive(Default)]
 struct Queue {
     /// Interleaved stereo samples waiting to be played.

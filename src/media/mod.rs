@@ -3,15 +3,14 @@
 //! Servo's only real backend needs GStreamer, absent from the handheld firmwares,
 //! so retsurf registers its own before Servo installs the dummy. The audio graph is
 //! backend-independent, so WebAudio only needed somewhere for the rendered blocks to
-//! go (see [`sink`]) and a decoder for `decodeAudioData` (see [`decoder`]);
+//! go (see [`webaudio::sink`]) and a decoder for `decodeAudioData` (see [`webaudio::decode`]);
 //! `<audio>` gets a demuxing [`Player`] on symphonia (see [`player`]). Both reach
 //! the speakers through one SDL device per sample rate (see [`output`]). MediaStream/
 //! WebRTC would need a capture stack, not SDL2's job — those keep the dummy types.
 
-mod decoder;
 mod output;
 mod player;
-mod sink;
+mod webaudio;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -37,9 +36,9 @@ use servo_media_dummy::{
     DummyMediaOutput, DummyPlayer, DummySocket, DummyStreamReader, DummyWebRtcController,
 };
 
-use decoder::SymphoniaAudioDecoder;
 use player::SdlPlayer;
-use sink::SdlAudioSink;
+use webaudio::decode::SymphoniaAudioDecoder;
+use webaudio::sink::SdlAudioSink;
 
 /// A static because `make_sink`/`make_decoder` are associated functions with no
 /// access to the backend instance.

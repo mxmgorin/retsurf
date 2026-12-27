@@ -1,7 +1,7 @@
 use super::source::ByteReader;
 use super::*;
-use crate::media::decoder::{TONE_HZ, TONE_PEAK, synth_wav};
 use crate::media::output::device::CHANNELS;
+use crate::media::webaudio::decode::{TONE_HZ, TONE_PEAK, synth_wav};
 use servo_media::player::SeekLock;
 use servo_media::player::video::VideoFrame;
 use std::io::{Read, Seek, SeekFrom};
