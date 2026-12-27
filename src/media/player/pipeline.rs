@@ -225,15 +225,19 @@ impl Pipeline {
         self.shared.events.send(PlayerEvent::SeekDone(target));
     }
 
+    /// Whether audio should be playing, given whether its queue is empty.
+    fn audio_should_play(&self, queue_empty: bool) -> bool {
+        // Mixing follows the flags, and nothing left to play stops it too: an ended
+        // element would keep the hardware ticking silence.
+        !(self.shared.paused.load(Ordering::SeqCst) || (self.at_eof && queue_empty))
+    }
+
     /// Opens the playback device once audio should play, and keeps it running only while it
     /// should.
     fn drive_output(&mut self) {
-        // Mixing follows the flags, and nothing left to play stops it too: an ended
-        // element would keep the hardware ticking silence.
         if let Some(a) = &self.audio {
             let queue_empty = lock(&self.shared.pcm).queue.is_empty();
-            let want_play =
-                !(self.shared.paused.load(Ordering::SeqCst) || (self.at_eof && queue_empty));
+            let want_play = self.audio_should_play(queue_empty);
             if want_play && matches!(self.output, Output::Unopened) {
                 self.output = match mixer::attach(a.rate as f32, self.shared.clone()) {
                     Ok(attachment) => Output::Open(attachment),
@@ -262,8 +266,7 @@ impl Pipeline {
         let mut pcm = lock(&self.shared.pcm);
         let audio_drained = pcm.queue.is_empty();
         if let Some(a) = &self.audio {
-            let playing =
-                !(self.shared.paused.load(Ordering::SeqCst) || (self.at_eof && audio_drained));
+            let playing = self.audio_should_play(audio_drained);
             emit_position(&self.shared, &mut pcm, a.rate, playing);
         }
         let video_done = self.video.as_ref().is_none_or(VideoPipeline::is_done);
