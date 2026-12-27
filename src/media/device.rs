@@ -10,8 +10,8 @@ use std::ptr;
 
 use sdl2::sys;
 
-/// Device buffer in frames (SDL wants a power of two). ~23 ms at 44.1 kHz: snappy
-/// without waking a handheld's audio thread every few milliseconds.
+/// Device buffer in frames, a power of two for SDL: short enough to start snappily,
+/// long enough to spare a handheld's audio thread.
 pub const BUFFER_FRAMES: u16 = 1024;
 
 /// Everything is mixed to stereo before it reaches a device.

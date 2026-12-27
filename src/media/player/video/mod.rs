@@ -39,7 +39,7 @@ use super::shared::{packet_secs, track_duration_secs};
 const CHANNEL_PACKETS: usize = 256;
 
 /// How long a full channel may stall the demuxer before video is declared
-/// lagging; the audio side has ~1 s of PCM buffered to ride this out.
+/// lagging; the audio side has enough PCM buffered to ride this out.
 const SEND_PATIENCE: Duration = Duration::from_millis(250);
 
 enum VideoMsg {
@@ -153,7 +153,7 @@ impl VideoPipeline {
 
     /// Hands a video packet to the video thread. With audio, a full channel means
     /// video is lagging: drop until the next IDR fits, audio stays smooth. Without
-    /// audio the blocking send IS the demux pacing.
+    /// audio the blocking send is the demux pacing.
     pub(crate) fn route(&mut self, packet: &Packet, has_audio: bool) {
         if self.track_id != packet.track_id {
             return;

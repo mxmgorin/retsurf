@@ -6,7 +6,7 @@
 //! recovers the index as `log2(mask)`.
 //!
 //! Resampling is ours: Servo builds the `AudioBuffer` at the context rate, never the
-//! file's, so a 48 kHz file in a 44.1 kHz context would play sharp.
+//! file's, so a file at another rate would play at the wrong pitch.
 
 use std::io::Cursor;
 
@@ -29,7 +29,7 @@ const MAX_CHANNELS: usize = u32::BITS as usize;
 /// Frames per resampler pass; only sets how much rubato buffers internally.
 const RESAMPLE_CHUNK_FRAMES: usize = 1024;
 
-/// Better than linear on the common 48 -> 44.1 kHz step, far cheaper than sinc.
+/// Accurate enough for the small ratio between common rates, and cheap.
 const RESAMPLE_DEGREE: PolynomialDegree = PolynomialDegree::Cubic;
 
 /// A fixed ratio, so rubato never needs headroom for a ratio change.

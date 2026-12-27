@@ -19,7 +19,7 @@ use super::device::{BUFFER_FRAMES, CHANNELS, lock};
 use super::mixer::{self, Attachment, MixSource, mix_from};
 
 /// Queue depth ahead of the device: the render thread idles above this mark and is
-/// woken below it. Four device buffers (~93 ms) rides out a slow render pass.
+/// woken below it. Four device buffers ride out a slow render pass.
 const QUEUE_TARGET_SAMPLES: usize = 4 * BUFFER_FRAMES as usize * CHANNELS as usize;
 
 /// Shared between Servo's render thread and SDL's audio thread. One mutex covers

@@ -281,9 +281,8 @@ impl Pipeline {
         if audio_drained && video_done && self.stage == Stage::Draining {
             self.stage = Stage::Ended;
             if self.audio.is_some() {
-                // Land currentTime on the clip's end, not the last 250 ms
-                // tick, before the element hears `ended`.
-                // At least the announced duration: the element ends playback no sooner.
+                // Land currentTime on the end, at least the announced duration, before
+                // the element hears `ended`.
                 let end = duration.map_or(pcm.decoded_secs, |d| pcm.decoded_secs.max(d));
                 if end > pcm.last_emitted_pos {
                     pcm.last_emitted_pos = end;
