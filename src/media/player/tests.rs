@@ -1,7 +1,9 @@
 use super::source::ByteReader;
 use super::*;
+use crate::media::fixtures::{
+    AV_CLIP, VIDEO_CLIP, VIDEO_FRAMES, VIDEO_SIZE, synth_wav, tone_sample,
+};
 use crate::media::output::device::CHANNELS;
-use crate::media::webaudio::decode::{TONE_HZ, TONE_PEAK, synth_wav};
 use servo_media::player::SeekLock;
 use servo_media::player::video::VideoFrame;
 use std::io::{Read, Seek, SeekFrom};
@@ -12,12 +14,6 @@ const RATE: u32 = 44_100;
 const CLIP_SECONDS: u32 = 2;
 /// Frames in a clip whose duration is no whole number of nanoseconds.
 const ODD_CLIP_FRAMES: u32 = 2618;
-
-/// Player test clips from `fixtures/make.sh`: H.264 with an AAC track, and the same video alone.
-const AV_CLIP: &[u8] = include_bytes!("fixtures/av.mp4");
-const VIDEO_CLIP: &[u8] = include_bytes!("fixtures/v.mp4");
-const VIDEO_FRAMES: usize = 30;
-const VIDEO_SIZE: (i32, i32) = (64, 64);
 
 /// How often the stand-in device drains.
 const DRAIN_TICK: Duration = Duration::from_millis(2);
@@ -94,13 +90,6 @@ fn drain_until(player: &SdlPlayer, what: &str, speed: f64, mut done: impl FnMut(
 
 fn count(events: &Mutex<Vec<PlayerEvent>>, pred: impl Fn(&PlayerEvent) -> bool) -> usize {
     events.lock().unwrap().iter().filter(|e| pred(e)).count()
-}
-
-/// The tone's sample at `frame` as the decoder hands it over.
-fn tone_sample(frame: u32) -> f32 {
-    let phase = std::f32::consts::TAU * TONE_HZ * frame as f32 / RATE as f32;
-    let sample = (phase.sin() * TONE_PEAK * f32::from(i16::MAX)) as i16;
-    f32::from(sample) / -f32::from(i16::MIN)
 }
 
 /// The sizes of the frames a player rendered, in order.
@@ -325,7 +314,7 @@ fn seek_trims_audio_to_the_target() {
         .take(CHECKED_FRAMES as usize)
         .enumerate()
     {
-        let expected = tone_sample(TARGET_FRAME + i as u32);
+        let expected = tone_sample(RATE, TARGET_FRAME + i as u32);
         assert!(
             (left - expected).abs() < 1e-3,
             "frame {i} after the seek: {left} != {expected}"

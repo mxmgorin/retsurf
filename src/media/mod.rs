@@ -8,6 +8,8 @@
 //! the speakers through one SDL device per sample rate (see [`output`]). MediaStream/
 //! WebRTC would need a capture stack, not SDL2's job — those keep the dummy types.
 
+#[cfg(test)]
+mod fixtures;
 mod output;
 mod player;
 mod webaudio;
