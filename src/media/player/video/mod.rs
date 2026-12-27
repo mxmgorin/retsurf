@@ -1,4 +1,4 @@
-//! `<video>`: H.264 decode (openh264) and frame presentation for [`super::player`].
+//! `<video>`: H.264 decoding and frame presentation for [`super`].
 //!
 //! The demux thread routes video packets here over a bounded channel; this
 //! module's thread decodes them and presents each picture against the
@@ -28,7 +28,7 @@ mod frame;
 mod present;
 
 use self::avcc::AvccFormat;
-use self::decoder::{Backend, Decode};
+use self::decoder::{Backend, DecoderChain, NoDecoder};
 use self::present::{PACE_MIN, Pace, Presenter, Triage, triage};
 use super::Shared;
 use super::shared::{packet_secs, track_duration_secs};
@@ -238,7 +238,7 @@ fn video_thread(
     done: Arc<AtomicBool>,
     headers: Vec<u8>,
 ) {
-    let mut decoder: Option<Box<dyn Decode>> = None;
+    let mut decoders = DecoderChain::new(Backend::preferred(), headers);
     let mut epoch = 0u64;
     let mut presenter = Presenter::new(shared.clone(), renderer);
 
@@ -255,7 +255,7 @@ fn video_thread(
         if msg_epoch > epoch {
             // A seek: resync at the next IDR, drop everything queued.
             epoch = msg_epoch;
-            decoder = None;
+            decoders.close();
             presenter.reset(flush.target());
             done.store(false, Ordering::SeqCst);
         }
@@ -272,34 +272,20 @@ fn video_thread(
                 let verdict = presenter
                     .lateness(pts)
                     .map_or(Triage::Decode, |late| triage(late, reference));
-                if verdict == Triage::Resync && decoder.take().is_some() {
+                if verdict == Triage::Resync && decoders.close() {
                     log::debug!("video: frame {pts:.3}s too late, resyncing at the next keyframe");
                 }
-                if verdict == Triage::Decode {
-                    if decoder.is_none() && keyframe {
-                        match Backend::OpenH264.open(&headers) {
-                            Ok(fresh) => decoder = Some(fresh),
-                            Err(e) => {
-                                log::warn!("video: decoder init failed: {e}");
-                                break;
-                            }
-                        }
-                    }
-                    // Corrupt bitstream: rebuild at the next keyframe.
-                    if let Some(active) = decoder.as_mut()
-                        && let Err(e) =
-                            active.decode(&annexb, pts, &mut |frame| presenter.queue(frame))
-                    {
-                        log::debug!("video: decode failed: {e}");
-                        decoder = None;
-                    }
+                if verdict == Triage::Decode
+                    && let Err(NoDecoder) =
+                        decoders.decode(&annexb, pts, keyframe, |frame| presenter.queue(frame))
+                {
+                    log::warn!("video: no decoder could start");
+                    break;
                 }
                 presenter.present_due(epoch, &flush, false);
             }
             VideoMsg::Eos { .. } => {
-                if let Some(active) = decoder.take() {
-                    active.finish(&mut |frame| presenter.queue(frame));
-                }
+                decoders.finish(|frame| presenter.queue(frame));
                 if matches!(presenter.present_due(epoch, &flush, true), Pace::Drained) {
                     done.store(true, Ordering::SeqCst);
                     shared.notify_work();
