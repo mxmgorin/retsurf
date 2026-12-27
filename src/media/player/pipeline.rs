@@ -84,6 +84,14 @@ fn run_pipeline(
     pipeline.run()
 }
 
+/// The playback device, opened once audio should first play.
+enum Output {
+    Unopened,
+    Open(Attachment),
+    /// Opening failed; decoding goes on without a device.
+    Failed,
+}
+
 /// One player's demuxer and decoders, driven by its decoder thread.
 struct Pipeline {
     shared: Arc<Shared>,
@@ -91,8 +99,7 @@ struct Pipeline {
     reader: Box<dyn FormatReader>,
     audio: Option<AudioPipeline>,
     video: Option<VideoPipeline>,
-    attachment: Option<Attachment>,
-    open_failed: bool,
+    output: Output,
     /// The demuxer ran dry for good; cleared only by a seek (`loop` attribute).
     at_eof: bool,
     eos_sent: bool,
@@ -138,8 +145,7 @@ impl Pipeline {
             reader,
             audio,
             video,
-            attachment: None,
-            open_failed: false,
+            output: Output::Unopened,
             at_eof: false,
             eos_sent: false,
             eos_announced: false,
@@ -228,17 +234,17 @@ impl Pipeline {
             let queue_empty = lock(&self.shared.pcm).queue.is_empty();
             let want_play =
                 !(self.shared.paused.load(Ordering::SeqCst) || (self.at_eof && queue_empty));
-            if want_play && self.attachment.is_none() && !self.open_failed {
-                match mixer::attach(a.rate as f32, self.shared.clone()) {
-                    Ok(attached) => self.attachment = Some(attached),
+            if want_play && matches!(self.output, Output::Unopened) {
+                self.output = match mixer::attach(a.rate as f32, self.shared.clone()) {
+                    Ok(attachment) => Output::Open(attachment),
                     Err(e) => {
                         // Decoding continues; the queue fills and everything parks.
                         log::warn!("audio: could not open playback device: {e}");
-                        self.open_failed = true;
+                        Output::Failed
                     }
-                }
+                };
             }
-            if let Some(attachment) = &self.attachment {
+            if let Output::Open(attachment) = &self.output {
                 attachment.set_active(want_play);
             }
         }
