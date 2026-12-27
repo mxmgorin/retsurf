@@ -49,7 +49,7 @@ fn plays_audio_and_video_to_the_end() {
     );
 
     player.play().unwrap();
-    drain_until(&player, "end of stream", REAL_TIME, || ended(&events) == 1);
+    wait_for_end(&events, 1);
 
     let frames = frames.lock().unwrap();
     assert!(
@@ -71,7 +71,7 @@ fn plays_video_alone_to_the_end() {
     assert!(metadata.audio_tracks.is_empty());
 
     player.play().unwrap();
-    wait_for("end of stream", || ended(&events) == 1);
+    wait_for_end(&events, 1);
 
     let rendered = frames.lock().unwrap().0.len();
     assert!(rendered >= VIDEO_FRAMES / 2, "{rendered} frames");
@@ -99,7 +99,7 @@ fn seek_shows_video_from_the_target() {
     wait_for("the target's frame", || frames_after_seek() > 0);
 
     player.play().unwrap();
-    wait_for("end of stream", || ended(&events) == 1);
+    wait_for_end(&events, 1);
     let after = frames_after_seek();
     let remaining =
         ((VIDEO_SECONDS - TARGET) / VIDEO_SECONDS * VIDEO_FRAMES as f64).ceil() as usize;
@@ -111,11 +111,11 @@ fn seek_shows_video_from_the_target() {
 fn seek_after_the_end_replays_mp4() {
     let (player, events, frames) = prerolled_video(VIDEO_CLIP);
     player.play().unwrap();
-    wait_for("the first end", || ended(&events) == 1);
+    wait_for_end(&events, 1);
     let first = frames.lock().unwrap().0.len();
 
     player.seek(0.0).unwrap();
-    wait_for("the second end", || ended(&events) == 2);
+    wait_for_end(&events, 2);
     let second = frames.lock().unwrap().0.len() - first;
     assert!(second >= VIDEO_FRAMES / 2, "{second} frames on the replay");
 }

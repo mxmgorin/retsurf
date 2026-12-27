@@ -2,7 +2,7 @@ use super::*;
 use crate::media::fixtures::{synth_wav, tone_sample};
 
 const RATE: u32 = 44_100;
-const CLIP_SECONDS: u32 = 2;
+const CLIP_SECONDS: u32 = 1;
 /// Frames in a clip whose duration is no whole number of nanoseconds.
 const ODD_CLIP_FRAMES: u32 = 2618;
 
@@ -60,8 +60,8 @@ fn announces_metadata_then_preroll() {
     assert_eq!(player.seekable(), buffered);
 }
 
-/// Playing decodes the clip into the queue; draining it (as the device
-/// would) advances the reported position and ends with one EndOfStream.
+/// Playing decodes the clip into the queue; the device draining it advances the
+/// reported position and ends with one EndOfStream.
 #[test]
 fn plays_to_the_end() {
     let (player, events) = prerolled_tone();
@@ -70,12 +70,12 @@ fn plays_to_the_end() {
     player.play().unwrap();
     assert!(!player.paused());
 
-    drain_until(&player, "end of stream", FAST, || ended(&events) == 1);
+    wait_for_end(&events, 1);
 
     let positions = positions(&events.lock().unwrap());
     assert!(positions.len() >= 2, "expected progress, got {positions:?}");
     assert!(positions.windows(2).all(|w| w[0] <= w[1]));
-    assert!(*positions.last().unwrap() > 1.0);
+    assert!(*positions.last().unwrap() > f64::from(CLIP_SECONDS) / 2.0);
 }
 
 /// The position right before `EndOfStream` is the clip end.
@@ -83,7 +83,7 @@ fn plays_to_the_end() {
 fn end_of_stream_lands_on_the_clip_end() {
     let (player, events) = prerolled_tone();
     player.play().unwrap();
-    drain_until(&player, "end of stream", FAST, || ended(&events) == 1);
+    wait_for_end(&events, 1);
 
     let events = events.lock().unwrap();
     let end = events
@@ -135,11 +135,11 @@ fn seek_trims_audio_to_the_target() {
 fn seek_after_the_end_plays_again() {
     let (player, events) = prerolled_tone();
     player.play().unwrap();
-    drain_until(&player, "the first end", FAST, || ended(&events) == 1);
+    wait_for_end(&events, 1);
 
     player.seek(0.0).unwrap();
     wait_for_seek_done(&events);
-    drain_until(&player, "the second end", FAST, || ended(&events) == 2);
+    wait_for_end(&events, 2);
 
     let events = events.lock().unwrap();
     let replay = events
@@ -147,7 +147,12 @@ fn seek_after_the_end_plays_again() {
         .position(|e| matches!(e, PlayerEvent::SeekDone(_)))
         .unwrap();
     let positions = positions(&events[replay..]);
-    assert!(positions.first().is_some_and(|p| *p < 1.0), "{positions:?}");
+    assert!(
+        positions
+            .first()
+            .is_some_and(|p| *p < f64::from(CLIP_SECONDS) / 2.0),
+        "{positions:?}"
+    );
     assert!(
         positions
             .last()
@@ -161,7 +166,7 @@ fn seek_after_the_end_plays_again() {
 fn ends_at_the_announced_duration() {
     let (player, events) = prerolled(synth_wav(RATE, 1, ODD_CLIP_FRAMES));
     player.play().unwrap();
-    drain_until(&player, "end of stream", FAST, || ended(&events) == 1);
+    wait_for_end(&events, 1);
 
     let duration = metadata(&events)
         .duration

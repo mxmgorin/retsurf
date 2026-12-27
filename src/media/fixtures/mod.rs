@@ -1,4 +1,22 @@
-//! Media test inputs: a synthesized tone and recorded H.264 clips.
+//! Media test inputs, a synthesized tone and recorded H.264 clips, and the polling
+//! wait for tests that watch a thread.
+
+use std::thread;
+use std::time::{Duration, Instant};
+
+/// How long a wait may take before the test fails.
+const PATIENCE: Duration = Duration::from_secs(10);
+/// How often waits poll.
+const POLL: Duration = Duration::from_millis(2);
+
+/// Polls `done` until it holds; fails the test once [`PATIENCE`] runs out.
+pub(super) fn wait_for(what: &str, mut done: impl FnMut() -> bool) {
+    let deadline = Instant::now() + PATIENCE;
+    while !done() {
+        assert!(Instant::now() < deadline, "timed out waiting for {what}");
+        thread::sleep(POLL);
+    }
+}
 
 /// Test tone frequency; odd on purpose so resampling errors shift it visibly.
 pub(super) const TONE_HZ: f32 = 441.0;
