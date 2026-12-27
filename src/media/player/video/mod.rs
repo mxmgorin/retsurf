@@ -8,7 +8,7 @@
 //! [`avcc`] turns MP4 samples into Annex-B access units, [`decoder`] decodes
 //! them into [`frame::Frame`]s, and [`present`] shows each one when it falls due.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
@@ -55,11 +55,18 @@ enum VideoMsg {
     },
 }
 
+/// Epochs count from here so that a `drained` below it means no epoch has drained.
+const FIRST_EPOCH: u64 = 1;
+/// `drained` once the video thread is gone: whatever epoch the demuxer is in counts as shown.
+const EVERY_EPOCH: u64 = u64::MAX;
+
 /// Seek marker shared between the demux thread (bumps) and the video thread
-/// (drops stale packets, resyncs the decoder).
+/// (drops stale packets, resyncs the decoder), plus the latest epoch whose
+/// last frame the video thread has shown.
 struct FlushPoint {
     epoch: AtomicU64,
     target_bits: AtomicU64,
+    drained: AtomicU64,
 }
 
 impl FlushPoint {
@@ -75,6 +82,16 @@ impl FlushPoint {
     fn target(&self) -> f64 {
         f64::from_bits(self.target_bits.load(Ordering::SeqCst))
     }
+
+    /// Records that every frame of `epoch` has been shown. Tagged by epoch so a
+    /// seek that outruns the video thread cannot see the previous end as its own.
+    fn mark_drained(&self, epoch: u64) {
+        self.drained.fetch_max(epoch, Ordering::SeqCst);
+    }
+
+    fn is_drained(&self) -> bool {
+        self.drained.load(Ordering::SeqCst) >= self.epoch()
+    }
 }
 
 /// The demux thread's handle to the video thread.
@@ -86,7 +103,6 @@ pub(crate) struct VideoPipeline {
     pub(crate) duration_secs: Option<f64>,
     tx: SyncSender<VideoMsg>,
     flush: Arc<FlushPoint>,
-    done: Arc<AtomicBool>,
     format: AvccFormat,
     /// The channel filled up; drop packets until the next IDR fits.
     lagging: bool,
@@ -118,16 +134,16 @@ impl VideoPipeline {
         let format = AvccFormat::parse(&extra.data)?;
         let (tx, rx) = mpsc::sync_channel(CHANNEL_PACKETS);
         let flush = Arc::new(FlushPoint {
-            epoch: AtomicU64::new(0),
+            epoch: AtomicU64::new(FIRST_EPOCH),
             target_bits: AtomicU64::new(0f64.to_bits()),
+            drained: AtomicU64::new(FIRST_EPOCH - 1),
         });
-        let done = Arc::new(AtomicBool::new(false));
 
         let headers = format.headers.clone();
-        let (flush_, done_) = (flush.clone(), done.clone());
+        let flush_ = flush.clone();
         let spawned = thread::Builder::new()
             .name("video-player".into())
-            .spawn(move || video_thread(shared, renderer, rx, flush_, done_, headers));
+            .spawn(move || video_thread(shared, renderer, rx, flush_, headers));
         if let Err(e) = spawned {
             log::warn!("video: could not spawn the decoder thread: {e}");
             return None;
@@ -140,7 +156,6 @@ impl VideoPipeline {
             duration_secs: track_duration_secs(track),
             tx,
             flush,
-            done,
             format,
             lagging: false,
         })
@@ -215,7 +230,7 @@ impl VideoPipeline {
 
     /// `true` once every frame of the current epoch has been presented.
     pub(crate) fn is_done(&self) -> bool {
-        self.done.load(Ordering::SeqCst)
+        self.flush.is_drained()
     }
 
     /// Whether an MP4 sample carries an IDR; the demuxer's seek scan needs it.
@@ -235,11 +250,10 @@ fn video_thread(
     renderer: Arc<Mutex<dyn VideoFrameRenderer>>,
     rx: Receiver<VideoMsg>,
     flush: Arc<FlushPoint>,
-    done: Arc<AtomicBool>,
     headers: Vec<u8>,
 ) {
     let mut decoders = DecoderChain::new(Backend::preferred(), headers);
-    let mut epoch = 0u64;
+    let mut epoch = FIRST_EPOCH;
     let mut presenter = Presenter::new(shared.clone(), renderer);
 
     while let Ok(msg) = rx.recv() {
@@ -257,7 +271,6 @@ fn video_thread(
             epoch = msg_epoch;
             decoders.close();
             presenter.reset(flush.target());
-            done.store(false, Ordering::SeqCst);
         }
 
         match msg {
@@ -287,13 +300,13 @@ fn video_thread(
             VideoMsg::Eos { .. } => {
                 decoders.finish(|frame| presenter.queue(frame));
                 if matches!(presenter.present_due(epoch, &flush, true), Pace::Drained) {
-                    done.store(true, Ordering::SeqCst);
+                    flush.mark_drained(epoch);
                     shared.notify_work();
                 }
             }
         }
     }
     // Never leave the demuxer waiting on a dead pipeline.
-    done.store(true, Ordering::SeqCst);
+    flush.mark_drained(EVERY_EPOCH);
     shared.notify_work();
 }
