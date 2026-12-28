@@ -2,7 +2,7 @@
 //! frame with its close button, the section bar, the bounded section scroll.
 
 use super::OskCaret;
-use super::keys::{BUTTON_HINT_FONT, ButtonHint, centered_button_hints};
+use super::keys::{BUTTON_HINT_FONT, HintLine};
 use super::mark::{self, Mark};
 use super::theme::{
     ICON_SIZE, ROW_FONT, Switch, corner, frame_box, icon_fill, ink, mark_divider, muted_ink,
@@ -1174,9 +1174,9 @@ pub(super) fn footer_room(ui: &egui::Ui, id: &str) -> f32 {
     measured.unwrap_or(DIVIDER_H + line) + ROW_GAP
 }
 
-/// `hints` centred at the panel's foot under a rule. Laid out after the list
-/// it sits under, so a change of height shows on the next frame.
-pub(super) fn footer(ui: &mut egui::Ui, screen: egui::Rect, id: &str, hints: &[ButtonHint]) {
+/// `line` at the panel's foot under a rule. Laid out after the list it sits
+/// under, so a change of height shows on the next frame.
+pub(super) fn footer(ui: &mut egui::Ui, screen: egui::Rect, id: &str, line: &HintLine) {
     let width = screen.width() - SIDES;
     let bottom = screen.bottom() - PAD_Y;
     let drawn = ui.ctx().data(|d| d.get_temp::<f32>(footer_key(id)));
@@ -1189,7 +1189,7 @@ pub(super) fn footer(ui: &mut egui::Ui, screen: egui::Rect, id: &str, hints: &[B
         .scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             divider(ui, width);
-            centered_button_hints(ui, hints, width);
+            line.show(ui, width);
         })
         .response
         .rect

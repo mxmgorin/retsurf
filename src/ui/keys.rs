@@ -1,7 +1,7 @@
-//! Buttons and keys named on screen, each drawn as a solid cap so it reads
-//! apart from the words around it: a circle for a one-glyph name, a pill for a
-//! longer one. Button-hint rows share one measure, so a row is laid out before
-//! it is drawn.
+//! Buttons and keys named on screen, each drawn as a cap so it reads apart
+//! from the words around it, solid or, in a button hint, a ring: a circle for a
+//! one-glyph name, a pill for a longer one. Button-hint rows share one measure,
+//! so a row is laid out before it is drawn.
 
 use super::theme::{cell, corner, palette, style, text_size};
 use egui_sdl2::egui;
@@ -15,6 +15,10 @@ const BUTTON_HINT_GAP: f32 = 16.0;
 const CAP_GAP: f32 = 5.0;
 /// A cap's height, as a share of its label's type size.
 const CAP_HEIGHT: f32 = 1.15;
+/// The line of a ring cap.
+const RING_W: f32 = 1.0;
+/// Space between one button hint and the next on a [`pinned_button_hints`] line.
+const PINNED_HINT_GAP: f32 = 2.0 * CAP_GAP;
 /// A pill's inner margin across, as a share of its label's type size.
 const PILL_MARGIN: f32 = 0.35;
 /// A cap label's size, as a share of the size asked for.
@@ -38,11 +42,34 @@ pub(super) fn paint_cap(
     size: f32,
     fill: egui::Color32,
 ) {
+    let line = egui::Stroke::NONE;
+    paint_cap_in(ui, rect, key, size, fill, line, palette().background);
+}
+
+/// `key` as a ring cap over `rect`, which [`cap_size`] sized; ring and label at
+/// `size` in the dim text colour.
+fn paint_ring_cap(ui: &egui::Ui, rect: egui::Rect, key: &str, size: f32) {
+    let dim = palette().dim;
+    let ring = egui::Stroke::new(RING_W, dim);
+    paint_cap_in(ui, rect, key, size, egui::Color32::TRANSPARENT, ring, dim);
+}
+
+/// `key` as a cap of `fill` within a `line` over `rect`, which [`cap_size`]
+/// sized; its label at `size` in `label_color`.
+fn paint_cap_in(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    key: &str,
+    size: f32,
+    fill: egui::Color32,
+    line: egui::Stroke,
+    label_color: egui::Color32,
+) {
     let painter = ui.painter();
     let radius = rect.height() / 2.0;
     match is_round(key) && style().corners == 1.0 {
-        true => painter.circle_filled(rect.center(), radius, fill),
-        false => painter.rect_filled(rect, corner(radius), fill),
+        true => painter.circle(rect.center(), radius - line.width / 2.0, fill, line),
+        false => painter.rect(rect, corner(radius), fill, line, egui::StrokeKind::Inside),
     };
     if cell().is_none() {
         painter.text(
@@ -50,17 +77,17 @@ pub(super) fn paint_cap(
             egui::Align2::CENTER_CENTER,
             key,
             cap_font(size),
-            palette().background,
+            label_color,
         );
         return;
     }
     // A cell face leaves blank rows and a column in its cell: centre the ink.
     let label = cap_label(ui, key, size);
     let at = rect.center() - ink(&label).center().to_vec2();
-    painter.galley(
+    painter.galley_with_override_text_color(
         at.round_to_pixels(painter.pixels_per_point()),
         label,
-        palette().background,
+        label_color,
     );
 }
 
@@ -186,10 +213,12 @@ pub(super) fn centered_button_hints(ui: &mut egui::Ui, hints: &[ButtonHint], wid
     ui.cursor().top() - top
 }
 
-/// One button hint's caps, then its words, which never wrap.
+/// One button hint's caps as rings, then its words, which never wrap.
 fn add_button_hint(ui: &mut egui::Ui, (keys, action): &ButtonHint) {
     for key in *keys {
-        key_cap(ui, key, BUTTON_HINT_FONT);
+        let size = cap_size(ui, key, BUTTON_HINT_FONT);
+        let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+        paint_ring_cap(ui, rect, key, BUTTON_HINT_FONT);
     }
     let text = egui::RichText::new(*action)
         .color(palette().dim)
@@ -213,4 +242,78 @@ fn text_width(ui: &egui::Ui, text: &str, size: f32) -> f32 {
             .size()
             .x
     })
+}
+
+/// A line of button hints as it is laid out.
+pub(super) enum HintLine<'a> {
+    /// `back` leading, `main` trailing and `rest` beside it, as
+    /// [`pinned_button_hints`] lays them.
+    Pinned {
+        back: ButtonHint<'a>,
+        rest: Vec<ButtonHint<'a>>,
+        main: Option<ButtonHint<'a>>,
+    },
+    /// Centred, broken between hints where the width runs out.
+    Centred(Vec<ButtonHint<'a>>),
+}
+
+impl HintLine<'_> {
+    /// Lay the line out `width` wide.
+    pub(super) fn show(&self, ui: &mut egui::Ui, width: f32) {
+        match self {
+            HintLine::Pinned { back, rest, main } => {
+                pinned_button_hints(ui, *back, rest, *main, width)
+            }
+            HintLine::Centred(hints) => {
+                centered_button_hints(ui, hints, width);
+            }
+        }
+    }
+}
+
+/// The height of a line of button hints.
+pub(super) fn button_hint_line_h(ui: &egui::Ui) -> f32 {
+    let font = egui::FontId::proportional(text_size(BUTTON_HINT_FONT));
+    ui.fonts_mut(|f| f.row_height(&font))
+        .max(BUTTON_HINT_FONT * CAP_HEIGHT)
+}
+
+/// One line `width` wide: `back` pinned to its leading edge, `main` to its
+/// trailing one and `rest` beside `main`, dropping from the end of `rest` where
+/// room runs out; the line's height is the same whatever the hints.
+pub(super) fn pinned_button_hints(
+    ui: &mut egui::Ui,
+    back: ButtonHint,
+    rest: &[ButtonHint],
+    main: Option<ButtonHint>,
+    width: f32,
+) {
+    let line_h = button_hint_line_h(ui);
+    let back_w = button_hint_width(ui, &back);
+    // Each hint after `back` with the gap before it.
+    let trailing_w = |shown: usize| -> f32 {
+        let hints = rest[..shown].iter().chain(main.as_ref());
+        hints
+            .map(|hint| PINNED_HINT_GAP + button_hint_width(ui, hint))
+            .sum()
+    };
+    let mut shown = rest.len();
+    while shown > 0 && back_w + trailing_w(shown) > width {
+        shown -= 1;
+    }
+    let free = (width - back_w - trailing_w(shown)).max(0.0);
+    ui.allocate_ui_with_layout(
+        egui::vec2(width, line_h),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.set_min_size(egui::vec2(width, line_h));
+            ui.spacing_mut().item_spacing.x = CAP_GAP;
+            add_button_hint(ui, &back);
+            ui.add_space(free);
+            for hint in rest[..shown].iter().chain(main.as_ref()) {
+                ui.add_space(PINNED_HINT_GAP - CAP_GAP);
+                add_button_hint(ui, hint);
+            }
+        },
+    );
 }

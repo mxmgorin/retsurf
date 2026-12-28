@@ -221,10 +221,10 @@ pub(super) fn add_hub(
         if button_hints {
             let (_, sideways) = keys::dpad_caps();
             let [a, x, y] = row_verbs(hub, tabs);
-            let caps = [[face.a], [face.x], [face.y]];
-            let mut hints: Vec<keys::ButtonHint> = caps
-                .iter()
-                .zip([a, x, y])
+            let (a_cap, b_cap, x_cap, y_cap) = ([face.a], [face.b], [face.x], [face.y]);
+            let main = a.map(|verb| (&a_cap[..], verb));
+            let mut rest: Vec<keys::ButtonHint> = [(&x_cap, x), (&y_cap, y)]
+                .into_iter()
                 .filter_map(|(cap, verb)| Some((&cap[..], verb?)))
                 .collect();
             // A grid takes Left/Right across its columns.
@@ -232,16 +232,16 @@ pub(super) fn add_hub(
                 true => &keys::SHOULDERS,
                 false => &[sideways.as_str()],
             };
-            let back = [face.b];
             let section = match hub.screen() {
                 Screen::Activity => Some("section"),
                 Screen::Tabs => hub.tabs.shows_bar().then_some("space"),
             };
             if let Some(section) = section {
-                hints.push((sections, section));
+                rest.push((sections, section));
             }
-            hints.push((&back, "back"));
-            panel::footer(ui, screen, PANEL_ID, &hints);
+            let back = (&b_cap[..], "back");
+            let line = keys::HintLine::Pinned { back, rest, main };
+            panel::footer(ui, screen, PANEL_ID, &line);
         }
     });
     if closed {

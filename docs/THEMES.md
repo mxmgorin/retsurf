@@ -177,8 +177,8 @@ too faint are reported.
 | `icon` | Icons on buttons, such as the toolbar's |
 | `disabled` | Rows and actions not available now |
 | `muted` | Secondary text on Home |
-| `dim` | Secondary text in panels |
-| `cap` | Button names in button hints |
+| `dim` | Secondary text in panels; button names in button hints |
+| `cap` | Button names on dialog buttons, notices and intro cards |
 | `ink` | Text on Home |
 | `frame` | Box-line frames |
 | `heading` | Group headings in Settings |

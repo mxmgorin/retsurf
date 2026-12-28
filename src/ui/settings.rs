@@ -592,26 +592,32 @@ pub(super) fn add_settings(
         panel::divider(ui, ui.available_width());
         let (upright, sideways) = keys::dpad_caps();
         let (upright, sideways) = ([upright.as_str()], [sideways.as_str()]);
-        let (ok, back) = ([face.a], [face.b]);
+        let (ok, back_cap) = ([face.a], [face.b]);
         let section: keys::ButtonHint = (&keys::SHOULDERS, "section");
         let mv: keys::ButtonHint = (&upright, "move");
-        let hints: Vec<keys::ButtonHint> = if settings.capturing() {
-            vec![(&[], "Press a button or key to bind"), (&["Esc"], "cancel")]
+        let pinned = |rest, main, back| keys::HintLine::Pinned {
+            back: (&back_cap[..], back),
+            rest,
+            main: Some((&ok[..], main)),
+        };
+        let line = if settings.capturing() {
+            keys::HintLine::Centred(vec![
+                (&[], "Press a button or key to bind"),
+                (&["Esc"], "cancel"),
+            ])
         } else if settings.is_info_section() {
-            vec![section, mv, (&ok, "select"), (&back, "back")]
+            pinned(vec![section, mv], "select", "back")
         } else if settings.bindings_open() {
-            vec![section, mv, (&ok, "open / bind / remove"), (&back, "back")]
+            pinned(vec![section, mv], "open / bind / remove", "back")
         } else if settings.engines_open() {
-            vec![section, mv, (&ok, "select"), (&back, "back")]
+            pinned(vec![section, mv], "select", "back")
         } else {
-            vec![
-                section,
-                mv,
-                (&sideways, "adjust"),
-                (&ok, "edit"),
-                (&back, "save & back"),
-                (&[], "* needs restart"),
-            ]
+            let note = (&[][..], "* needs restart");
+            pinned(
+                vec![note, section, mv, (&sideways, "adjust")],
+                "edit",
+                "save & back",
+            )
         };
         if let Some(note) = settings.controls_note() {
             ui.label(egui::RichText::new(note).color(palette().warn));
@@ -625,7 +631,7 @@ pub(super) fn add_settings(
         };
         let footer = |ui: &mut egui::Ui| {
             if shows_footer {
-                panel::footer(ui, screen, PANEL_ID, &hints);
+                panel::footer(ui, screen, PANEL_ID, &line);
             }
         };
 

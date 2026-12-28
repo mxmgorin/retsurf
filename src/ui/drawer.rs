@@ -15,12 +15,12 @@ use crate::ui::OskCaret;
 use crate::ui::TAG_ICON;
 use crate::ui::favicon::PageIcons;
 use crate::ui::hub;
-use crate::ui::keys::{self, BUTTON_HINT_FONT};
+use crate::ui::keys;
 use crate::ui::list_rows::{self, FADE_H, Pinned};
 use crate::ui::mark::Mark;
 use crate::ui::panel::{
-    self, ACTION_GAP, ActionIcon, BarItem, DIVIDER_H, EPSILON, Lead, ROW_GAP, ROW_H, ROW_RADIUS,
-    RowIcon, Tone, Trail, center_selected,
+    self, ACTION_GAP, ActionIcon, BarItem, DIVIDER_H, Lead, ROW_GAP, ROW_H, ROW_RADIUS, RowIcon,
+    Tone, Trail, center_selected,
 };
 use crate::ui::space_bar::{NEW_SPACE_ICON, add_space_bar};
 use crate::ui::theme::{self, ROW_FONT, palette, text_size};
@@ -109,7 +109,6 @@ pub(in crate::ui) fn add_drawer(
     };
     add_backdrop(ctx, view.page, commands);
     let layer = layer();
-    let footer_id = egui::Id::unique("drawer_footer_h");
     egui::Area::new(layer.id)
         .order(layer.order)
         .fixed_pos(egui::pos2(left, screen.top()))
@@ -160,12 +159,8 @@ pub(in crate::ui) fn add_drawer(
                         Some(row) => runs_h(std::slice::from_ref(row)) + ROW_GAP,
                     };
                     let list_h = crown_h + head_h + runs_h(list) + tail_h + foot_h;
-                    // Last frame's height: the footer is laid out after the list.
                     let footer_h = match button_hints {
-                        true => ui
-                            .ctx()
-                            .data(|d| d.get_temp(footer_id))
-                            .unwrap_or_else(|| footer_guess(ui)),
+                        true => footer_h(ui),
                         false => 0.0,
                     };
                     // The footer's room under the list, the row gap above it included.
@@ -207,11 +202,7 @@ pub(in crate::ui) fn add_drawer(
                     }
                     add_action_line(ui, row_w, foot, panel, view, commands, false);
                     if button_hints {
-                        let h = add_footer(ui, width, panel, face);
-                        if (h - footer_h).abs() > EPSILON {
-                            ui.ctx().data_mut(|d| d.insert_temp(footer_id, h));
-                            ui.ctx().request_repaint();
-                        }
+                        add_footer(ui, width, panel, face);
                     }
                 });
             });
@@ -567,31 +558,25 @@ fn tone(entry: Entry) -> Tone {
     }
 }
 
-/// The footer's height before it is first measured: one line of hints under
-/// its rule.
-fn footer_guess(ui: &egui::Ui) -> f32 {
-    let line =
-        ui.fonts_mut(|f| f.row_height(&egui::FontId::proportional(text_size(BUTTON_HINT_FONT))));
-    DIVIDER_H + ROW_GAP + line
+/// The footer's height, whatever its hints: one line of them under an action gap.
+fn footer_h(ui: &egui::Ui) -> f32 {
+    ACTION_GAP - ROW_GAP + keys::button_hint_line_h(ui)
 }
 
-/// A rule, then what A does on the focused row, Left/Right where they step a
+/// B's verb leading, A's trailing, and beside A: Left/Right where they step a
 /// value, X where it holds a site's own, Y on a tab, what steps the sections or
-/// spaces, and B; with a tab held, how it moves. Returns the height it took.
-fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) -> f32 {
+/// spaces; with a tab held, how it moves.
+fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) {
     let (upright, sideways) = keys::dpad_caps();
     let (a, b, x, y) = ([face.a], [face.b], [face.x], [face.y]);
     let (upright, sideways) = ([upright.as_str()], [sideways.as_str()]);
     let steps = panel.stepper(panel.selected());
+    let main = (!panel.muted(panel.selected())).then(|| (&a[..], panel.press().verb()));
     let mut hints: Vec<keys::ButtonHint> = Vec::new();
-    if !panel.muted(panel.selected()) {
-        hints.push((&a, panel.press().verb()));
-    }
     if panel.held().is_some() {
         hints.push((&upright, "move"));
         hints.push((&sideways, "space"));
-        hints.push((&b, "put back"));
-        return footer_hints(ui, width, &hints);
+        return add_footer_line(ui, width, (&b, "put back"), &hints, main);
     }
     if steps {
         hints.push((&sideways, "change"));
@@ -614,19 +599,20 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) 
         }
         Some(DrawerSection::Space(_)) | None => {}
     }
-    hints.push((&b, "back"));
-    footer_hints(ui, width, &hints)
+    add_footer_line(ui, width, (&b, "back"), &hints, main);
 }
 
-/// A rule over `hints`; returns the height they took.
-fn footer_hints(ui: &mut egui::Ui, width: f32, hints: &[keys::ButtonHint]) -> f32 {
-    ui.scope(|ui| {
-        panel::divider(ui, width);
-        keys::centered_button_hints(ui, hints, width);
-    })
-    .response
-    .rect
-    .height()
+/// The footer's line under an action gap: `back` leading, `main` trailing and
+/// `rest` beside it.
+fn add_footer_line(
+    ui: &mut egui::Ui,
+    width: f32,
+    back: keys::ButtonHint,
+    rest: &[keys::ButtonHint],
+    main: Option<keys::ButtonHint>,
+) {
+    ui.add_space(ACTION_GAP - ROW_GAP);
+    keys::pinned_button_hints(ui, back, rest, main, width);
 }
 
 /// An unpainted layer over `page`, under the drawer: a tap on it closes the
