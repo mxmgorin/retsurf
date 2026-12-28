@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Tabs, Quick Access, Tabs and Activity: the buttons under the lists show as buttons, evenly spaced, with no rule over them
 - Button hints draw each button as an outline
 - Quick Tabs, Quick Access, Tabs, Activity and Settings: the button hints keep to one line, with B at its left end and A at its right, and a hint with no room is left out; in the drawers no rule parts the hints from the buttons
+- Engine on Servo `main` as of 2026-12-28
 
 ### Removed
 
@@ -55,6 +56,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Video freezing on devices too slow to decode it in real time
 - A video without sound seeked after its end could end again at once, before the replay
 - A dimmed row or button under the cursor was hard to read, and on the retro theme looked the same as an active one
+- Canvas `clearRect` under a transform cleared the wrong place
+- Canvas `drawImage` with a source rectangle reaching past the image drew it shifted
+- Canvas `fillRect`, `strokeRect` and `drawImage` drew nothing while a shadow was set; the shape is drawn now, still without its shadow
 
 ## [0.14.0] - 2026-12-22
 
