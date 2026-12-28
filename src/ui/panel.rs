@@ -5,7 +5,7 @@ use super::OskCaret;
 use super::keys::{BUTTON_HINT_FONT, HintLine};
 use super::mark::{self, Mark};
 use super::theme::{
-    ICON_SIZE, ROW_FONT, Switch, corner, frame_box, icon_fill, ink, mark_divider, muted_ink,
+    ICON_SIZE, ROW_FONT, Switch, corner, frame_box, icon_fill, ink, mark_divider, mix, muted_ink,
     palette, style, text_size,
 };
 use egui_sdl2::egui;
@@ -822,24 +822,36 @@ fn heading(ui: &mut egui::Ui, text: &str) {
     });
 }
 
-/// The width a [`section_bar`] has, and how its buttons sit in it.
+/// The room a [`section_bar`] has, and how its segments sit in it.
 #[derive(Clone, Copy)]
-pub(super) enum BarRoom {
-    /// Lined up from the left, a gap apart.
-    Left(f32),
-    /// Spread across this stretch of the screen, which may run past the ui
-    /// into its frame: the same space between what shows of each, the active
-    /// one's frame or an inactive one's content, as at either end.
-    Spread(egui::Rangef),
-    /// Lined up as [`Self::Left`], centred in this width over the page's
-    /// background.
-    Centered(f32),
+pub(super) struct BarRoom {
+    pub width: f32,
+    pub layout: BarLayout,
+}
+
+/// How a [`section_bar`]'s segments sit in its room.
+#[derive(Clone, Copy)]
+pub(super) enum BarLayout {
+    /// Lined up from the left.
+    Left,
+    /// Across the room, the segments sharing what is spare.
+    Fill,
+    /// Lined up, centred in the room over the page's background.
+    Centered,
 }
 
 /// The room a full-screen panel's [`section_bar`] has: the screen's width
 /// short of the sides and the close button.
 pub(super) fn section_room(screen: egui::Rect) -> BarRoom {
-    BarRoom::Left(screen.width() - SIDES - (CLOSE_SIZE + 8.0))
+    BarRoom {
+        width: screen.width() - SIDES - (CLOSE_SIZE + 8.0),
+        layout: BarLayout::Left,
+    }
+}
+
+/// Leave an action gap under a section bar.
+pub(super) fn bar_gap(ui: &mut egui::Ui) {
+    ui.add_space(ACTION_GAP - ui.spacing().item_spacing.y);
 }
 
 /// Leave the room a section bar takes, for a screen showing none.
@@ -852,15 +864,18 @@ fn section_bar_h(ui: &egui::Ui) -> f32 {
     SECTION_H.max(ui.spacing().interact_size.y)
 }
 
-/// Space between two buttons of a [`section_bar`].
-const SECTION_GAP: f32 = 6.0;
-
-/// The narrowest [`section_bar`] button, down to its icon: wider than the glyph,
-/// so the icons stand apart and each is a target a thumb can hit.
+/// A [`section_bar`] segment down to its icon: wider than the glyph, so each is
+/// a target a thumb can hit.
 const ICON_SECTION_W: f32 = 40.0;
 
 /// A [`section_bar`] glyph's size: over its label's, so the glyph leads.
 const SECTION_GLYPH: f32 = 18.0;
+
+/// How far the shown segment's thumb sits inside the track.
+const THUMB_INSET: f32 = 2.0;
+
+/// How far the thumb's fill moves from the track's toward the text, in OKLab.
+const THUMB_MIX: f32 = 0.15;
 
 /// One button of a [`section_bar_of`].
 pub(super) struct BarItem<'a> {
@@ -904,9 +919,9 @@ pub(super) fn section_bar<T: Copy + PartialEq>(
 /// The scroll a [`section_bar_of`] too long for its room runs in.
 const BAR_SALT: &str = "section_bar";
 
-/// The top section bar: a button per item (icon and label, or just the icon on
-/// an inactive one where not all fit in `room`), scrolled to keep the `active`
-/// one in view where even that runs past `room`. Returns the clicked item's index.
+/// The top section bar: one track of a segment per item (icon and label, or just
+/// the icon on an inactive one where not all fit in `room`), the `active` one on
+/// a thumb and scrolled into view. Returns the clicked item's index.
 pub(super) fn section_bar_of(
     ui: &mut egui::Ui,
     room: BarRoom,
@@ -937,15 +952,19 @@ pub(super) fn section_bar_of(
     let label_ws: Vec<f32> = (items.iter())
         .map(|item| text_w(spaced(item), ROW_FONT))
         .collect();
+    let width = room.width;
+    let count = items.len().max(1) as f32;
+    // Filling its room, a bar's icons give way down to the glyph's own button:
+    // more fit unscrolled.
+    let icon_least = match room.layout {
+        BarLayout::Fill => (width / count).clamp(SECTION_GLYPH + 2.0 * padding, ICON_SECTION_W),
+        BarLayout::Left | BarLayout::Centered => ICON_SECTION_W,
+    };
     let wanted: f32 = icon_ws
         .iter()
         .zip(&label_ws)
-        .map(|(icon, label)| (icon + label + 2.0 * padding).max(ICON_SECTION_W) + SECTION_GAP)
+        .map(|(icon, label)| (icon + label + 2.0 * padding).max(icon_least))
         .sum();
-    let width = match room {
-        BarRoom::Left(width) | BarRoom::Centered(width) => width,
-        BarRoom::Spread(stretch) => stretch.span(),
-    };
     let fits = wanted <= width;
     let keeps_label = |at: usize| {
         let icon = items[at].icon;
@@ -959,7 +978,7 @@ pub(super) fn section_bar_of(
     // The active item lit, its glyph filled in the accent; the others muted.
     let words = |text: String, on: bool| {
         let color = match on {
-            true => ink(true, palette().text),
+            true => palette().text,
             false => palette().muted,
         };
         egui::RichText::new(text)
@@ -967,7 +986,7 @@ pub(super) fn section_bar_of(
             .size(text_size(ROW_FONT))
     };
     let glyph_ink = |on: bool| match on {
-        true => ink(true, palette().accent),
+        true => palette().accent,
         false => palette().muted,
     };
     let glyph = |icon: &str, on: bool| {
@@ -996,7 +1015,12 @@ pub(super) fn section_bar_of(
         if labelled(at) {
             atoms.push_right(words(spaced(item), on));
         }
-        let tab = egui::Button::selectable(on, atoms)
+        // The thumb marks the active one; the others frame under the pointer.
+        let tab = match on {
+            true => egui::Button::new(atoms).frame(false),
+            false => egui::Button::selectable(false, atoms),
+        };
+        let tab = tab
             .corner_radius(corner(ROW_RADIUS))
             .min_size(egui::vec2(min_w, SECTION_H))
             .gap(0.0)
@@ -1015,66 +1039,57 @@ pub(super) fn section_bar_of(
         let label = if labelled(at) { label_ws[at] } else { 0.0 };
         icon_ws[at] + label
     };
-    // Each button's span along the bar, from its start.
-    let spans: Vec<egui::Rangef> = match room {
-        BarRoom::Left(_) | BarRoom::Centered(_) => {
-            let mut x = 0.0;
-            let mut spans = Vec::new();
-            for (at, label_w) in label_ws.iter().enumerate() {
-                let least = match (fits || keeps_label(at), at == active) {
-                    (true, _) => ICON_SECTION_W,
-                    // As much room either side of the active label as of
-                    // the icons beside it.
-                    (false, true) => ICON_SECTION_W + label_w,
-                    (false, false) => ICON_SECTION_W,
-                };
-                let w = least.max(content(at) + 2.0 * padding);
-                spans.push(egui::Rangef::new(x, x + w));
-                // The gap turns the flush button row into a segmented control.
-                x += w + SECTION_GAP;
+    let leasts: Vec<f32> = (0..items.len())
+        .map(|at| {
+            let least = match !fits && !keeps_label(at) && at == active {
+                // As much room either side of the active label as of the
+                // icons beside it.
+                true => icon_least + label_ws[at],
+                false => icon_least,
+            };
+            least.max(content(at) + 2.0 * padding)
+        })
+        .collect();
+    let packed: f32 = leasts.iter().sum();
+    let widths: Vec<f32> = match room.layout {
+        BarLayout::Fill if packed < width => {
+            let even = width / count;
+            match leasts.iter().all(|&least| least <= even) {
+                true => vec![even; items.len()],
+                false => {
+                    let spare = (width - packed) / count;
+                    leasts.iter().map(|least| least + spare).collect()
+                }
             }
-            spans
         }
-        BarRoom::Spread(_) => {
-            let shown: Vec<f32> = (0..items.len())
-                .map(|at| match at == active {
-                    true => (content(at) + 2.0 * padding).max(ICON_SECTION_W),
-                    false => content(at),
-                })
-                .collect();
-            let ends = (items.len() + 1) as f32;
-            let gap = ((width - shown.iter().sum::<f32>()) / ends).max(0.0);
-            let mut x = gap;
-            let mut spans = Vec::new();
-            for (at, w) in shown.iter().enumerate() {
-                // A frameless one reaches halfway to its neighbours: a target
-                // for the thumb.
-                let reach = if at == active { 0.0 } else { gap / 2.0 };
-                spans.push(egui::Rangef::new(x - reach, x + w + reach));
-                x += w + gap;
-            }
-            spans
-        }
+        BarLayout::Fill | BarLayout::Left | BarLayout::Centered => leasts,
     };
-    let packed_w = spans.last().map_or(0.0, |span| span.max);
-    let bar_w = match room {
-        BarRoom::Left(_) => packed_w,
-        BarRoom::Centered(width) => packed_w.max(width),
-        BarRoom::Spread(_) => ui.available_width(),
-    };
+    // Each segment's span along the track, from its start.
+    let spans: Vec<egui::Rangef> = widths
+        .iter()
+        .scan(0.0, |x, w| {
+            let span = egui::Rangef::new(*x, *x + w);
+            *x += w;
+            Some(span)
+        })
+        .collect();
+    let track_w: f32 = widths.iter().sum();
     let bar_h = section_bar_h(ui);
     let mut add_bar = |ui: &mut egui::Ui| {
-        let (bar, _) = ui.allocate_exact_size(egui::vec2(bar_w, bar_h), egui::Sense::hover());
+        let (bar, _) = ui.allocate_exact_size(egui::vec2(track_w, bar_h), egui::Sense::hover());
+        let painter = ui.painter();
+        painter.rect_filled(bar, corner(ROW_RADIUS), palette().button);
+        if let Some(span) = spans.get(active) {
+            let x = bar.left() + span.min..=bar.left() + span.max;
+            let thumb = egui::Rect::from_x_y_ranges(x, bar.y_range()).shrink(THUMB_INSET);
+            let fill = mix(palette().button, palette().text, THUMB_MIX);
+            painter.rect_filled(thumb, corner(ROW_RADIUS - THUMB_INSET), fill);
+        }
         // A button lays its content out to its ui's alignment: centred here.
         let centred =
             egui::Layout::top_down(egui::Align::Center).with_main_align(egui::Align::Center);
-        let origin = match room {
-            BarRoom::Left(_) => bar.left(),
-            BarRoom::Centered(_) => bar.left() + (bar_w - packed_w) / 2.0,
-            BarRoom::Spread(stretch) => stretch.min,
-        };
         for (at, span) in spans.iter().enumerate() {
-            let x = origin + span.min..=origin + span.max;
+            let x = bar.left() + span.min..=bar.left() + span.max;
             let rect = egui::Rect::from_x_y_ranges(x, bar.y_range());
             let child = egui::UiBuilder::new()
                 .id_salt(at)
@@ -1083,31 +1098,39 @@ pub(super) fn section_bar_of(
             add_tab(&mut ui.new_child(child), at, rect.width());
         }
     };
-    match room {
-        BarRoom::Left(width) | BarRoom::Centered(width) if bar_w > width => {
-            let drawn = scroll_offset(ui, BAR_SALT);
-            let scroll = egui::ScrollArea::horizontal()
-                .id_salt(BAR_SALT)
-                .max_width(width)
-                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-                .show(ui, |ui| add_bar(ui));
-            settle(ui, drawn, &scroll);
-            let view = scroll.inner_rect;
-            let fill = match room {
-                BarRoom::Centered(_) => palette().background,
-                BarRoom::Left(_) | BarRoom::Spread(_) => palette().panel,
-            };
-            if scrolls_on(&scroll, egui::Direction::RightToLeft) {
-                let band = view.with_max_x(view.left() + FADE);
-                fade_into(ui.painter(), band, egui::Direction::RightToLeft, fill);
+    let lead = match room.layout {
+        BarLayout::Centered => (width - track_w.min(width)) / 2.0,
+        BarLayout::Left | BarLayout::Fill => 0.0,
+    };
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.add_space(lead);
+        match track_w > width + EPSILON {
+            true => {
+                let drawn = scroll_offset(ui, BAR_SALT);
+                let scroll = egui::ScrollArea::horizontal()
+                    .id_salt(BAR_SALT)
+                    .max_width(width)
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                    .show(ui, |ui| add_bar(ui));
+                settle(ui, drawn, &scroll);
+                let view = scroll.inner_rect;
+                let fill = match room.layout {
+                    BarLayout::Centered => palette().background,
+                    BarLayout::Left | BarLayout::Fill => palette().panel,
+                };
+                if scrolls_on(&scroll, egui::Direction::RightToLeft) {
+                    let band = view.with_max_x(view.left() + FADE);
+                    fade_into(ui.painter(), band, egui::Direction::RightToLeft, fill);
+                }
+                if scrolls_on(&scroll, egui::Direction::LeftToRight) {
+                    let band = view.with_min_x(view.right() - FADE);
+                    fade_into(ui.painter(), band, egui::Direction::LeftToRight, fill);
+                }
             }
-            if scrolls_on(&scroll, egui::Direction::LeftToRight) {
-                let band = view.with_min_x(view.right() - FADE);
-                fade_into(ui.painter(), band, egui::Direction::LeftToRight, fill);
-            }
+            false => add_bar(ui),
         }
-        _ => add_bar(ui),
-    }
+    });
     clicked
 }
 

@@ -11,7 +11,7 @@ mod palette;
 mod style;
 mod visuals;
 
-pub use color::contrast;
+pub use color::{contrast, mix};
 pub use file::{
     DEFAULT, DEFAULT_SCHEME, check, exists, first_scheme, has_scheme, label, list, scheme_label,
     schemes,

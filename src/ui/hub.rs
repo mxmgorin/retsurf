@@ -196,7 +196,7 @@ pub(super) fn add_hub(
                 }
             }
         }
-        panel::divider(ui, ui.available_width());
+        panel::bar_gap(ui);
         let foot = match button_hints {
             true => panel::footer_room(ui, PANEL_ID),
             false => 0.0,

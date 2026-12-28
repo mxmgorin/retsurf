@@ -120,9 +120,12 @@ pub(in crate::ui) fn add_drawer(
                 ui.set_min_height(screen.height() - margin.y);
                 ui.spacing_mut().item_spacing.y = ROW_GAP;
                 if panel.shows_bar() {
-                    let room = panel::BarRoom::Spread(egui::Rangef::new(left, left + outer));
+                    let room = panel::BarRoom {
+                        width,
+                        layout: panel::BarLayout::Fill,
+                    };
                     add_section_bar(ui, room, panel, view.space_style, commands);
-                    panel::divider(ui, width);
+                    panel::bar_gap(ui);
                 }
                 let list_top = ui.cursor().top();
                 let bottom = screen.bottom() - frame.inner_margin.bottom as f32;

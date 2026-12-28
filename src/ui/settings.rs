@@ -589,7 +589,7 @@ pub(super) fn add_settings(
         if let Some(section) = clicked {
             commands.push(AppCommand::Settings(SettingsAction::SetSection(section)));
         }
-        panel::divider(ui, ui.available_width());
+        panel::bar_gap(ui);
         let (upright, sideways) = keys::dpad_caps();
         let (upright, sideways) = ([upright.as_str()], [sideways.as_str()]);
         let (ok, back_cap) = ([face.a], [face.b]);

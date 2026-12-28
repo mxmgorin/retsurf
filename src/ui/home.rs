@@ -13,7 +13,7 @@ use super::favicon::{Icon, PageIcons};
 use super::keys;
 use super::labels::{bookmark_label, site_label};
 use super::panel::{
-    BarItem, BarRoom, EPSILON, FADE, SECTION_H, fade, scroll_offset, scrolls_on, settle,
+    BarItem, BarLayout, BarRoom, EPSILON, FADE, SECTION_H, fade, scroll_offset, scrolls_on, settle,
 };
 use super::search_picker::{SearchEngines, search_button};
 use super::svg::SvgTexture;
@@ -96,8 +96,6 @@ pub(super) struct HomeView<'a> {
 pub(super) struct FilterRow<'a> {
     pub filters: &'a [Filter],
     pub filter: &'a Filter,
-    /// Whether a rule runs under the row.
-    pub ruled: bool,
 }
 
 /// One footer hint: the buttons that do it, then what it does.
@@ -539,7 +537,7 @@ const FIELD_FONT: f32 = 20.0;
 const GLASS_SHARE: f32 = 0.8;
 /// The filter row's height: a section bar with a gap above and below.
 const FILTER_H: f32 = SECTION_H + 2.0 * FILTER_GAP;
-/// Space around the filters: to a drawer button, the rule and what is above.
+/// Space around the filters: to a drawer button, and above and below.
 const FILTER_GAP: f32 = 4.0;
 
 /// The footer in `row`: a rule, then its hints centred; returns its height.
@@ -736,10 +734,8 @@ pub(super) fn add_filter_row<'a>(
     buttons: bool,
     commands: &mut Vec<AppCommand>,
 ) -> Option<&'a Filter> {
-    // Painted under the filters once the row's place is known.
-    let rule = ui.painter().add(egui::Shape::Noop);
     let mut clicked = None;
-    let drawn = ui.allocate_ui_with_layout(
+    ui.allocate_ui_with_layout(
         egui::vec2(width, FILTER_H),
         egui::Layout::right_to_left(egui::Align::Center),
         |ui| {
@@ -762,20 +758,16 @@ pub(super) fn add_filter_row<'a>(
             );
         },
     );
-    if row.ruled {
-        let rect = drawn.response.rect;
-        let y = rect.bottom() - LINE_W / 2.0;
-        let stroke = egui::Stroke::new(LINE_W, palette().border);
-        ui.painter()
-            .set(rule, egui::Shape::hline(rect.x_range(), y, stroke));
-    }
     clicked
 }
 
 /// The filters as a section bar centred in what is left of the row. Returns the
 /// filter clicked.
 fn add_filters<'a>(ui: &mut egui::Ui, row: FilterRow<'a>) -> Option<&'a Filter> {
-    let room = BarRoom::Centered(ui.available_width());
+    let room = BarRoom {
+        width: ui.available_width(),
+        layout: BarLayout::Centered,
+    };
     let at = filter_bar(ui, room, row.filters, row.filter)?;
     Some(&row.filters[at])
 }
