@@ -48,8 +48,7 @@ pub struct Palette {
     pub cap: Color32,
     /// Ink over an accent fill: a link hint's code.
     pub on_accent: Color32,
-    /// A mouse-only control at rest: its ring, and its mark.
-    pub control_line: Color32,
+    /// A mouse-only control's mark.
     pub control_ink: Color32,
     /// An icon button's glyph at rest.
     pub icon: Color32,
@@ -132,7 +131,6 @@ impl Palette {
             key,
             cap,
             on_accent,
-            control_line,
             control_ink,
             icon,
             light: _,
@@ -185,7 +183,6 @@ impl Palette {
             ("key", key),
             ("cap", cap),
             ("on_accent", on_accent),
-            ("control_line", control_line),
             ("control_ink", control_ink),
             ("icon", icon),
             ("brand.far_wave", far_wave),
@@ -350,7 +347,6 @@ const ROLES: &[Role] = &[
             light: 0.20,
         },
     ),
-    role("control_line", Rule::Same("hairline")),
     role(
         "disabled",
         Rule::Step {

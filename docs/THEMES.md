@@ -173,7 +173,7 @@ too faint are reported.
 | `button`, `button_hover` | Buttons and switch tracks, at rest and under the pointer |
 | `key` | On-screen keyboard keys |
 | `hairline` | Thin outlines of cards and panels |
-| `control_line`, `control_ink` | Pointer-only controls such as close buttons: outline and mark |
+| `control_ink` | Marks on pointer-only controls such as close buttons |
 | `icon` | Icons on buttons, such as the toolbar's |
 | `disabled` | Rows and actions not available now |
 | `muted` | Secondary text on Home |

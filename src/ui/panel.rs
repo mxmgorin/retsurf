@@ -1340,38 +1340,26 @@ pub(super) fn fade_into(
     painter.add(egui::Shape::mesh(mesh));
 }
 
-/// Side of the square close button (logical px).
-const CLOSE_SIZE: f32 = 28.0;
+/// Side of the square close button: as tall as the section bar beside it.
+const CLOSE_SIZE: f32 = SECTION_H;
 
 /// A mouse-only close button drawn at `rect`; a gamepad closes the overlay with
 /// B instead. `id` must be unique per call site — two overlays can be on screen
 /// at once.
 fn close_button(ui: &mut egui::Ui, rect: egui::Rect, id: egui::Id) -> egui::Response {
     let resp = ui.interact(rect, id, egui::Sense::click());
-    let hot = resp.hovered();
-    let line = if hot {
-        palette().accent
-    } else {
-        palette().control_line
-    };
-    let ink = if hot {
-        palette().accent
-    } else {
-        palette().control_ink
+    let fill = match resp.hovered() {
+        true => palette().button_hover,
+        false => palette().button,
     };
     let painter = ui.painter();
-    painter.rect_stroke(
-        rect,
-        corner(6.0),
-        egui::Stroke::new(1.0, line),
-        egui::StrokeKind::Inside,
-    );
+    painter.rect_filled(rect, corner(ROW_RADIUS), fill);
     painter.text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
         egui_phosphor::bold::X,
         egui::FontId::proportional(text_size(ICON_SIZE)),
-        ink,
+        palette().control_ink,
     );
     resp
 }

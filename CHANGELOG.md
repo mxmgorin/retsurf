@@ -42,11 +42,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Section bars, the space bar and Home's filters sit on one plate, the shown one on a lighter tile, with no rule under them
 - Home: no rule over the button hints
 - With button hints on, L1 and R1 show at the ends of section bars, the space bar and Home's filters, in place of the section, space and filter hints
+- Tabs, Activity and Settings: the close button is drawn as a button, with no outline
 - Engine on Servo `main` as of 2026-12-28
 
 ### Removed
 
 - Theme colors `spent` and `spent_ink`: typed hint letters fade instead
+- Theme color `control_line`: the close button has no outline
 
 ### Fixed
 
