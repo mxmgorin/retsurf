@@ -47,7 +47,7 @@ pub(super) fn panel(
     // page on screen for that frame; a painted layer needs no such pass.
     ctx.layer_painter(egui::LayerId::background())
         .rect_filled(screen, 0.0, palette().panel);
-    egui::Area::new(egui::Id::new(id))
+    egui::Area::new(egui::Id::unique(id))
         .order(egui::Order::Foreground)
         .fixed_pos(screen.min)
         .constrain(false)
@@ -64,7 +64,7 @@ pub(super) fn panel(
                         egui::pos2(screen.right() - PAD_X - CLOSE_SIZE, screen.top() + PAD_Y),
                         egui::vec2(CLOSE_SIZE, CLOSE_SIZE),
                     );
-                    closed = close_button(ui, close_rect, egui::Id::new((id, "close"))).clicked();
+                    closed = close_button(ui, close_rect, egui::Id::unique((id, "close"))).clicked();
                     add_contents(ui);
                 });
             frame_box(ui.painter(), screen);
@@ -230,8 +230,8 @@ pub(super) enum RowIcon<'a> {
 }
 
 /// The custom atom a [`Mark`] is painted into.
-fn mark_id() -> egui::Id {
-    egui::Id::new("mark")
+fn mark_id() -> egui::IdSalt {
+    egui::IdSalt::new("mark")
 }
 
 /// Show a row's `button` at `width` as `add_sized` would, painting `mark` into
@@ -242,7 +242,7 @@ fn add_row_button(
     button: egui::Button<'_>,
     mark: Option<Mark>,
     color: egui::Color32,
-) -> egui::AtomLayoutResponse {
+) -> egui::WidgetAtomResponse {
     let layout = egui::Layout::centered_and_justified(ui.layout().main_dir());
     let resp = ui
         .allocate_ui_with_layout(egui::vec2(width, ROW_H), layout, |ui| button.atom_ui(ui))
@@ -294,7 +294,7 @@ pub(super) fn marked_row(
     }
     if trail.room > 0.0 {
         let room = egui::vec2(trail.room, ROW_FONT);
-        atoms.push_right(egui::Atom::custom(ui.next_auto_id().with("room"), room));
+        atoms.push_right(egui::Atom::custom(egui::IdSalt::new("room"), room));
     }
     let button = egui::Button::selectable(selected, atoms)
         .corner_radius(corner(ROW_RADIUS))
@@ -480,7 +480,7 @@ pub(super) fn stepper_row(
     value: &str,
     tone: Tone,
 ) -> (egui::Response, Option<i32>) {
-    let id = egui::Id::new("stepper");
+    let id = egui::IdSalt::new("stepper");
     let stepper_w = width * STEPPER_SHARE - ui.spacing().button_padding.x;
     let icon_id = ui.next_auto_id().with("icon");
     let mut atoms = lead_atoms(lead, tone, true, icon_id, selected);
@@ -594,11 +594,11 @@ fn icon_column() -> egui::Vec2 {
 /// `atom` centred in a box of `size`. The box registers as a widget, so `id`
 /// must differ from its row's, which egui would otherwise hand it too.
 fn centered(atom: egui::Atom<'_>, size: egui::Vec2, id: egui::Id) -> egui::Atom<'_> {
-    let layout = egui::AtomLayout::new(atom)
+    let layout = egui::WidgetAtom::new(atom)
         .id(id)
         .min_size(size)
         .align2(egui::Align2::CENTER_CENTER);
-    egui::Atom::layout(layout)
+    egui::Atom::widget(layout)
 }
 
 /// The colour of a label in `tone`.
@@ -682,8 +682,8 @@ pub(super) fn grouped_row_list(
     let mut screen = ctx.content_rect();
     screen.max.y -= bottom;
     // A list cut shorter may have lost its highlight below the cut.
-    let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::new(id));
-    let inset_key = egui::Id::new(("list_bottom", layer));
+    let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique(id));
+    let inset_key = egui::Id::unique(("list_bottom", layer));
     if ctx.data(|d| d.get_temp::<f32>(inset_key)) != Some(bottom) {
         ctx.data_mut(|d| {
             d.insert_temp(inset_key, bottom);
@@ -1132,12 +1132,12 @@ pub(super) fn pointer_moved_onto(area: &egui::Response, row: &egui::Response) ->
 
 /// Where [`center_selected`] remembers the row it last brought into view.
 fn centered_key(layer: egui::LayerId) -> egui::Id {
-    egui::Id::new(("centered_row", layer))
+    egui::Id::unique(("centered_row", layer))
 }
 
 /// Where [`pointer_moved_onto`] marks the row the pointer picked.
 fn pointed_key(layer: egui::LayerId) -> egui::Id {
-    egui::Id::new(("pointed_row", layer))
+    egui::Id::unique(("pointed_row", layer))
 }
 
 /// A section's scroll area, capped to the room down to the screen bottom less
@@ -1187,7 +1187,7 @@ pub(super) fn footer(ui: &mut egui::Ui, screen: egui::Rect, id: &str, hints: &[B
 
 /// Where a panel's [`footer`] keeps its measured height.
 fn footer_key(id: &str) -> egui::Id {
-    egui::Id::new(("panel_footer_h", id))
+    egui::Id::unique(("panel_footer_h", id))
 }
 
 /// The band over a scroll viewport's edge that dissolves into the page while
@@ -1200,7 +1200,7 @@ pub(super) const EPSILON: f32 = 0.5;
 /// The offset the scroll area salted `salt` under `ui` was last drawn at.
 pub(super) fn scroll_offset(ui: &egui::Ui, salt: &str) -> Option<egui::Vec2> {
     let id = ui.make_persistent_id(salt);
-    egui::scroll_area::State::load(ui.ctx(), id).map(|state| state.offset)
+    egui::scroll_area::State::load(ui.ctx(), id).map(|state| state.unclamped_offset())
 }
 
 /// Repaint when `scroll` ended at another offset than `drawn`: egui clamps
@@ -1210,7 +1210,7 @@ pub(super) fn settle<R>(
     drawn: Option<egui::Vec2>,
     scroll: &egui::scroll_area::ScrollAreaOutput<R>,
 ) {
-    if drawn != Some(scroll.state.offset) {
+    if drawn != Some(scroll.state.unclamped_offset()) {
         ui.ctx().request_repaint();
     }
 }
@@ -1223,12 +1223,12 @@ pub(super) fn scrolls_on<R>(
 ) -> bool {
     let (offset, span, content) = match dir {
         egui::Direction::TopDown | egui::Direction::BottomUp => (
-            scroll.state.offset.y,
+            scroll.state.clamped_offset().y,
             scroll.inner_rect.height(),
             scroll.content_size.y,
         ),
         egui::Direction::LeftToRight | egui::Direction::RightToLeft => (
-            scroll.state.offset.x,
+            scroll.state.clamped_offset().x,
             scroll.inner_rect.width(),
             scroll.content_size.x,
         ),

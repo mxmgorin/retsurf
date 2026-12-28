@@ -123,7 +123,7 @@ impl AppUi {
         if self.osk.visible {
             floor = floor.min(screen.bottom() - self.osk_height);
         }
-        egui::Area::new(egui::Id::new("toast"))
+        egui::Area::new(egui::Id::unique("toast"))
             .pivot(egui::Align2::CENTER_BOTTOM)
             .fixed_pos(egui::pos2(screen.center().x, floor - LIFT))
             // Above every overlay: within one order egui raises whichever area

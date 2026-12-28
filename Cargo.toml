@@ -44,9 +44,8 @@ brotli-decompressor = "5"
 # Same version as Servo's, so Destination is one type.
 content-security-policy = "0.9"
 dpi = "0.1.2"
-# Fork: upstream's release is on an older egui.
-egui-phosphor = { git = "https://github.com/mxmgorin/egui-phosphor", rev = "2450b628806faca64859caae129972852216c2b1", default-features = false, features = ["bold", "fill"] }
-egui-sdl2 = { version = "0.12.2", default-features = false, features = ["glow-backend"] }
+egui-phosphor = { version = "0.15.0", default-features = false, features = ["bold", "fill"] }
+egui-sdl2 = { version = "0.14.0", default-features = false, features = ["default_fonts", "glow-backend"] }
 env_logger = "0.11.8"
 euclid = "0.22"
 flate2 = "1"

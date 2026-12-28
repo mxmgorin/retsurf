@@ -451,7 +451,7 @@ fn add_tab_card(
     if resp.clicked() {
         commands.push(AppCommand::Hub(HubAction::OpenTab(i)));
     }
-    let id = egui::Id::new(("tab_card_close", i));
+    let id = egui::Id::unique(("tab_card_close", i));
     if close_cross(ui, close, id, selected).clicked() {
         commands.push(AppCommand::Hub(HubAction::CloseTab(i)));
     }
@@ -521,7 +521,7 @@ fn paint_tab_picture(
     match texture {
         Some(texture) => {
             egui::Image::new(texture)
-                .uv(cover_uv(texture.size_vec2(), rect.size()))
+                .uv(cover_uv(texture.resolution_vec2(), rect.size()))
                 .corner_radius(theme::corner(PICTURE_CORNERS))
                 .paint_at(ui, rect);
         }

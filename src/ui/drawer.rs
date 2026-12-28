@@ -64,7 +64,7 @@ pub(in crate::ui) struct DrawerView<'a> {
 
 /// The drawer's own layer.
 pub(in crate::ui) fn layer() -> egui::LayerId {
-    egui::LayerId::new(egui::Order::Foreground, egui::Id::new("drawer"))
+    egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("drawer"))
 }
 
 pub(in crate::ui) fn add_drawer(
@@ -110,7 +110,7 @@ pub(in crate::ui) fn add_drawer(
     };
     add_backdrop(ctx, view.page, commands);
     let layer = layer();
-    let footer_id = egui::Id::new("drawer_footer_h");
+    let footer_id = egui::Id::unique("drawer_footer_h");
     egui::Area::new(layer.id)
         .order(layer.order)
         .fixed_pos(egui::pos2(left, screen.top()))
@@ -538,7 +538,7 @@ fn footer_hints(ui: &mut egui::Ui, width: f32, hints: &[keys::ButtonHint]) -> f3
 /// An unpainted layer over `page`, under the drawer: a tap on it closes the
 /// drawer and never reaches the page.
 fn add_backdrop(ctx: &egui::Context, page: egui::Rect, commands: &mut Vec<AppCommand>) {
-    egui::Area::new(egui::Id::new("drawer_backdrop"))
+    egui::Area::new(egui::Id::unique("drawer_backdrop"))
         .order(egui::Order::Middle)
         .fixed_pos(page.min)
         .constrain(false)

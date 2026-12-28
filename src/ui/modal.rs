@@ -24,7 +24,7 @@ pub(super) fn add_modal(
     dim: bool,
     add_contents: impl FnOnce(&mut egui::Ui, f32),
 ) -> bool {
-    let card = egui::LayerId::new(egui::Order::Foreground, egui::Id::new(id));
+    let card = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique(id));
     let backdrop = egui::LayerId::new(egui::Order::Foreground, card.id.with("backdrop"));
     // Above the other Foreground overlays, which egui stacks by last interaction.
     ctx.move_to_top(backdrop);
@@ -65,7 +65,7 @@ pub(super) fn add_button(
     lit: bool,
     tone: Tone,
 ) -> egui::Response {
-    let cap_id = ui.next_auto_id().with("cap");
+    let cap_id = egui::IdSalt::new("cap");
     let mut atoms = egui::Atoms::default();
     if let Some(cap) = cap {
         let size = keys::cap_size(ui, cap, BUTTON_HINT_FONT);

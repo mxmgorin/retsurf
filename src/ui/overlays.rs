@@ -467,6 +467,6 @@ impl AppUi {
 
     /// Whether the chrome text field `id` holds egui keyboard focus.
     fn field_focused(&self, id: &str) -> bool {
-        self.egui_ctx.memory(|m| m.has_focus(egui::Id::new(id)))
+        self.egui_ctx.memory(|m| m.has_focus(egui::Id::unique(id)))
     }
 }

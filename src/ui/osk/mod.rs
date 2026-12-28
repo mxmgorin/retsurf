@@ -41,7 +41,7 @@ const CAPTION_GAP: f32 = 28.0;
 /// The keyboard's own layer, which the dimming and the caption share with it so
 /// they need no ordering of their own.
 fn osk_layer() -> egui::LayerId {
-    egui::LayerId::new(egui::Order::Foreground, egui::Id::new("osk"))
+    egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("osk"))
 }
 
 /// An even share of the span, capped so a row of three is not three slabs.
@@ -86,7 +86,7 @@ fn fit_scale(ctx: &egui::Context, grid_width: f32) -> f32 {
 /// offset. Unconstrained: [`keep_on_screen`] reads the offset back from the rect.
 fn osk_area(osk: &Osk, bottom_inset: f32) -> egui::Area {
     let (dx, dy) = osk.offset();
-    egui::Area::new(egui::Id::new("osk"))
+    egui::Area::new(egui::Id::unique("osk"))
         .order(egui::Order::Foreground)
         .anchor(
             egui::Align2::CENTER_BOTTOM,

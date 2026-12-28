@@ -4,15 +4,6 @@ version = 4
 
 [[package]]
 name = "accesskit"
-version = "0.24.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3b7f7f85a7e5f68090000ed7622545829afd484d210358702ae4cb97dd0c320"
-dependencies = [
- "uuid",
-]
-
-[[package]]
-name = "accesskit"
 version = "0.25.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e883d1d28c5fd5568c79ed2d2bd48d9f2fd3945c8974ed0f53690ceddb051be"
@@ -1664,9 +1655,9 @@ dependencies = [
 
 [[package]]
 name = "ecolor"
-version = "0.36.2"
+version = "0.38.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0656a7530b9e2841ee7a5f983965bdd9840c32f4012f759cfd44b912cced6b34"
+checksum = "ad0cd7b06ea90f9f9dc0170e86e3965fbef8361954f934dd1eefb0d966e75da5"
 dependencies = [
  "bytemuck",
  "emath",
@@ -1726,11 +1717,11 @@ dependencies = [
 
 [[package]]
 name = "egui"
-version = "0.36.2"
+version = "0.38.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc938cc27cd911415e1e4d151bc56ff9df063d8db081374e87aeb805ea74b2ba"
+checksum = "45edb9465240e7d8b3837bacfeb690bce8bf9d8a63a02de7e6c1f8ae7285db26"
 dependencies = [
- "accesskit 0.24.1",
+ "accesskit",
  "ahash",
  "bitflags 2.13.2",
  "emath",
@@ -1741,25 +1732,35 @@ dependencies = [
  "profiling",
  "smallvec",
  "unicode-segmentation",
- "web-sys",
 ]
 
 [[package]]
 name = "egui-phosphor"
-version = "0.14.0"
-source = "git+https://github.com/mxmgorin/egui-phosphor?rev=2450b628806faca64859caae129972852216c2b1#2450b628806faca64859caae129972852216c2b1"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "966e90c503befb165ac15d297a7b1ae6efdd57af6bed43aae1063d00eb15dd2c"
 dependencies = [
  "egui",
 ]
 
 [[package]]
-name = "egui-sdl2"
-version = "0.12.2"
+name = "egui-sdl-core"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3e65dc87e60d36e3791d359e974055bea37cd006133f00756f970adc64c2321"
+checksum = "66f4ab123c275fef90b59f748ec616e994932e7e8dc4e506b447d5695b18327f"
 dependencies = [
- "bytemuck",
  "egui",
+ "log",
+]
+
+[[package]]
+name = "egui-sdl2"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8b0d44c50dc0b051d7996695f088ecc8b826bbb1c42ee8456cbbd2779c64b00a"
+dependencies = [
+ "egui",
+ "egui-sdl-core",
  "egui_glow",
  "glow",
  "log",
@@ -1769,9 +1770,9 @@ dependencies = [
 
 [[package]]
 name = "egui_glow"
-version = "0.36.2"
+version = "0.38.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "606ed4167daf341e5753d703285c4c1d562324b2c07aa8f405cd7d066fe58f3b"
+checksum = "2a0b25f3049f3c6a8dd5b5ed60276e3e8d2f0b36835bdecd5d68c1ed0fa245e7"
 dependencies = [
  "bytemuck",
  "egui",
@@ -1810,9 +1811,9 @@ dependencies = [
 
 [[package]]
 name = "emath"
-version = "0.36.2"
+version = "0.38.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "52c8d4141cf0f60fb2f7aefaf352d3ffa5171ef0ab09731c64391801e95e48f1"
+checksum = "81529a8267210f2d5956e1b248113915992b98046a2815a1e3e9989bf30e2c75"
 dependencies = [
  "bytemuck",
 ]
@@ -1909,9 +1910,9 @@ dependencies = [
 
 [[package]]
 name = "epaint"
-version = "0.36.2"
+version = "0.38.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0ec0308dc23130fc1a7d4623a8534c2ed069c6dc84e258ee4f3de99615aa1a3"
+checksum = "7e3c896059bf64a121101c8f6c2f45d067f95a8856e197f31a1b362c3e7380ba"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -1919,24 +1920,25 @@ dependencies = [
  "emath",
  "epaint_default_fonts",
  "font-types",
- "harfrust 0.12.0",
+ "harfrust 0.15.0",
  "log",
  "nohash-hasher",
  "parking_lot",
  "profiling",
  "self_cell",
- "skrifa 0.44.0",
+ "skrifa 0.49.0",
  "smallvec",
  "unicode-general-category",
+ "unicode-properties",
  "unicode-segmentation",
- "vello_cpu 0.1.0",
+ "vello_cpu",
 ]
 
 [[package]]
 name = "epaint_default_fonts"
-version = "0.36.2"
+version = "0.38.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "773fa9c96dd0dbef887e39d0ed6177f141cce4d68e6041df77570aa3702dfa13"
+checksum = "ce0a6abdf4287d0cf22a9f1e0e7397e1a8cf7ac7210c5161e82db904e7fdafe4"
 
 [[package]]
 name = "equator"
@@ -2055,12 +2057,6 @@ checksum = "1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c"
 dependencies = [
  "simd-adler32",
 ]
-
-[[package]]
-name = "fearless_simd"
-version = "0.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b97b65636e5b9ef369943878ac74335ba1c55c1cb6adbf1e2c293c624248d693"
 
 [[package]]
 name = "fearless_simd"
@@ -2473,22 +2469,6 @@ dependencies = [
 
 [[package]]
 name = "glifo"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed4a1bb24121291d27230c1b1b44e07d6a9b28cefdb32fe1581dfb84e14f940a"
-dependencies = [
- "bytemuck",
- "foldhash 0.2.0",
- "hashbrown 0.17.1",
- "log",
- "peniko",
- "skrifa 0.44.0",
- "smallvec",
- "vello_common 0.1.0",
-]
-
-[[package]]
-name = "glifo"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9ae2e3b09ea1cc45c994a405e4d4154901d4caa867d3e1be3a02be641f62fefa"
@@ -2500,7 +2480,7 @@ dependencies = [
  "peniko",
  "skrifa 0.49.0",
  "smallvec",
- "vello_common 0.4.0",
+ "vello_common",
 ]
 
 [[package]]
@@ -3861,9 +3841,9 @@ dependencies = [
 
 [[package]]
 name = "log"
-version = "0.4.34"
+version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
+checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "loop9"
@@ -6061,9 +6041,9 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "sdl2"
-version = "0.38.0"
+version = "0.38.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d42407afc6a8ab67e36f92e80b8ba34cbdc55aaeed05249efe9a2e8d0e9feef"
+checksum = "4db1d240858317779637c181e89447d56cb10b32d3cc058458a3832b6595f958"
 dependencies = [
  "bitflags 1.3.2",
  "lazy_static",
@@ -6083,9 +6063,9 @@ dependencies = [
 
 [[package]]
 name = "sdl2-sys"
-version = "0.38.0"
+version = "0.38.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ff61407fc75d4b0bbc93dc7e4d6c196439965fbef8e4a4f003a36095823eac0"
+checksum = "7bde51d5e086579801b2a2b08c1983ec7c5db9f16ffdba3c609b084b5ef1477c"
 dependencies = [
  "cfg-if",
  "cmake",
@@ -6324,7 +6304,7 @@ name = "servo"
 version = "0.9.0"
 source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
- "accesskit 0.25.2",
+ "accesskit",
  "arboard",
  "bitflags 2.13.2",
  "cookie 0.18.2",
@@ -6423,7 +6403,7 @@ name = "servo-base"
 version = "0.9.0"
 source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
- "accesskit 0.25.2",
+ "accesskit",
  "crossbeam-channel",
  "ipc-channel",
  "libc",
@@ -6467,7 +6447,7 @@ dependencies = [
  "servo-profile-traits",
  "servo-tracing",
  "stylo",
- "vello_cpu 0.4.0",
+ "vello_cpu",
  "webrender_api",
 ]
 
@@ -6523,7 +6503,7 @@ name = "servo-constellation"
 version = "0.9.0"
 source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
- "accesskit 0.25.2",
+ "accesskit",
  "backtrace",
  "base64 0.23.1",
  "content-security-policy",
@@ -6567,7 +6547,7 @@ name = "servo-constellation-traits"
 version = "0.9.0"
 source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
- "accesskit 0.25.2",
+ "accesskit",
  "base64 0.23.1",
  "bytes",
  "content-security-policy",
@@ -6623,7 +6603,7 @@ name = "servo-embedder-traits"
 version = "0.9.0"
 source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
- "accesskit 0.25.2",
+ "accesskit",
  "bitflags 2.13.2",
  "bytes",
  "content-security-policy",
@@ -6782,7 +6762,7 @@ name = "servo-layout"
 version = "0.9.0"
 source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
- "accesskit 0.25.2",
+ "accesskit",
  "app_units",
  "arrayvec",
  "atomic_refcell",
@@ -6846,7 +6826,7 @@ name = "servo-layout-api"
 version = "0.9.0"
 source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
- "accesskit 0.25.2",
+ "accesskit",
  "app_units",
  "atomic_refcell",
  "bitflags 2.13.2",
@@ -6925,7 +6905,7 @@ dependencies = [
  "url",
  "urlpattern",
  "uuid",
- "vello_cpu 0.4.0",
+ "vello_cpu",
  "webrender",
  "webrender_api",
  "wr_malloc_size_of",
@@ -7351,7 +7331,7 @@ name = "servo-script"
 version = "0.9.0"
 source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
- "accesskit 0.25.2",
+ "accesskit",
  "app_units",
  "arrayvec",
  "atomic_refcell",
@@ -7511,7 +7491,7 @@ name = "servo-script-traits"
 version = "0.9.0"
 source = "git+https://github.com/mxmgorin/servo?tag=retsurf-main-0.14.0#dd0a690d6e2921a5d2b1c9b500f6282a34d58e74"
 dependencies = [
- "accesskit 0.25.2",
+ "accesskit",
  "bitflags 2.13.2",
  "crossbeam-channel",
  "euclid",
@@ -9104,9 +9084,9 @@ dependencies = [
 
 [[package]]
 name = "unicode-properties"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7df058c713841ad818f1dc5d3fd88063241cc61f49f5fbea4b951e8cf5a8d71d"
+checksum = "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833"
 
 [[package]]
 name = "unicode-script"
@@ -9351,45 +9331,18 @@ dependencies = [
 
 [[package]]
 name = "vello_common"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b2e9aed918117e8152c9eddfd8362d73c465c23f26c44786aa331707b8a64fa2"
-dependencies = [
- "bytemuck",
- "fearless_simd 0.4.1",
- "guillotiere",
- "log",
- "peniko",
- "smallvec",
- "thiserror 2.0.20",
-]
-
-[[package]]
-name = "vello_common"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6d9447018538224861c1bd825471dcc67ffa973c97de666bf6296b72dbb2f166"
 dependencies = [
  "bytemuck",
- "fearless_simd 1.3.0",
+ "fearless_simd",
  "fearless_simd_macros",
  "guillotiere",
  "log",
  "peniko",
  "smallvec",
  "thiserror 2.0.20",
-]
-
-[[package]]
-name = "vello_cpu"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac7349e1f55f6b801c7c277958df4ea53e7f20f21e8014910ad888b2ecda93ea"
-dependencies = [
- "bytemuck",
- "glifo 0.2.0",
- "hashbrown 0.17.1",
- "vello_common 0.1.0",
 ]
 
 [[package]]
@@ -9400,14 +9353,14 @@ checksum = "5d6b3db720c5d3aa8783cb1c042d8a77142df70bd0f742dc9005f6d6efe33ebf"
 dependencies = [
  "bytemuck",
  "crossbeam-channel",
- "fearless_simd 1.3.0",
+ "fearless_simd",
  "fearless_simd_macros",
- "glifo 0.5.0",
+ "glifo",
  "hashbrown 0.17.1",
  "ordered-channel",
  "rayon",
  "thread_local",
- "vello_common 0.4.0",
+ "vello_common",
 ]
 
 [[package]]

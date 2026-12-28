@@ -155,7 +155,7 @@ impl AppUi {
             None => 0.0,
         };
         ctx.animate_bool_with_time_and_easing(
-            egui::Id::new("toolbar_slide"),
+            egui::Id::unique("toolbar_slide"),
             shown,
             time,
             egui::emath::easing::cubic_out,

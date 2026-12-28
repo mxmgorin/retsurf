@@ -321,7 +321,7 @@ pub(super) fn add_home(
     osk_caret: Option<OskCaret>,
     commands: &mut Vec<AppCommand>,
 ) {
-    egui::Area::new(egui::Id::new("home"))
+    egui::Area::new(egui::Id::unique("home"))
         .order(egui::Order::Middle)
         .fixed_pos(area.min)
         // Don't let egui shift the area up to fit the screen — it must stay
@@ -360,7 +360,7 @@ pub(super) fn add_home(
                     // The stack scrolls over the footer, so a long grid can't hide
                     // rows off the page.
                     // Last frame's height: the footer is laid out after the stack.
-                    let footer_id = egui::Id::new("home_footer_h");
+                    let footer_id = egui::Id::unique("home_footer_h");
                     let footer_h = match view.footer.is_empty() {
                         true => 0.0,
                         false => ui
@@ -381,7 +381,7 @@ pub(super) fn add_home(
                         false => floor,
                     };
                     let banner_size = |t: &egui::TextureHandle| {
-                        let size = t.size_vec2() * (BANNER_H / t.size_vec2().y);
+                        let size = t.resolution_vec2() * (BANNER_H / t.resolution_vec2().y);
                         size * (area.width() / size.x).min(1.0)
                     };
                     let (mark_h, gap_top) = match view.mark {
@@ -665,7 +665,7 @@ fn add_search(
     osk_caret: Option<OskCaret>,
     commands: &mut Vec<AppCommand>,
 ) {
-    let edit_id = egui::Id::new(super::ids::HOME_SEARCH);
+    let edit_id = egui::Id::unique(super::ids::HOME_SEARCH);
     // While the OSK types here, mirror its caret (egui won't follow the external
     // edit on its own); desktop editing is left untouched.
     if let Some(pos) = osk_caret {
@@ -680,7 +680,7 @@ fn add_search(
         .background_color(egui::Color32::TRANSPARENT)
         .desired_width(width)
         .font(field_font)
-        .vertical_align(egui::Align::Center)
+        .align(egui::Align2::LEFT_CENTER)
         .text_color(palette().ink);
     let resp = ui.add(edit);
     // Answered here: a key a focused edit takes is dropped before the keyboard
@@ -1084,7 +1084,7 @@ fn pill_width(galley: &std::sync::Arc<egui::Galley>) -> f32 {
 /// selection reaches it: going by visibility alone would fight a manual scroll.
 /// No-op outside a scroll area, where the clip rect is the whole page.
 fn keep_visible(ui: &egui::Ui, id: egui::Id, rect: egui::Rect, selected: bool) {
-    let key = egui::Id::new(("home_selected", ui.layer_id()));
+    let key = egui::Id::unique(("home_selected", ui.layer_id()));
     if !selected || ui.ctx().data(|d| d.get_temp::<egui::Id>(key)) == Some(id) {
         return;
     }
@@ -1152,8 +1152,8 @@ fn paint_glyph(
     paint_glyph_square(painter, glyph, style.radius, active, fill);
     match icon {
         Some(Icon { bare: texture, .. }) => {
-            let fit = style.icon / texture.size_vec2().max_elem();
-            let at = egui::Rect::from_center_size(glyph.center(), texture.size_vec2() * fit);
+            let fit = style.icon / texture.resolution_vec2().max_elem();
+            let at = egui::Rect::from_center_size(glyph.center(), texture.resolution_vec2() * fit);
             let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
             painter.image(texture.id(), at, uv, egui::Color32::WHITE);
         }

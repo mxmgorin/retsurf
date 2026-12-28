@@ -60,7 +60,7 @@ pub fn apply_visuals(ctx: &egui::Context) {
         widget.corner_radius = corner(widget.corner_radius);
     }
     visuals.faint_bg_color = p.surface;
-    visuals.code_bg_color = p.field;
+    visuals.code.bg_color = p.field;
     visuals.warn_fg_color = p.warn;
     visuals.error_fg_color = p.warn;
     visuals.window_stroke.color = p.hairline;

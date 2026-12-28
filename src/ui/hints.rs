@@ -66,7 +66,7 @@ pub(super) fn add_hints(
     let painter = ctx
         .layer_painter(egui::LayerId::new(
             egui::Order::Foreground,
-            egui::Id::new("hints"),
+            egui::Id::unique("hints"),
         ))
         .with_clip_rect(uncovered);
     let frame = accent_alpha(FRAME_ALPHA);

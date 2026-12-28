@@ -254,7 +254,7 @@ struct Divider {
 
 /// Where the dividers marked this pass wait for their [`frame_box`].
 fn dividers_id() -> egui::Id {
-    egui::Id::new("frame_dividers")
+    egui::Id::unique("frame_dividers")
 }
 
 /// Mark a divider `line` just drawn, for the [`frame_box`] drawn around it later

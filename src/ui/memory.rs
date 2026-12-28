@@ -101,7 +101,7 @@ impl MemorySummary {
 /// The chrome's own memory, absent from Servo's report. The painter keeps its own
 /// copy of every egui texture, so the process pays twice the figure logged here.
 pub fn log_chrome(ctx: &egui::Context, compose: usize) {
-    let [w, h] = ctx.fonts(|f| f.font_image_size());
+    let [w, h] = ctx.fonts(|f| f.font_image_resolution());
     let textures: usize = ctx
         .tex_manager()
         .read()
@@ -140,7 +140,7 @@ fn fmt_bytes(bytes: usize) -> String {
 /// Draw the overlay anchored top-left, above the page. Non-interactive so it
 /// never steals clicks from the content beneath it.
 pub(super) fn add_memory(ctx: &egui::Context, summary: &MemorySummary) {
-    egui::Area::new(egui::Id::new("memory_overlay"))
+    egui::Area::new(egui::Id::unique("memory_overlay"))
         .order(egui::Order::Foreground)
         .interactable(false)
         .anchor(egui::Align2::LEFT_TOP, egui::vec2(8.0, 8.0))

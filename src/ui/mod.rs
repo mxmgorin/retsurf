@@ -1006,7 +1006,7 @@ impl AppUi {
                 let page_shift = if pushes_page { bar_showing } else { 0.0 };
                 let mut root = egui::Ui::new(
                     ctx.clone(),
-                    egui::Id::new("root_ui"),
+                    egui::Id::unique("root_ui"),
                     egui::UiBuilder::new().max_rect(ctx.content_rect()),
                 );
                 root.set_clip_rect(ctx.content_rect());

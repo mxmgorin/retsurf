@@ -337,12 +337,16 @@ impl Change {
 pub(super) fn paint_cursor(ctx: &egui::Context, pos: egui::Pos2, look: &Look) {
     let mut painter = ctx.layer_painter(egui::LayerId::new(
         egui::Order::Foreground,
-        egui::Id::new("gamepad_cursor"),
+        egui::Id::unique("gamepad_cursor"),
     ));
     painter.set_opacity((look.left.as_secs_f32() / FADE.as_secs_f32()).min(1.0));
     let change = Change {
-        link: ctx.animate_bool_with_time(egui::Id::new("cursor_link"), look.on_link, LINK_TIME),
-        press: ctx.animate_bool_with_time(egui::Id::new("cursor_press"), look.pressed, PRESS_TIME),
+        link: ctx.animate_bool_with_time(egui::Id::unique("cursor_link"), look.on_link, LINK_TIME),
+        press: ctx.animate_bool_with_time(
+            egui::Id::unique("cursor_press"),
+            look.pressed,
+            PRESS_TIME,
+        ),
     };
     let style = theme::style();
     let scrolling = look.edge_scroll != (0, 0);

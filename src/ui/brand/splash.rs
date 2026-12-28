@@ -19,7 +19,7 @@ pub fn add_splash(ctx: &egui::Context) {
     let screen = ctx.content_rect();
     let ui = egui::Ui::new(
         ctx.clone(),
-        egui::Id::new("splash"),
+        egui::Id::unique("splash"),
         egui::UiBuilder::new().max_rect(screen),
     );
     ui.painter().rect_filled(screen, 0.0, palette().background);

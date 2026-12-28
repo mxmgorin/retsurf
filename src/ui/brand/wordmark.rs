@@ -91,7 +91,7 @@ pub(super) fn paint_wordmark_text(ui: &egui::Ui, pos: egui::Pos2, size: f32) {
     // Recolor the marker-colored `surf` vertices by height: teal over the lower
     // part, warming to coral — the stops of `_surf_gradient` in the brand SVGs.
     let ppp = ui.ctx().pixels_per_point();
-    let tex = ui.ctx().fonts(|f| f.font_image_size());
+    let tex = ui.ctx().fonts(|f| f.font_image_resolution());
     let p = palette();
     let mut mesh = egui::epaint::Mesh::default();
     let shape = egui::epaint::TextShape::new(pos, galley, p.ink);

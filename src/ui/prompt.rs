@@ -32,7 +32,7 @@ pub(super) fn add_prompt(
     // Dim what's behind so the modal reads as blocking.
     ctx.layer_painter(egui::LayerId::new(
         egui::Order::Foreground,
-        egui::Id::new("prompt_dim"),
+        egui::Id::unique("prompt_dim"),
     ))
     .rect_filled(screen, 0.0, palette().scrim);
 
@@ -57,7 +57,7 @@ pub(super) fn add_prompt(
     // Tooltip order puts the modal above the Foreground overlays (Hub, OSK,
     // the dim layer painted above), so `osk_lift` recenters it clear of the keys.
     let offset = egui::vec2(0.0, -osk_lift / 2.0);
-    egui::Area::new(egui::Id::new("prompt"))
+    egui::Area::new(egui::Id::unique("prompt"))
         .order(egui::Order::Tooltip)
         .anchor(egui::Align2::CENTER_CENTER, offset)
         .show(ctx, |ui| {
@@ -215,7 +215,7 @@ fn add_dialog(
     if dialog.has_input {
         // The gamepad types into this buffer through the on-screen keyboard
         // (X opens it); a physical keyboard can click and type directly.
-        let edit_id = egui::Id::new("prompt_input");
+        let edit_id = egui::Id::unique("prompt_input");
         // While the OSK types here, mirror its caret (egui won't follow the
         // external edit on its own); desktop editing is left untouched.
         if let Some(pos) = osk_caret {
@@ -224,7 +224,7 @@ fn add_dialog(
         ui.add(
             egui::TextEdit::singleline(prompt.input_mut())
                 .desired_width(f32::INFINITY)
-                .vertical_align(egui::Align::Center)
+                .align(egui::Align2::LEFT_CENTER)
                 .id(edit_id),
         );
         ui.add_space(8.0);

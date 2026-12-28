@@ -29,7 +29,7 @@ pub(super) fn add_unloaded(
     let Some(page) = card.page() else {
         return;
     };
-    let backdrop = egui::Id::new("unloaded");
+    let backdrop = egui::Id::unique("unloaded");
     egui::Area::new(backdrop)
         .order(egui::Order::Middle)
         .fixed_pos(area.min)

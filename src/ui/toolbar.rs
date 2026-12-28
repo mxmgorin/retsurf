@@ -67,8 +67,8 @@ fn new_toolbar_button<'a>(text: impl egui::IntoAtoms<'a>) -> egui::Button<'a> {
 #[inline]
 fn new_text_edit<'a>(text: &'a mut String, id: &str) -> egui::TextEdit<'a> {
     egui::TextEdit::singleline(text)
-        .id(egui::Id::new(id))
-        .vertical_align(egui::Align::Center)
+        .id(egui::Id::unique(id))
+        .align(egui::Align2::LEFT_CENTER)
         .font(egui::FontId::proportional(theme::text_size(FIELD_FONT)))
 }
 
@@ -153,7 +153,7 @@ fn paint_display_address(ui: &egui::Ui, rect: egui::Rect, location: &str, hint: 
 /// Open the address for editing: focus the field with its text selected, so
 /// typing replaces it.
 pub(super) fn begin_edit(ctx: &egui::Context, state: &mut BrowserState) {
-    let id = egui::Id::new(super::ids::LOCATION);
+    let id = egui::Id::unique(super::ids::LOCATION);
     let char_count = state.draft_mut().chars().count();
     ctx.memory_mut(|m| m.request_focus(id));
     // Focus given outside the field's own pass never reads as gained: select here.
@@ -169,7 +169,7 @@ fn add_address_field(
     commands: &mut Vec<AppCommand>,
     inputs: &ToolbarInputs<'_>,
 ) {
-    let id = egui::Id::new(super::ids::LOCATION);
+    let id = egui::Id::unique(super::ids::LOCATION);
     let editing = inputs.editing;
     let avail = ui.available_size();
     let radius = theme::corner(FIELD_H / 2.0);
@@ -433,7 +433,7 @@ pub(super) fn paint_screen_loading_edge(ctx: &egui::Context, position: ToolbarPo
         ToolbarPosition::Top => screen.top(),
         ToolbarPosition::Bottom => screen.bottom() - LOADING_EDGE,
     };
-    let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::new("loading_edge"));
+    let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("loading_edge"));
     paint_edge_line(ctx, layer, screen, top);
 }
 
@@ -478,7 +478,7 @@ pub(super) fn add_toolbar(
 
 /// The auto-hide toolbar's layer.
 pub(super) fn overlay_layer() -> egui::LayerId {
-    egui::LayerId::new(egui::Order::Foreground, egui::Id::new("toolbar_overlay"))
+    egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("toolbar_overlay"))
 }
 
 /// Draw the toolbar as a floating overlay pinned to `position`'s edge — for
