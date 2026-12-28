@@ -4,7 +4,7 @@
 //! the live [`UpdateState`], from the release summary through download and install
 //! to the quit that applies it.
 
-use super::modal::{self, HEADER_ICON_SIZE, TITLE_FONT};
+use super::modal::{self, CardButton, HEADER_ICON_SIZE, TITLE_FONT};
 use super::panel::Tone;
 use super::theme::{self, palette, text_size};
 use crate::app::command::{AppCommand, UpdateNoticeAction};
@@ -35,12 +35,12 @@ pub(super) fn add_update_notice(
     let Some(version) = notice.version() else {
         return;
     };
-    modal::add_modal(ctx, "update_notice", true, |ui, _| {
+    modal::add_modal(ctx, "update_notice", true, |ui, width| {
         add_header(ui, version, state);
         ui.separator();
         add_status(ui, state);
         ui.add_space(10.0);
-        add_buttons(ui, notice, state, commands);
+        add_buttons(ui, notice, state, width, commands);
     });
 }
 
@@ -116,22 +116,29 @@ fn add_status(ui: &mut egui::Ui, state: &UpdateState) {
     }
 }
 
-/// Draw the buttons for `state`, right-aligned in their left-to-right order.
+/// Draw the buttons for `state` across `width`, in their order.
 fn add_buttons(
     ui: &mut egui::Ui,
     notice: &UpdateNotice,
     state: &UpdateState,
+    width: f32,
     commands: &mut Vec<AppCommand>,
 ) {
     let selected = notice.selected(state);
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        for &choice in choices(state).iter().rev() {
-            let lit = selected == choice;
-            if modal::add_button(ui, None, label(choice), lit, Tone::Plain).clicked() {
-                commands.push(AppCommand::UpdateNotice(UpdateNoticeAction::Choose(choice)));
-            }
-        }
-    });
+    let choices = choices(state);
+    let buttons: Vec<CardButton> = (choices.iter())
+        .map(|&choice| CardButton {
+            cap: None,
+            label: label(choice),
+            lit: selected == choice,
+            tone: Tone::Plain,
+        })
+        .collect();
+    if let Some(at) = modal::add_buttons(ui, width, &buttons) {
+        commands.push(AppCommand::UpdateNotice(UpdateNoticeAction::Choose(
+            choices[at],
+        )));
+    }
 }
 
 fn label(choice: Choice) -> &'static str {

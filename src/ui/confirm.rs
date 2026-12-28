@@ -2,7 +2,7 @@
 //! [`crate::overlay::confirm`]): the question over a dimmed screen, the button
 //! that does it beside the one that leaves it.
 
-use super::modal::{self, TITLE_FONT};
+use super::modal::{self, CardButton, TITLE_FONT};
 use super::panel::Tone;
 use super::theme::{palette, text_size};
 use crate::app::command::{AppCommand, ConfirmAction};
@@ -24,7 +24,7 @@ pub(super) fn add_confirm(
         return;
     };
     let mut push = |action| commands.push(AppCommand::Confirm(action));
-    let tapped = modal::add_modal(ctx, "confirm", true, |ui, _| {
+    let tapped = modal::add_modal(ctx, "confirm", true, |ui, width| {
         ui.label(
             egui::RichText::new(ask.question())
                 .size(text_size(TITLE_FONT))
@@ -35,22 +35,27 @@ pub(super) fn add_confirm(
         }
         ui.add_space(BODY_GAP);
         let on_cancel = confirm.on_cancel();
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            // A names the lit button; B leaves it from either.
-            let cancel_cap = face.map(|f| if on_cancel { f.a } else { f.b });
-            let cancel = modal::add_button(ui, cancel_cap, ask.cancel(), on_cancel, Tone::Plain);
-            if cancel.clicked() {
-                push(ConfirmAction::Dismiss);
-            }
-            let tone = match ask.destructive() {
+        // A names the lit button; B leaves it from either.
+        let cancel = CardButton {
+            cap: face.map(|f| if on_cancel { f.a } else { f.b }),
+            label: ask.cancel(),
+            lit: on_cancel,
+            tone: Tone::Plain,
+        };
+        let verb = CardButton {
+            cap: face.filter(|_| !on_cancel).map(|f| f.a),
+            label: ask.verb(),
+            lit: !on_cancel,
+            tone: match ask.destructive() {
                 true => Tone::Danger,
                 false => Tone::Plain,
-            };
-            let cap = face.filter(|_| !on_cancel).map(|f| f.a);
-            if modal::add_button(ui, cap, ask.verb(), !on_cancel, tone).clicked() {
-                push(ConfirmAction::Accept);
-            }
-        });
+            },
+        };
+        match modal::add_buttons(ui, width, &[cancel, verb]) {
+            Some(0) => push(ConfirmAction::Dismiss),
+            Some(_) => push(ConfirmAction::Accept),
+            None => {}
+        }
     });
     if tapped {
         push(ConfirmAction::Dismiss);

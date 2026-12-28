@@ -4,12 +4,10 @@
 //! their buttons, which name the pad buttons that press them.
 
 use super::keys::{self, BUTTON_HINT_FONT};
-use super::panel::{Tone, tone_ink};
+use super::panel::{self, ROW_H, Tone, tone_ink};
 use super::theme::{self, palette};
 use egui_sdl2::egui;
 
-/// A card button's least size.
-pub(super) const BUTTON: egui::Vec2 = egui::vec2(110.0, 28.0);
 /// The card's content width at most; narrower screens keep SCREEN_MARGIN a side.
 pub(super) const CARD_W: f32 = 400.0;
 pub(super) const SCREEN_MARGIN: f32 = 32.0;
@@ -42,7 +40,7 @@ pub(super) fn add_modal(
                 .clicked()
         })
         .inner;
-    let width = (screen.width() - 2.0 * SCREEN_MARGIN).min(CARD_W);
+    let width = card_width(screen);
     egui::Area::new(card.id)
         .order(egui::Order::Foreground)
         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
@@ -56,27 +54,49 @@ pub(super) fn add_modal(
     tapped
 }
 
-/// A card button reading `label` in `tone`, after `cap` as a pad cap where
-/// given; `lit` marks it as the one A presses.
-pub(super) fn add_button(
-    ui: &mut egui::Ui,
-    cap: Option<&str>,
-    label: &str,
-    lit: bool,
-    tone: Tone,
-) -> egui::Response {
+/// A card's content width on `screen`.
+pub(super) fn card_width(screen: egui::Rect) -> f32 {
+    (screen.width() - 2.0 * SCREEN_MARGIN).min(CARD_W)
+}
+
+/// A card button: `label` in `tone`, after `cap` as a pad cap where given;
+/// `lit` marks it as the one A presses.
+#[derive(Clone, Copy)]
+pub(super) struct CardButton<'a> {
+    pub cap: Option<&'a str>,
+    pub label: &'a str,
+    pub lit: bool,
+    pub tone: Tone,
+}
+
+/// `buttons` left to right in equal shares of `width`; returns the index of
+/// the one clicked.
+pub(super) fn add_buttons(ui: &mut egui::Ui, width: f32, buttons: &[CardButton]) -> Option<usize> {
+    let mut clicked = None;
+    panel::action_bar(ui, width, buttons.len(), |ui, at, share| {
+        if add_button(ui, buttons[at], share).clicked() {
+            clicked = Some(at);
+        }
+    });
+    clicked
+}
+
+/// `button` as a plate `width` wide.
+fn add_button(ui: &mut egui::Ui, button: CardButton, width: f32) -> egui::Response {
     let cap_id = egui::IdSalt::new("cap");
     let mut atoms = egui::Atoms::default();
-    if let Some(cap) = cap {
+    if let Some(cap) = button.cap {
         let size = keys::cap_size(ui, cap, BUTTON_HINT_FONT);
         atoms.push_right(egui::Atom::custom(cap_id, size));
     }
-    atoms.push_right(egui::RichText::new(label).color(tone_ink(lit, tone)));
-    let resp = egui::Button::selectable(lit, atoms)
-        .min_size(BUTTON)
+    let ink = tone_ink(button.lit, button.tone);
+    atoms.push_right(egui::RichText::new(button.label).color(ink));
+    let resp = panel::plate(button.lit, atoms)
+        .min_size(egui::vec2(width, ROW_H))
+        .truncate()
         .atom_ui(ui);
-    if let (Some(cap), Some(rect)) = (cap, resp.rect(cap_id)) {
-        keys::paint_cap(ui, rect, cap, BUTTON_HINT_FONT, palette().cap);
+    if let (Some(cap), Some(rect)) = (button.cap, resp.rect(cap_id)) {
+        keys::paint_ring_cap(ui, rect, cap, BUTTON_HINT_FONT);
     }
     resp.response
 }

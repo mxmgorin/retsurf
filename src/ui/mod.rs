@@ -1217,7 +1217,7 @@ impl AppUi {
                         &mut self.prompt,
                         caret_for(OskField::Prompt),
                         osk_lift,
-                        face,
+                        self.button_hints.then_some(face),
                         commands,
                     );
                 }

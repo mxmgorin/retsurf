@@ -4,7 +4,7 @@
 //! it went, what helps, what turning the guard off costs, and its buttons.
 
 use super::labels::site_label;
-use super::modal::{self, CARD_W, HEADER_ICON_SIZE, SCREEN_MARGIN, TITLE_FONT};
+use super::modal::{self, CARD_W, CardButton, HEADER_ICON_SIZE, SCREEN_MARGIN, TITLE_FONT};
 use super::panel::Tone;
 use super::theme::{self, palette, text_size};
 use crate::app::command::{AppCommand, UnloadedAction};
@@ -56,7 +56,7 @@ pub(super) fn add_unloaded(
                 ui.separator();
                 add_help(ui, other_tabs);
                 ui.add_space(10.0);
-                add_buttons(ui, card.selected(), commands);
+                add_buttons(ui, card.selected(), width, commands);
             });
             theme::frame_box(ui.painter(), frame.response.rect);
         });
@@ -108,16 +108,19 @@ fn add_help(ui: &mut egui::Ui, other_tabs: bool) {
     ui.label(egui::RichText::new(guard_off).color(palette().dim));
 }
 
-/// Draw the buttons, right-aligned in their left-to-right order.
-fn add_buttons(ui: &mut egui::Ui, selected: Choice, commands: &mut Vec<AppCommand>) {
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        for &choice in CHOICES.iter().rev() {
-            let lit = selected == choice;
-            if modal::add_button(ui, None, label(choice), lit, Tone::Plain).clicked() {
-                commands.push(AppCommand::Unloaded(UnloadedAction::Choose(choice)));
-            }
-        }
-    });
+/// Draw the buttons across `width`, in their order.
+fn add_buttons(ui: &mut egui::Ui, selected: Choice, width: f32, commands: &mut Vec<AppCommand>) {
+    let buttons: Vec<CardButton> = (CHOICES.iter())
+        .map(|&choice| CardButton {
+            cap: None,
+            label: label(choice),
+            lit: selected == choice,
+            tone: Tone::Plain,
+        })
+        .collect();
+    if let Some(at) = modal::add_buttons(ui, width, &buttons) {
+        commands.push(AppCommand::Unloaded(UnloadedAction::Choose(CHOICES[at])));
+    }
 }
 
 /// The clause naming why the page went.

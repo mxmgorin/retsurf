@@ -6,8 +6,9 @@
 //!
 //! Navigation works over *slots* — the focusable items of the front control:
 //! a select's enabled options (plus a trailing **OK** for multi-selects), or a
-//! dialog's buttons (**OK**, then **Cancel**). The selection is a slot index;
-//! [`select_rows`] is the one flattening both it and the renderer are built on.
+//! dialog's buttons (**OK**, then **Cancel**, drawn the other way round). The
+//! selection is a slot index; [`select_rows`] is the one flattening both it and
+//! the renderer are built on.
 
 use servo::{EmbedderControl, EmbedderControlId, SelectElement, SimpleDialog};
 use std::collections::VecDeque;
@@ -106,6 +107,11 @@ impl Prompt {
             return;
         }
         let delta = if dy != 0 { dy } else { dx };
+        // A dialog draws its slots last to first: Cancel left of OK.
+        let delta = match self.front() {
+            Some(EmbedderControl::SimpleDialog(_)) => -delta,
+            _ => delta,
+        };
         self.selected = (self.selected as i32 + delta).clamp(0, count as i32 - 1) as usize;
     }
 

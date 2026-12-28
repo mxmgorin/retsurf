@@ -6,7 +6,7 @@
 use super::drawer::drawer_icon;
 use super::game::mode::key_caps;
 use super::keys;
-use super::modal::{self, HEADER_ICON_SIZE, TITLE_FONT};
+use super::modal::{self, CardButton, HEADER_ICON_SIZE, TITLE_FONT};
 use super::panel::{self, Lead, ROW_H, RowIcon, Tone, Trail};
 use super::theme::{self, ROW_FONT, palette, text_size};
 use crate::app::command::{AppCommand, IntroAction};
@@ -51,7 +51,7 @@ pub(super) fn add_intro(
             ui.label(egui::RichText::new("All of these are in Settings too.").color(palette().dim));
         }
         ui.add_space(BODY_GAP);
-        add_buttons(ui, intro, step, face, commands);
+        add_buttons(ui, intro, step, face, width, commands);
     });
 }
 
@@ -252,37 +252,41 @@ fn pad_cap(pad: Pad, face: FaceLabels) -> String {
     .to_string()
 }
 
-/// Skip at the leading edge, Back and Next at the trailing one, each with its
-/// pad button on a device with a pad. The Pad card has no Skip: its face
-/// buttons answer it.
+/// Skip, Back and Next across `width`, each with its pad button on a device
+/// with a pad. The Pad card has no Skip: its face buttons answer it.
 fn add_buttons(
     ui: &mut egui::Ui,
     intro: &Intro,
     step: Step,
     face: FaceLabels,
+    width: f32,
     commands: &mut Vec<AppCommand>,
 ) {
-    let cap = |label: &'static str| intro.pad.then_some(label);
-    let mut push = |action| commands.push(AppCommand::Intro(action));
-    ui.horizontal(|ui| {
-        if step != Step::Pad
-            && modal::add_button(ui, cap(face.x), "Skip", false, Tone::Plain).clicked()
-        {
-            push(IntroAction::Skip);
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let next = match intro.last() {
-                true => "Done",
-                false => "Next",
-            };
-            if modal::add_button(ui, cap(face.a), next, true, Tone::Plain).clicked() {
-                push(IntroAction::Next);
-            }
-            if !intro.first()
-                && modal::add_button(ui, cap(face.b), "Back", false, Tone::Plain).clicked()
-            {
-                push(IntroAction::Back);
-            }
+    let mut buttons = Vec::new();
+    let mut actions = Vec::new();
+    let mut add = |cap, label, lit, action| {
+        let cap = intro.pad.then_some(cap);
+        let tone = Tone::Plain;
+        buttons.push(CardButton {
+            cap,
+            label,
+            lit,
+            tone,
         });
-    });
+        actions.push(action);
+    };
+    if step != Step::Pad {
+        add(face.x, "Skip", false, IntroAction::Skip);
+    }
+    if !intro.first() {
+        add(face.b, "Back", false, IntroAction::Back);
+    }
+    let next = match intro.last() {
+        true => "Done",
+        false => "Next",
+    };
+    add(face.a, next, true, IntroAction::Next);
+    if let Some(at) = modal::add_buttons(ui, width, &buttons) {
+        commands.push(AppCommand::Intro(actions.swap_remove(at)));
+    }
 }

@@ -443,15 +443,18 @@ pub(super) fn add_action(
         atoms.push_right(label_text(label, tone, selected).atom_shrink(true));
     }
     // No grow atom: egui centres the atoms.
-    let button = egui::Button::selectable(selected, atoms)
-        .corner_radius(corner(ROW_RADIUS))
-        .truncate();
+    let button = plate(selected, atoms).truncate();
+    add_row_button(ui, width, button, mark, color).response
+}
+
+/// A button of `atoms` on a plate, or on the selection when `selected`.
+pub(super) fn plate<'a>(selected: bool, atoms: impl egui::IntoAtoms<'a>) -> egui::Button<'a> {
+    let button = egui::Button::selectable(selected, atoms).corner_radius(corner(ROW_RADIUS));
     // A plate at rest: a pad has no hover to show what can be pressed.
-    let button = match selected {
+    match selected {
         true => button,
         false => button.fill(palette().button).stroke(egui::Stroke::NONE),
-    };
-    add_row_button(ui, width, button, mark, color).response
+    }
 }
 
 /// Lay `count` actions side by side in equal shares of `width`, `add` drawing

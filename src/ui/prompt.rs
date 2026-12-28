@@ -5,7 +5,7 @@
 
 use super::OskCaret;
 use super::keys;
-use super::modal;
+use super::modal::{self, CardButton};
 use super::panel::Tone;
 use super::theme::{self, palette};
 use crate::app::command::{AppCommand, PromptAction};
@@ -19,13 +19,13 @@ const ROW_H: f32 = 26.0;
 
 /// Draw the front pending control as a modal: a dimmed backdrop and a centered
 /// panel. Gamepad/keyboard: up/down move, A/Enter activate, B/Esc dismiss; the
-/// mouse clicks rows and buttons directly.
+/// mouse clicks rows and buttons directly. `face` names the pad buttons, if any.
 pub(super) fn add_prompt(
     ctx: &egui::Context,
     prompt: &mut Prompt,
     osk_caret: Option<OskCaret>,
     osk_lift: f32,
-    face: FaceLabels,
+    face: Option<FaceLabels>,
     commands: &mut Vec<AppCommand>,
 ) {
     let screen = ctx.content_rect();
@@ -64,7 +64,8 @@ pub(super) fn add_prompt(
             let card = theme::card_frame().show(ui, |ui| {
                 ui.set_max_width((screen.width() - 64.0).min(480.0));
                 if let Some(dialog) = &dialog {
-                    add_dialog(ui, screen, prompt, dialog, osk_caret, commands);
+                    ui.set_width(modal::card_width(screen));
+                    add_dialog(ui, screen, prompt, dialog, osk_caret, face, commands);
                 } else if let Some(EmbedderControl::SelectElement(select)) = prompt.front() {
                     add_select(ui, screen, prompt, select, face, commands);
                 }
@@ -80,14 +81,14 @@ fn add_select(
     screen: egui::Rect,
     prompt: &Prompt,
     select: &SelectElement,
-    face: FaceLabels,
+    face: Option<FaceLabels>,
     commands: &mut Vec<AppCommand>,
 ) {
     let dim = palette().dim;
     let multiple = select.allow_select_multiple();
     let row_w = (screen.width() - 96.0).min(448.0);
-    match multiple {
-        true => keys::button_hint_row(
+    match face.filter(|_| multiple) {
+        Some(face) => keys::button_hint_row(
             ui,
             &[
                 (&[], "Select options"),
@@ -95,7 +96,7 @@ fn add_select(
                 (&[], "OK applies"),
             ],
         ),
-        false => {
+        None => {
             ui.label(egui::RichText::new("Select an option").color(dim));
         }
     }
@@ -124,8 +125,13 @@ fn add_select(
 
     if multiple {
         ui.add_space(6.0);
-        let on_ok = ok_slot == prompt.selected_slot();
-        if modal::add_button(ui, None, "OK", on_ok, Tone::Plain).clicked() {
+        let ok = CardButton {
+            cap: None,
+            label: "OK",
+            lit: ok_slot == prompt.selected_slot(),
+            tone: Tone::Plain,
+        };
+        if modal::add_buttons(ui, row_w, &[ok]).is_some() {
             commands.push(AppCommand::Prompt(PromptAction::ClickSlot(ok_slot)));
         }
     }
@@ -191,13 +197,14 @@ struct Dialog {
 }
 
 /// A simple dialog: the page's message (scrollable when long), the `prompt()`
-/// text field, and the OK / Cancel buttons (slots 0 / 1).
+/// text field, and the Cancel / OK buttons (slots 1 / 0).
 fn add_dialog(
     ui: &mut egui::Ui,
     screen: egui::Rect,
     prompt: &mut Prompt,
     dialog: &Dialog,
     osk_caret: Option<OskCaret>,
+    face: Option<FaceLabels>,
     commands: &mut Vec<AppCommand>,
 ) {
     let dim = palette().dim;
@@ -230,16 +237,26 @@ fn add_dialog(
         ui.add_space(8.0);
     }
 
-    let selected = prompt.selected_slot();
-    ui.horizontal(|ui| {
-        if modal::add_button(ui, None, "OK", selected == 0, Tone::Plain).clicked() {
-            commands.push(AppCommand::Prompt(PromptAction::ClickSlot(0)));
-        }
-        if dialog.has_cancel {
-            let cancel = modal::add_button(ui, None, "Cancel", selected == 1, Tone::Plain);
-            if cancel.clicked() {
-                commands.push(AppCommand::Prompt(PromptAction::ClickSlot(1)));
-            }
-        }
-    });
+    let on_ok = prompt.selected_slot() == 0;
+    // A names the lit button; B leaves it from either.
+    let ok = CardButton {
+        cap: face.filter(|_| on_ok).map(|f| f.a),
+        label: "OK",
+        lit: on_ok,
+        tone: Tone::Plain,
+    };
+    let cancel = CardButton {
+        cap: face.map(|f| if on_ok { f.b } else { f.a }),
+        label: "Cancel",
+        lit: !on_ok,
+        tone: Tone::Plain,
+    };
+    let width = ui.available_width();
+    let clicked = match dialog.has_cancel {
+        true => modal::add_buttons(ui, width, &[cancel, ok]).map(|at| 1 - at),
+        false => modal::add_buttons(ui, width, &[ok]),
+    };
+    if let Some(slot) = clicked {
+        commands.push(AppCommand::Prompt(PromptAction::ClickSlot(slot)));
+    }
 }
