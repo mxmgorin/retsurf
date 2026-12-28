@@ -1,10 +1,15 @@
 //! Decoded pictures as tight YUV planes.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use servo_malloc_size_of::{MallocConditionalSizeOf, MallocSizeOf, MallocSizeOfOps};
-use servo_media::player::video::{Buffer, VideoFrame, VideoFrameData};
-use yuv::{YuvPlanarImage, YuvRange, YuvStandardMatrix, yuv420_to_bgra};
+use servo_media::player::video::{
+    Buffer, VideoFrame, VideoFrameData, YuvColorSpace, YuvFrameData, YuvRange,
+};
+use yuv::{YuvPlanarImage, YuvStandardMatrix, yuv420_to_bgra};
+
+/// The shortest frame taken as HD video, whose colors are BT.709; shorter ones are BT.601.
+const HD_HEIGHT: usize = 720;
 
 /// One plane of a decoded picture: rows lie `row_stride` bytes apart, samples `pixel_stride`.
 pub(super) struct Plane<'a> {
@@ -42,9 +47,9 @@ pub(super) struct Frame {
     pts_us: i64,
     width: usize,
     height: usize,
-    y: Vec<u8>,
-    u: Vec<u8>,
-    v: Vec<u8>,
+    y: Arc<Vec<u8>>,
+    u: Arc<Vec<u8>>,
+    v: Arc<Vec<u8>>,
 }
 
 impl Frame {
@@ -59,9 +64,9 @@ impl Frame {
             pts_us: (pts * 1e6) as i64,
             width,
             height,
-            y: y.tight(width, height),
-            u: u.tight(cw, ch),
-            v: v.tight(cw, ch),
+            y: Arc::new(y.tight(width, height)),
+            u: Arc::new(u.tight(cw, ch)),
+            v: Arc::new(v.tight(cw, ch)),
         }
     }
 
@@ -69,36 +74,27 @@ impl Frame {
         self.pts_us as f64 / 1e6
     }
 
-    /// Converts the frame to a BGRA8 video frame; returns `None` if conversion fails.
+    /// Wraps the frame's planes, uncopied, as a YUV video frame; returns `None` if servo-media
+    /// rejects it.
     pub(super) fn to_video_frame(&self) -> Option<VideoFrame> {
-        let (w, h) = (self.width, self.height);
-        let planar = YuvPlanarImage {
-            y_plane: &self.y,
-            y_stride: w as u32,
-            u_plane: &self.u,
-            u_stride: w.div_ceil(2) as u32,
-            v_plane: &self.v,
-            v_stride: w.div_ceil(2) as u32,
-            width: w as u32,
-            height: h as u32,
-        };
-        let matrix = if h >= 720 {
-            YuvStandardMatrix::Bt709
+        let color_space = if self.height >= HD_HEIGHT {
+            YuvColorSpace::Rec709
         } else {
-            YuvStandardMatrix::Bt601
+            YuvColorSpace::Rec601
         };
-        let mut bgra = vec![0; w * h * 4];
-        if let Err(e) = yuv420_to_bgra(
-            &planar,
-            &mut bgra,
-            (w * 4) as u32,
-            YuvRange::Limited,
-            matrix,
-        ) {
-            log::debug!("video: conversion failed: {e}");
-            return None;
-        }
-        VideoFrame::new(w as i32, h as i32, Arc::new(BgraBuffer(Arc::new(bgra))))
+        let buffer = YuvBuffer {
+            width: self.width,
+            height: self.height,
+            planes: YuvFrameData {
+                y: self.y.clone(),
+                u: self.u.clone(),
+                v: self.v.clone(),
+                color_space,
+                range: YuvRange::Limited,
+            },
+            bgra: OnceLock::new(),
+        };
+        VideoFrame::new(self.width as i32, self.height as i32, Arc::new(buffer))
     }
 }
 
@@ -119,18 +115,61 @@ impl Ord for Frame {
     }
 }
 
-struct BgraBuffer(Arc<Vec<u8>>);
+/// A frame's planes as servo-media holds them; BGRA8 is built on the first request and kept.
+struct YuvBuffer {
+    width: usize,
+    height: usize,
+    planes: YuvFrameData,
+    bgra: OnceLock<Option<Arc<Vec<u8>>>>,
+}
 
-impl MallocSizeOf for BgraBuffer {
-    /// Conditional: the frame data shares this allocation.
-    fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
-        self.0.conditional_size_of(ops)
+impl YuvBuffer {
+    /// Converts the planes to tight BGRA8; returns `None` if the conversion fails.
+    fn convert_to_bgra(&self) -> Option<Arc<Vec<u8>>> {
+        let (w, h) = (self.width, self.height);
+        let planar = YuvPlanarImage {
+            y_plane: &self.planes.y,
+            y_stride: w as u32,
+            u_plane: &self.planes.u,
+            u_stride: w.div_ceil(2) as u32,
+            v_plane: &self.planes.v,
+            v_stride: w.div_ceil(2) as u32,
+            width: w as u32,
+            height: h as u32,
+        };
+        let matrix = match self.planes.color_space {
+            YuvColorSpace::Rec601 => YuvStandardMatrix::Bt601,
+            YuvColorSpace::Rec709 => YuvStandardMatrix::Bt709,
+            YuvColorSpace::Rec2020 => YuvStandardMatrix::Bt2020,
+        };
+        let range = match self.planes.range {
+            YuvRange::Limited => yuv::YuvRange::Limited,
+            YuvRange::Full => yuv::YuvRange::Full,
+        };
+        let mut bgra = vec![0; w * h * 4];
+        if let Err(e) = yuv420_to_bgra(&planar, &mut bgra, (w * 4) as u32, range, matrix) {
+            log::debug!("video: conversion failed: {e}");
+            return None;
+        }
+        Some(Arc::new(bgra))
     }
 }
 
-impl Buffer for BgraBuffer {
+impl MallocSizeOf for YuvBuffer {
+    /// Conditional: the frame data shares these allocations.
+    fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
+        let bgra = self.bgra.get().and_then(Option::as_ref);
+        self.planes.size_of(ops) + bgra.map_or(0, |bgra| bgra.conditional_size_of(ops))
+    }
+}
+
+impl Buffer for YuvBuffer {
     fn to_vec(&self) -> Option<VideoFrameData> {
-        Some(VideoFrameData::Raw(self.0.clone()))
+        Some(VideoFrameData::Yuv(self.planes.clone()))
+    }
+
+    fn to_bgra(&self) -> Option<Arc<Vec<u8>>> {
+        self.bgra.get_or_init(|| self.convert_to_bgra()).clone()
     }
 }
 
@@ -159,8 +198,8 @@ mod tests {
                 },
             ],
         );
-        assert_eq!(frame.y, [1, 2, 3, 4, 5, 6, 7, 8]);
-        assert_eq!(frame.u, [10, 11]);
-        assert_eq!(frame.v, [20, 21]);
+        assert_eq!(*frame.y, [1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(*frame.u, [10, 11]);
+        assert_eq!(*frame.v, [20, 21]);
     }
 }

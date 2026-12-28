@@ -2,8 +2,8 @@
 //!
 //! The demux thread routes video packets here over a bounded channel; this
 //! module's thread decodes them and presents each picture against the
-//! player's clock. Frames are kept as YUV and converted to the BGRA8 WebRender
-//! wants only when actually shown.
+//! player's clock. Frames stay YUV all the way to WebRender; BGRA8 is built
+//! only when a page reads a frame back.
 //!
 //! [`avcc`] turns MP4 samples into Annex-B access units, [`decoder`] decodes
 //! them into [`frame::Frame`]s, and [`present`] shows each one when it falls due.
