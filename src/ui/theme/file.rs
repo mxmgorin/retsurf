@@ -1029,6 +1029,21 @@ mod tests {
         assert!(loaded.problems.iter().any(|p| p.contains("text: contrast")));
     }
 
+    /// Muted ink on a selected row reads over the selection in every built-in scheme.
+    #[test]
+    fn muted_ink_reads_on_the_selection() {
+        for theme in BUILT_INS.iter().map(|built_in| built_in.id) {
+            for scheme in scheme_ids(&[], theme) {
+                let loaded = built_in(theme, &scheme);
+                let (p, selection) = (&loaded.palette, loaded.style.selection);
+                let ink = super::super::muted_on_selection(p, selection);
+                let over = super::super::visuals::selection_on_panel(p, selection);
+                let contrast = color::contrast(ink, over);
+                assert!(contrast >= palette::CONTROL_CONTRAST, "{theme}/{scheme}");
+            }
+        }
+    }
+
     #[test]
     fn each_built_in_style_has_its_cursor() {
         assert_eq!(built_in("modern", "dusk").style.cursor, Cursor::Ring);

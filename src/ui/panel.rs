@@ -5,8 +5,8 @@ use super::OskCaret;
 use super::keys::{BUTTON_HINT_FONT, ButtonHint, centered_button_hints};
 use super::mark::{self, Mark};
 use super::theme::{
-    ICON_SIZE, ROW_FONT, Switch, corner, frame_box, icon_fill, ink, mark_divider, palette, style,
-    text_size,
+    ICON_SIZE, ROW_FONT, Switch, corner, frame_box, icon_fill, ink, mark_divider, muted_ink,
+    palette, style, text_size,
 };
 use egui_sdl2::egui;
 use egui_sdl2::egui::AtomExt as _;
@@ -64,7 +64,8 @@ pub(super) fn panel(
                         egui::pos2(screen.right() - PAD_X - CLOSE_SIZE, screen.top() + PAD_Y),
                         egui::vec2(CLOSE_SIZE, CLOSE_SIZE),
                     );
-                    closed = close_button(ui, close_rect, egui::Id::unique((id, "close"))).clicked();
+                    closed =
+                        close_button(ui, close_rect, egui::Id::unique((id, "close"))).clicked();
                     add_contents(ui);
                 });
             frame_box(ui.painter(), screen);
@@ -299,7 +300,7 @@ pub(super) fn marked_row(
     let button = egui::Button::selectable(selected, atoms)
         .corner_radius(corner(ROW_RADIUS))
         .truncate();
-    add_row_button(ui, width, button, None, ink(selected, tone_color(tone))).response
+    add_row_button(ui, width, button, None, tone_ink(selected, tone)).response
 }
 
 /// A field's ring while it is typed into.
@@ -420,7 +421,7 @@ pub(super) fn add_action(
     label: &str,
     tone: Tone,
 ) -> egui::Response {
-    let color = ink(selected, tone_color(tone));
+    let color = tone_ink(selected, tone);
     let mut atoms = egui::Atoms::default();
     let mark = match icon {
         ActionIcon::Glyph(glyph) => {
@@ -489,7 +490,7 @@ pub(super) fn stepper_row(
     let button = egui::Button::selectable(selected, atoms)
         .corner_radius(corner(ROW_RADIUS))
         .truncate();
-    let resp = add_row_button(ui, width, button, None, ink(selected, tone_color(tone)));
+    let resp = add_row_button(ui, width, button, None, tone_ink(selected, tone));
     let Some(rect) = resp.rect(id) else {
         return (resp.response, None);
     };
@@ -550,7 +551,7 @@ fn lead_atoms<'a>(
                 ..Default::default()
             };
             let mut job = egui::text::LayoutJob::default();
-            job.append(lead.label, 0.0, format(ink(selected, tone_color(tone))));
+            job.append(lead.label, 0.0, format(tone_ink(selected, tone)));
             job.append(rest, 0.0, format(ink(selected, palette().muted)));
             job.into()
         }
@@ -560,7 +561,7 @@ fn lead_atoms<'a>(
     atoms.push_right(match lead.icon {
         RowIcon::Glyph(glyph) => {
             let glyph = egui::RichText::new(glyph)
-                .color(ink(selected, tone_color(tone)))
+                .color(tone_ink(selected, tone))
                 .size(text_size(ROW_FONT));
             centered(glyph.into(), column, icon_id)
         }
@@ -611,6 +612,14 @@ pub(super) fn tone_color(tone: Tone) -> egui::Color32 {
     }
 }
 
+/// The ink of a label in `tone`, on the selection when `selected`.
+pub(super) fn tone_ink(selected: bool, tone: Tone) -> egui::Color32 {
+    match tone {
+        Tone::Muted => muted_ink(selected),
+        _ => ink(selected, tone_color(tone)),
+    }
+}
+
 fn toned_texts(
     label: &str,
     value: &str,
@@ -625,7 +634,7 @@ fn toned_texts(
 
 fn label_text(label: &str, tone: Tone, selected: bool) -> egui::RichText {
     egui::RichText::new(label)
-        .color(ink(selected, tone_color(tone)))
+        .color(tone_ink(selected, tone))
         .size(text_size(ROW_FONT))
 }
 

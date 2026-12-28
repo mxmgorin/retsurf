@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Audio and video left unpaused at their end, so play did not start them again
 - Video freezing on devices too slow to decode it in real time
 - A video without sound seeked after its end could end again at once, before the replay
+- A dimmed row or button under the cursor was hard to read, and on the retro theme looked the same as an active one
 
 ## [0.14.0] - 2026-12-22
 

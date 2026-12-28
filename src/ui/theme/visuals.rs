@@ -1,6 +1,6 @@
 //! The palette in force as egui's own visuals.
 
-use super::{Selection, corner, palette, style};
+use super::{Palette, Selection, corner, palette, style};
 use egui_sdl2::egui;
 
 /// Put the palette in force onto egui's dark or light theme: its fills, a translucent
@@ -24,15 +24,7 @@ pub fn apply_visuals(ctx: &egui::Context) {
         widget.bg_fill = fill;
         widget.weak_bg_fill = fill;
     }
-    // A low-alpha wash tints the row without swamping the text over it; a bar
-    // inverts it instead, solid with no ring.
-    let (fill, stroke) = match style().selection {
-        Selection::Bar => (p.accent, egui::Stroke::new(0.0, p.on_accent)),
-        Selection::Wash => (
-            p.accent.linear_multiply(0.30),
-            egui::Stroke::new(1.0, p.accent),
-        ),
-    };
+    let (fill, stroke) = selection(p, style().selection);
     visuals.selection.bg_fill = fill;
     visuals.selection.stroke = stroke;
     visuals.hyperlink_color = p.accent;
@@ -67,4 +59,24 @@ pub fn apply_visuals(ctx: &egui::Context) {
     visuals.window_corner_radius = corner(visuals.window_corner_radius);
     visuals.menu_corner_radius = corner(visuals.menu_corner_radius);
     ctx.set_visuals(visuals);
+}
+
+/// The fill and the ring behind a selected widget in the `selection` look.
+fn selection(p: &Palette, selection: Selection) -> (egui::Color32, egui::Stroke) {
+    // A low-alpha wash tints the row without swamping the text over it; a bar
+    // inverts it instead, solid with no ring.
+    match selection {
+        Selection::Bar => (p.accent, egui::Stroke::new(0.0, p.on_accent)),
+        Selection::Wash => (
+            p.accent.linear_multiply(0.30),
+            egui::Stroke::new(1.0, p.accent),
+        ),
+    }
+}
+
+/// The fill behind a selected widget in the `selection` look, as it shows on
+/// `p`'s panel.
+pub fn selection_on_panel(p: &Palette, selection: Selection) -> egui::Color32 {
+    let fill = egui::Rgba::from(self::selection(p, selection).0);
+    egui::Color32::from(fill + egui::Rgba::from(p.panel) * (1.0 - fill.a()))
 }

@@ -180,6 +180,21 @@ pub fn ink(selected: bool, color: egui::Color32) -> egui::Color32 {
     }
 }
 
+/// Ink of what has nothing to do now; on a selected row lifted until it reads
+/// over the selection.
+pub fn muted_ink(selected: bool) -> egui::Color32 {
+    match selected {
+        false => palette().disabled,
+        true => muted_on_selection(palette(), style().selection),
+    }
+}
+
+/// `p`'s muted ink lifted until it reads over the fill of the `selection` look.
+fn muted_on_selection(p: &Palette, selection: Selection) -> egui::Color32 {
+    let over = visuals::selection_on_panel(p, selection);
+    color::lift(p.disabled, over, palette::CONTROL_CONTRAST)
+}
+
 /// The size text set at `size` draws at: as given, or on a face's cell grid the
 /// largest whole multiple of the cell height within it, one cell at least.
 pub fn text_size(size: f32) -> f32 {

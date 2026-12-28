@@ -4,7 +4,7 @@
 //! their buttons, which name the pad buttons that press them.
 
 use super::keys::{self, BUTTON_HINT_FONT};
-use super::panel::{Tone, tone_color};
+use super::panel::{Tone, tone_ink};
 use super::theme::{self, palette};
 use egui_sdl2::egui;
 
@@ -71,7 +71,7 @@ pub(super) fn add_button(
         let size = keys::cap_size(ui, cap, BUTTON_HINT_FONT);
         atoms.push_right(egui::Atom::custom(cap_id, size));
     }
-    atoms.push_right(egui::RichText::new(label).color(theme::ink(lit, tone_color(tone))));
+    atoms.push_right(egui::RichText::new(label).color(tone_ink(lit, tone)));
     let resp = egui::Button::selectable(lit, atoms)
         .min_size(BUTTON)
         .atom_ui(ui);
