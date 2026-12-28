@@ -1189,15 +1189,15 @@ pub(super) fn section_scroll(ui: &egui::Ui, screen: egui::Rect, foot: f32) -> eg
 }
 
 /// The room a panel's [`footer`] keeps under the list above it: its height as
-/// last drawn, one line of hints under its rule before then.
+/// last drawn, one line of hints under its gap before then.
 pub(super) fn footer_room(ui: &egui::Ui, id: &str) -> f32 {
     let line =
         ui.fonts_mut(|f| f.row_height(&egui::FontId::proportional(text_size(BUTTON_HINT_FONT))));
     let measured = ui.ctx().data(|d| d.get_temp(footer_key(id)));
-    measured.unwrap_or(DIVIDER_H + line) + ROW_GAP
+    measured.unwrap_or(ACTION_GAP - ROW_GAP + line) + ROW_GAP
 }
 
-/// `line` at the panel's foot under a rule. Laid out after the list it sits
+/// `line` at the panel's foot under an action gap. Laid out after the list it sits
 /// under, so a change of height shows on the next frame.
 pub(super) fn footer(ui: &mut egui::Ui, screen: egui::Rect, id: &str, line: &HintLine) {
     let width = screen.width() - SIDES;
@@ -1211,7 +1211,7 @@ pub(super) fn footer(ui: &mut egui::Ui, screen: egui::Rect, id: &str, line: &Hin
     let h = ui
         .scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            divider(ui, width);
+            ui.add_space(ACTION_GAP - ROW_GAP);
             line.show(ui, width);
         })
         .response

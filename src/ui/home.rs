@@ -364,7 +364,7 @@ pub(super) fn add_home(
                         false => ui
                             .ctx()
                             .data(|d| d.get_temp(footer_id))
-                            .unwrap_or(FOOTER_LINE_H),
+                            .unwrap_or_else(|| keys::button_hint_line_h(ui)),
                     };
                     let floor = area.bottom() - FOOT - footer_h - FOOTER_GAP;
                     let pinned = view.search == HomeSearch::Bottom;
@@ -510,12 +510,8 @@ pub(super) fn add_home(
         });
 }
 
-/// The footer's height before it is first measured: one line and its rule.
-const FOOTER_LINE_H: f32 = 32.0;
 /// Grid to footer.
 const FOOTER_GAP: f32 = 8.0;
-/// The footer's rule to its hints.
-const FOOTER_RULE_GAP: f32 = 8.0;
 /// Space between the page's rows.
 const ROW_GAP: f32 = 12.0;
 /// The search bar's height, and its corners.
@@ -540,25 +536,17 @@ const FILTER_H: f32 = SECTION_H + 2.0 * FILTER_GAP;
 /// Space around the filters: to a drawer button, and above and below.
 const FILTER_GAP: f32 = 4.0;
 
-/// The footer in `row`: a rule, then its hints centred; returns its height.
+/// The footer in `row`: its hints centred; returns its height.
 fn add_footer(ui: &mut egui::Ui, row: egui::Rect, footer: &[FooterHint]) -> f32 {
-    ui.painter().hline(
-        row.x_range(),
-        row.top(),
-        egui::Stroke::new(LINE_W, palette().border),
-    );
     let hints: Vec<keys::ButtonHint> = footer
         .iter()
         .map(|hint| (hint.caps.as_slice(), hint.label))
         .collect();
     let width = row.width();
-    let inner = egui::Rect::from_min_max(row.min + egui::vec2(0.0, FOOTER_RULE_GAP), row.max);
-    let h = ui
-        .scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
-            keys::centered_button_hints(ui, &hints, width)
-        })
-        .inner;
-    h + FOOTER_RULE_GAP
+    ui.scope_builder(egui::UiBuilder::new().max_rect(row), |ui| {
+        keys::centered_button_hints(ui, &hints, width)
+    })
+    .inner
 }
 
 /// The stack's scroll area id.
