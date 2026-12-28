@@ -123,6 +123,7 @@ pub(in crate::ui) fn add_drawer(
                     let room = panel::BarRoom {
                         width,
                         layout: panel::BarLayout::Fill,
+                        shoulders: button_hints,
                     };
                     add_section_bar(ui, room, panel, view.space_style, commands);
                     panel::bar_gap(ui);
@@ -567,8 +568,8 @@ fn footer_h(ui: &egui::Ui) -> f32 {
 }
 
 /// B's verb leading, A's trailing, and beside A: Left/Right where they step a
-/// value, X where it holds a site's own, Y on a tab, what steps the sections or
-/// spaces; with a tab held, how it moves.
+/// value, X where it holds a site's own, Y on a tab; with a tab held, how it
+/// moves.
 fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) {
     let (upright, sideways) = keys::dpad_caps();
     let (a, b, x, y) = ([face.a], [face.b], [face.x], [face.y]);
@@ -589,18 +590,6 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) 
     }
     if let Some(verb) = panel.y_verb() {
         hints.push((&y, verb));
-    }
-    match panel.shown_section() {
-        Some(DrawerSection::Access(_)) => hints.push((&keys::SHOULDERS, "section")),
-        // Left/Right cross the crown's, the tail's or the foot's line instead.
-        Some(DrawerSection::Space(_)) if panel.shows_bar() => {
-            let caps: &[&str] = match panel.on_shared_line() {
-                true => &keys::SHOULDERS,
-                false => &sideways,
-            };
-            hints.push((caps, "space"))
-        }
-        Some(DrawerSection::Space(_)) | None => {}
     }
     add_footer_line(ui, width, (&b, "back"), &hints, main);
 }

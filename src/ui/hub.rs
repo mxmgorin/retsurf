@@ -172,7 +172,7 @@ pub(super) fn add_hub(
     } = *view;
     let screen = ctx.content_rect();
     let closed = panel::panel(ctx, PANEL_ID, screen, |ui| {
-        let room = panel::section_room(screen);
+        let room = panel::section_room(screen, button_hints);
         match hub.screen() {
             Screen::Activity => {
                 let clicked = panel::section_bar(
@@ -219,26 +219,13 @@ pub(super) fn add_hub(
         }
 
         if button_hints {
-            let (_, sideways) = keys::dpad_caps();
             let [a, x, y] = row_verbs(hub, tabs);
             let (a_cap, b_cap, x_cap, y_cap) = ([face.a], [face.b], [face.x], [face.y]);
             let main = a.map(|verb| (&a_cap[..], verb));
-            let mut rest: Vec<keys::ButtonHint> = [(&x_cap, x), (&y_cap, y)]
+            let rest: Vec<keys::ButtonHint> = [(&x_cap, x), (&y_cap, y)]
                 .into_iter()
                 .filter_map(|(cap, verb)| Some((&cap[..], verb?)))
                 .collect();
-            // A grid takes Left/Right across its columns.
-            let sections: &[&str] = match hub.crosses() {
-                true => &keys::SHOULDERS,
-                false => &[sideways.as_str()],
-            };
-            let section = match hub.screen() {
-                Screen::Activity => Some("section"),
-                Screen::Tabs => hub.tabs.shows_bar().then_some("space"),
-            };
-            if let Some(section) = section {
-                rest.push((sections, section));
-            }
             let back = (&b_cap[..], "back");
             let line = keys::HintLine::Pinned { back, rest, main };
             panel::footer(ui, screen, PANEL_ID, &line);

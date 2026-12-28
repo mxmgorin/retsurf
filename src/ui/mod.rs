@@ -742,8 +742,8 @@ impl AppUi {
         self.home_pad = pad;
     }
 
-    /// Home's footer for its focus: what A, X and Y do there, then the shoulders
-    /// over the filter choices; nothing without a pad.
+    /// Home's footer for its focus: what A, X and Y do there; nothing without a
+    /// pad.
     fn home_footer(&self, list: &HomeList, face: FaceLabels) -> Vec<home::FooterHint> {
         let hint = |caps: &[&'static str], label: &'static str| home::FooterHint {
             caps: caps.to_vec(),
@@ -774,9 +774,6 @@ impl AppUi {
                 }
             }
             None => {}
-        }
-        if list.filters.len() > 1 {
-            out.push(hint(&keys::SHOULDERS, "Filter"));
         }
         out
     }
@@ -1132,6 +1129,7 @@ impl AppUi {
                     let filter_row = home::FilterRow {
                         filters: &list.filters,
                         filter: &list.filter,
+                        shoulders: self.button_hints && self.home_pad,
                     };
                     let home_caret = caret_for(OskField::Home);
                     let tiles = home::Tiles {

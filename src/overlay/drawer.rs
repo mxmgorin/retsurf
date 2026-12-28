@@ -1402,12 +1402,6 @@ impl Drawers {
             .find(|line| line.contains(&self.selected) && line.len() > 1)
     }
 
-    /// Whether Left/Right move the highlight along its line rather than step
-    /// the section.
-    pub fn on_shared_line(&self) -> bool {
-        self.shared_line().is_some()
-    }
-
     /// Move the highlight `dx` rows along the crown's, the tail's or the foot's
     /// line, past either end to the other; returns whether it was on such a
     /// line.
@@ -2576,7 +2570,7 @@ mod tests {
         let tail: Vec<Entry> = panel.tail().map(|at| panel.rows()[at].entry).collect();
         assert_eq!(tail, [Entry::NewTab]);
         panel.select(panel.tail().start);
-        assert!(!panel.on_shared_line() && !panel.move_across(1));
+        assert!(!panel.move_across(1));
     }
 
     /// Quick Tabs shows a space at a time, opening on the shown tab's, over

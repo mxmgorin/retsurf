@@ -12,7 +12,7 @@ pub(super) const BUTTON_HINT_FONT: f32 = 13.0;
 /// Space between one button hint and the next.
 const BUTTON_HINT_GAP: f32 = 16.0;
 /// Space between a cap and what it is next to.
-const CAP_GAP: f32 = 5.0;
+pub(super) const CAP_GAP: f32 = 5.0;
 /// A cap's height, as a share of its label's type size.
 const CAP_HEIGHT: f32 = 1.15;
 /// The line of a ring cap.
@@ -48,7 +48,7 @@ pub(super) fn paint_cap(
 
 /// `key` as a ring cap over `rect`, which [`cap_size`] sized; ring and label at
 /// `size` in the dim text colour.
-fn paint_ring_cap(ui: &egui::Ui, rect: egui::Rect, key: &str, size: f32) {
+pub(super) fn paint_ring_cap(ui: &egui::Ui, rect: egui::Rect, key: &str, size: f32) {
     let dim = palette().dim;
     let ring = egui::Stroke::new(RING_W, dim);
     paint_cap_in(ui, rect, key, size, egui::Color32::TRANSPARENT, ring, dim);

@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Quick Tabs, Quick Access, Tabs, Activity and Settings: the button hints keep to one line, with B at its left end and A at its right, and a hint with no room is left out; no rule runs over the hints
 - Section bars, the space bar and Home's filters sit on one plate, the shown one on a lighter tile, with no rule under them
 - Home: no rule over the button hints
+- With button hints on, L1 and R1 show at the ends of section bars, the space bar and Home's filters, in place of the section, space and filter hints
 - Engine on Servo `main` as of 2026-12-28
 
 ### Removed

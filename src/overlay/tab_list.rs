@@ -162,11 +162,6 @@ impl TabList {
         self.cursor.move_sel(dy, self.shown_tabs().len());
     }
 
-    /// Whether the highlight is on the new-tab row with New space beside New tab.
-    pub fn on_shared_row(&self) -> bool {
-        self.cursor.on_shared_row()
-    }
-
     /// Move the highlight `dx` actions along the new-tab row; returns whether
     /// it was on that row with more than one.
     pub fn move_across(&mut self, dx: i32) -> bool {

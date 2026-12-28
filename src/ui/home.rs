@@ -96,6 +96,8 @@ pub(super) struct HomeView<'a> {
 pub(super) struct FilterRow<'a> {
     pub filters: &'a [Filter],
     pub filter: &'a Filter,
+    /// Whether ring caps of the shoulders that step the filters flank them.
+    pub shoulders: bool,
 }
 
 /// One footer hint: the buttons that do it, then what it does.
@@ -755,6 +757,7 @@ fn add_filters<'a>(ui: &mut egui::Ui, row: FilterRow<'a>) -> Option<&'a Filter> 
     let room = BarRoom {
         width: ui.available_width(),
         layout: BarLayout::Centered,
+        shoulders: row.shoulders,
     };
     let at = filter_bar(ui, room, row.filters, row.filter)?;
     Some(&row.filters[at])

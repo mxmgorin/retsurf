@@ -2,7 +2,7 @@
 //! frame with its close button, the section bar, the bounded section scroll.
 
 use super::OskCaret;
-use super::keys::{BUTTON_HINT_FONT, HintLine};
+use super::keys::{BUTTON_HINT_FONT, CAP_GAP, HintLine, SHOULDERS, cap_size, paint_ring_cap};
 use super::mark::{self, Mark};
 use super::theme::{
     ICON_SIZE, ROW_FONT, Switch, corner, frame_box, icon_fill, ink, mark_divider, mix, muted_ink,
@@ -827,6 +827,8 @@ fn heading(ui: &mut egui::Ui, text: &str) {
 pub(super) struct BarRoom {
     pub width: f32,
     pub layout: BarLayout,
+    /// Whether ring caps of the shoulders that step the bar flank it.
+    pub shoulders: bool,
 }
 
 /// How a [`section_bar`]'s segments sit in its room.
@@ -842,10 +844,11 @@ pub(super) enum BarLayout {
 
 /// The room a full-screen panel's [`section_bar`] has: the screen's width
 /// short of the sides and the close button.
-pub(super) fn section_room(screen: egui::Rect) -> BarRoom {
+pub(super) fn section_room(screen: egui::Rect, shoulders: bool) -> BarRoom {
     BarRoom {
         width: screen.width() - SIDES - (CLOSE_SIZE + 8.0),
         layout: BarLayout::Left,
+        shoulders,
     }
 }
 
@@ -952,7 +955,11 @@ pub(super) fn section_bar_of(
     let label_ws: Vec<f32> = (items.iter())
         .map(|item| text_w(spaced(item), ROW_FONT))
         .collect();
-    let width = room.width;
+    let caps = room
+        .shoulders
+        .then(|| SHOULDERS.map(|key| (key, cap_size(ui, key, BUTTON_HINT_FONT).x)));
+    let flanks: f32 = caps.iter().flatten().map(|(_, w)| w + CAP_GAP).sum();
+    let width = (room.width - flanks).max(0.0);
     let count = items.len().max(1) as f32;
     // Filling its room, a bar's icons give way down to the glyph's own button:
     // more fit unscrolled.
@@ -1098,6 +1105,16 @@ pub(super) fn section_bar_of(
             add_tab(&mut ui.new_child(child), at, rect.width());
         }
     };
+    let add_cap = |ui: &mut egui::Ui, (key, w): (&str, f32)| {
+        let (slot, _) = ui.allocate_exact_size(egui::vec2(w, bar_h), egui::Sense::hover());
+        let size = cap_size(ui, key, BUTTON_HINT_FONT);
+        paint_ring_cap(
+            ui,
+            egui::Rect::from_center_size(slot.center(), size),
+            key,
+            BUTTON_HINT_FONT,
+        );
+    };
     let lead = match room.layout {
         BarLayout::Centered => (width - track_w.min(width)) / 2.0,
         BarLayout::Left | BarLayout::Fill => 0.0,
@@ -1105,6 +1122,10 @@ pub(super) fn section_bar_of(
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         ui.add_space(lead);
+        if let Some([prev, _]) = caps {
+            add_cap(ui, prev);
+            ui.add_space(CAP_GAP);
+        }
         match track_w > width + EPSILON {
             true => {
                 let drawn = scroll_offset(ui, BAR_SALT);
@@ -1129,6 +1150,10 @@ pub(super) fn section_bar_of(
                 }
             }
             false => add_bar(ui),
+        }
+        if let Some([_, next]) = caps {
+            ui.add_space(CAP_GAP);
+            add_cap(ui, next);
         }
     });
     clicked

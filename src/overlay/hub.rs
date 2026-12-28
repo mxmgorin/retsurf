@@ -183,12 +183,6 @@ impl Hub {
         self.screen == Screen::Tabs && self.tabs.grid()
     }
 
-    /// Whether Left/Right move across what is highlighted rather than step the
-    /// section: a tab grid, or the new-tab row with New space on it.
-    pub fn crosses(&self) -> bool {
-        self.tab_grid() || (self.screen == Screen::Tabs && self.tabs.on_shared_row())
-    }
-
     /// Move the active section's selection by `dy` rows.
     pub fn move_sel(&mut self, dy: i32) {
         match self.screen {

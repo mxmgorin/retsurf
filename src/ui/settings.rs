@@ -579,7 +579,7 @@ pub(super) fn add_settings(
         let active = settings.section();
         let clicked = panel::section_bar(
             ui,
-            panel::section_room(screen),
+            panel::section_room(screen, button_hints),
             &SettingsSection::ALL,
             active,
             SettingsSection::label,
@@ -593,7 +593,6 @@ pub(super) fn add_settings(
         let (upright, sideways) = keys::dpad_caps();
         let (upright, sideways) = ([upright.as_str()], [sideways.as_str()]);
         let (ok, back_cap) = ([face.a], [face.b]);
-        let section: keys::ButtonHint = (&keys::SHOULDERS, "section");
         let mv: keys::ButtonHint = (&upright, "move");
         let pinned = |rest, main, back| keys::HintLine::Pinned {
             back: (&back_cap[..], back),
@@ -606,18 +605,14 @@ pub(super) fn add_settings(
                 (&["Esc"], "cancel"),
             ])
         } else if settings.is_info_section() {
-            pinned(vec![section, mv], "select", "back")
+            pinned(vec![mv], "select", "back")
         } else if settings.bindings_open() {
-            pinned(vec![section, mv], "open / bind / remove", "back")
+            pinned(vec![mv], "open / bind / remove", "back")
         } else if settings.engines_open() {
-            pinned(vec![section, mv], "select", "back")
+            pinned(vec![mv], "select", "back")
         } else {
             let note = (&[][..], "* needs restart");
-            pinned(
-                vec![note, section, mv, (&sideways, "adjust")],
-                "edit",
-                "save & back",
-            )
+            pinned(vec![note, mv, (&sideways, "adjust")], "edit", "save & back")
         };
         if let Some(note) = settings.controls_note() {
             ui.label(egui::RichText::new(note).color(palette().warn));

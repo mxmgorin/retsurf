@@ -77,11 +77,6 @@ impl ListCursor {
         }
     }
 
-    /// Whether the highlight is on an action row of more than one action.
-    pub fn on_shared_row(&self) -> bool {
-        matches!(self.on, Row::Action(_)) && self.actions > 1
-    }
-
     /// Move the highlight `dx` actions along the action row, past either end
     /// to the other; returns whether it was on a row of more than one.
     pub fn move_across(&mut self, dx: i32) -> bool {
