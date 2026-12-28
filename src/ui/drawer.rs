@@ -19,8 +19,8 @@ use crate::ui::keys::{self, BUTTON_HINT_FONT};
 use crate::ui::list_rows::{self, FADE_H, Pinned};
 use crate::ui::mark::Mark;
 use crate::ui::panel::{
-    self, ActionIcon, BarItem, DIVIDER_H, EPSILON, Lead, ROW_GAP, ROW_H, ROW_RADIUS, RowIcon, Tone,
-    Trail, center_selected,
+    self, ACTION_GAP, ActionIcon, BarItem, DIVIDER_H, EPSILON, Lead, ROW_GAP, ROW_H, ROW_RADIUS,
+    RowIcon, Tone, Trail, center_selected,
 };
 use crate::ui::space_bar::{NEW_SPACE_ICON, add_space_bar};
 use crate::ui::theme::{self, ROW_FONT, palette, text_size};
@@ -145,10 +145,10 @@ pub(in crate::ui) fn add_drawer(
                         None => 0.0,
                         Some(row) => runs_h(std::slice::from_ref(row)) + ROW_GAP,
                     };
-                    // The foot's rows share one line, with the row gap over it.
+                    // The foot's rows share one line, with an action gap over it.
                     let foot_h = match panel.rows().get(foot.start).filter(|_| !foot.is_empty()) {
                         None => 0.0,
-                        Some(row) => ROW_GAP + runs_h(std::slice::from_ref(row)),
+                        Some(row) => ACTION_GAP + runs_h(std::slice::from_ref(row)),
                     };
                     // A row gap's air parts the head from the list under it.
                     let head_h = match head.is_empty() {
@@ -202,8 +202,8 @@ pub(in crate::ui) fn add_drawer(
                         list_rows::paint_fade(ui, scroll.inner_rect, Pinned::Below);
                         add_action_line(ui, row_w, tail, panel, view, commands, true);
                     }
-                    if !foot.is_empty() && panel.rows()[foot.start].rule_above {
-                        panel::divider(ui, row_w);
+                    if !foot.is_empty() {
+                        ui.add_space(ACTION_GAP - ROW_GAP);
                     }
                     add_action_line(ui, row_w, foot, panel, view, commands, false);
                     if button_hints {

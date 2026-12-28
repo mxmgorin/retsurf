@@ -15,6 +15,8 @@ use egui_sdl2::egui::AtomExt as _;
 pub(super) const ROW_RADIUS: f32 = 6.0;
 pub(super) const ROW_GAP: f32 = 4.0;
 pub(super) const ROW_H: f32 = 30.0;
+/// Space between actions on a line, and between lines of them.
+pub(super) const ACTION_GAP: f32 = 2.0 * ROW_GAP;
 
 /// An on/off switch's track (logical px); the knob is inset by `SWITCH_INSET`.
 const SWITCH_W: f32 = 34.0;
@@ -444,7 +446,11 @@ pub(super) fn add_action(
     let button = egui::Button::selectable(selected, atoms)
         .corner_radius(corner(ROW_RADIUS))
         .truncate();
-    let button = unframed_unless(button, selected);
+    // A plate at rest: a pad has no hover to show what can be pressed.
+    let button = match selected {
+        true => button,
+        false => button.fill(palette().button).stroke(egui::Stroke::NONE),
+    };
     add_row_button(ui, width, button, mark, color).response
 }
 
@@ -456,10 +462,10 @@ pub(super) fn action_bar(
     count: usize,
     mut add: impl FnMut(&mut egui::Ui, usize, f32),
 ) {
-    let gaps = count.saturating_sub(1) as f32 * ROW_GAP;
+    let gaps = count.saturating_sub(1) as f32 * ACTION_GAP;
     let share = (width - gaps) / count.max(1) as f32;
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = ROW_GAP;
+        ui.spacing_mut().item_spacing.x = ACTION_GAP;
         for i in 0..count {
             add(ui, i, share);
         }

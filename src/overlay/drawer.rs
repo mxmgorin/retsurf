@@ -997,9 +997,6 @@ impl Drawers {
         rows.extend(entries.map(|&entry| Row::new(entry)));
         let foot = rows.len();
         rows.extend(drawer.foot().iter().map(button));
-        if let Some(row) = rows.get_mut(foot) {
-            row.rule_above = foot > 0;
-        }
         self.visible = true;
         self.saved = false;
         self.drawer = drawer;
@@ -1696,12 +1693,12 @@ mod tests {
     }
 
     /// Over a page: what acts on it and what sets it; over a game: what acts
-    /// on it and what sets Game Mode. No rule parts a section, only the foot.
+    /// on it and what sets Game Mode. No rule parts a section.
     #[test]
     fn each_section_lists_its_rows() {
         let shown = |mode: TabMode| {
             let mut panel = open(mode);
-            assert_eq!(rules_of(&panel), [panel.foot().start], "{mode:?}");
+            assert!(rules_of(&panel).is_empty(), "{mode:?}");
             let sections: Vec<AccessSection> = sections_of(&panel);
             let mut lists = Vec::new();
             for section in sections {
@@ -2200,7 +2197,7 @@ mod tests {
         assert_eq!(shown, options);
         let sections = [AccessSection::Bookmark, AccessSection::Home];
         assert_eq!(sections_of(&panel), sections);
-        assert_eq!(rules_of(&panel), [panel.foot().start]);
+        assert!(rules_of(&panel).is_empty());
         panel.open_home(None, None, &AppConfig::default());
         assert_eq!(sections_of(&panel), sections[1..]);
     }
@@ -2336,10 +2333,10 @@ mod tests {
         assert!(entries_of(&panel).contains(&Entry::Settings));
     }
 
-    /// Quick Tabs keeps its crown and its address over the tabs, and a rule
+    /// Quick Tabs keeps its crown and its address over the tabs, and no rule
     /// parts its foot from them.
     #[test]
-    fn a_rule_parts_quick_tabs() {
+    fn no_rule_parts_quick_tabs() {
         let mut panel = Drawers::new();
         let tabs = [tab_row(0, "A", 0), tab_row(1, "B", 0)];
         let quick_tabs = Opening {
@@ -2353,7 +2350,7 @@ mod tests {
                 .position(|row| *row == entry)
                 .expect("a page's Quick Tabs row")
         };
-        assert_eq!(rules_of(&panel), [at(Entry::Activity)]);
+        assert!(rules_of(&panel).is_empty());
         assert_eq!(panel.crown(), 0..at(Entry::Run(Action::Address)));
         assert_eq!(
             panel.head(),
