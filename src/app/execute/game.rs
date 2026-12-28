@@ -121,6 +121,7 @@ impl App {
             input_map: input_map.as_deref(),
             tabs: &tabs,
             shown_tab: Some(self.browser.active_tab()),
+            history: self.browser.history_steps(),
         };
         self.ui.drawers.open(&opening, &self.config);
         self.refresh_options();

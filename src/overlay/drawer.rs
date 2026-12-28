@@ -2,10 +2,11 @@
 //! shown, and Quick Tabs, the open tabs. A drawer lists tables of rows; a row
 //! with nothing to do over what is shown drops out, and so does a section left
 //! empty. Quick Access holds every section's rows in one list and shows one
-//! section at a time. A drawer may open with its head, rows that stay over
-//! whichever section is shown, and ends in its tail, rows pinned under the
-//! list, and its foot: actions on the whole drawer, side by side on one line
-//! under it. The head's rows come before every section's, the tail's and the
+//! section at a time. A drawer may open with its crown, actions on the shown
+//! tab side by side on one line, and its head, rows that stay over whichever
+//! section is shown, and ends in its tail, rows pinned under the list, and its
+//! foot: actions on the whole drawer, side by side on one line under it. The
+//! crown's and the head's rows come before every section's, the tail's and the
 //! foot's after. Quick rows are
 //! [`crate::overlay::settings`] rows flagged `quick`, applied as they step.
 //! [`crate::app`] drives the drawers and [`crate::ui`] renders them.
@@ -33,6 +34,19 @@ impl Drawer {
         }
     }
 
+    /// Its crown's rows, left to right.
+    fn crown(self) -> &'static [Entry] {
+        match self {
+            Drawer::QuickAccess => &[],
+            Drawer::QuickTabs => &[
+                Entry::Run(Action::Home),
+                Entry::Back,
+                Entry::Forward,
+                Entry::Reload,
+            ],
+        }
+    }
+
     /// Its head's rows, top to bottom.
     fn head(self) -> &'static [Entry] {
         match self {
@@ -53,7 +67,7 @@ impl Drawer {
     fn foot(self) -> &'static [Entry] {
         match self {
             Drawer::QuickAccess => &[Entry::Settings, Entry::Quit],
-            Drawer::QuickTabs => &[Entry::Run(Action::Home), Entry::AllTabs, Entry::Activity],
+            Drawer::QuickTabs => &[Entry::Activity, Entry::AllTabs],
         }
     }
 }
@@ -277,11 +291,13 @@ pub enum Entry {
     NewSpace,
 }
 
-/// A table row: an entry, a `quick` settings row by its quick label, the
-/// remaining `quick` rows of a [`Modes`], or the tabs Quick Tabs lists.
+/// A table row: an entry, an entry only over what a [`Modes`] includes, a
+/// `quick` settings row by its quick label, the remaining `quick` rows of a
+/// [`Modes`], or the tabs Quick Tabs lists.
 #[derive(Clone, Copy)]
 enum Slot {
     Row(Entry),
+    RowOver(Modes, Entry),
     Quick(&'static str),
     QuickRows(Modes),
     Tabs,
@@ -291,9 +307,8 @@ enum Slot {
 type Layout = &'static [&'static [Slot]];
 
 const ACCESS_TAB: Layout = &[&[
-    Slot::Row(Entry::Back),
-    Slot::Row(Entry::Forward),
-    Slot::Row(Entry::Reload),
+    // Quick Tabs' crown holds it, and Quick Tabs does not open over a game.
+    Slot::RowOver(Modes::Game, Entry::Reload),
     Slot::Row(Entry::Run(Action::Bookmark)),
     Slot::Row(Entry::Osk),
     Slot::Row(Entry::Enter),
@@ -409,6 +424,9 @@ impl Entry {
             Entry::NewTab => Press::NewTab,
             Entry::AllTabs => Press::AllTabs,
             Entry::Run(Action::Home) => Press::Home,
+            Entry::Back => Press::Back,
+            Entry::Forward => Press::Forward,
+            Entry::Reload => Press::Reload,
             Entry::Activity => Press::Activity,
             Entry::NewSpace => Press::NewSpace,
             Entry::Quit => Press::Quit,
@@ -426,7 +444,7 @@ impl Entry {
             // The Hub would leave the game.
             Entry::Activity | Entry::AllTabs => !game,
             // Leaving the game's page would leave the game.
-            Entry::Back | Entry::Forward => page,
+            Entry::Back | Entry::Forward => !game,
             Entry::Enter | Entry::Run(Action::Reader) => page,
             Entry::Osk => game,
             // A launched game's way out is its bookmark's.
@@ -475,6 +493,12 @@ pub enum Press {
     AllTabs,
     /// Goes to Home; the row shows no label to say so.
     Home,
+    /// Goes one page back; the row shows no label to say so.
+    Back,
+    /// Goes one page forward; the row shows no label to say so.
+    Forward,
+    /// Reloads the page.
+    Reload,
     /// Shows Activity; the row shows no label to say so.
     Activity,
     /// Opens the settings; the row shows no label to say so.
@@ -498,6 +522,10 @@ impl Press {
             Press::Drop => "drop",
             Press::AllTabs => "all tabs",
             Press::Home => "home",
+            // Not "back": B's verb.
+            Press::Back => "go back",
+            Press::Forward => "go forward",
+            Press::Reload => "reload",
             Press::Activity => "activity",
             Press::Settings => "settings",
             Press::Quit => "quit",
@@ -594,6 +622,8 @@ fn expand(layout: Layout, over: Over, tabs: &[usize]) -> Vec<Vec<Entry>> {
         for &slot in group {
             match slot {
                 Slot::Row(entry) => rows.push(entry),
+                Slot::RowOver(modes, entry) if modes.includes(over) => rows.push(entry),
+                Slot::RowOver(..) => {}
                 Slot::Quick(label) => rows.extend(
                     (0..Settings::fields().len())
                         .filter(|&i| quick(i) && Settings::fields()[i].quick_label() == label)
@@ -657,7 +687,7 @@ fn options_rows(manual: bool, game: bool) -> Vec<Entry> {
         .iter()
         .filter_map(|slot| match slot {
             Slot::Row(entry) => Some(*entry),
-            Slot::Quick(_) | Slot::QuickRows(_) | Slot::Tabs => None,
+            Slot::RowOver(..) | Slot::Quick(_) | Slot::QuickRows(_) | Slot::Tabs => None,
         })
         .filter(|row| match row {
             Entry::Options(OptionsRow::MoveLeft | OptionsRow::MoveRight) => manual,
@@ -681,8 +711,8 @@ pub struct Row {
     flag: Option<bool>,
     /// Whether it holds a value of the shown site's own.
     own: bool,
-    /// Whether it has nothing to do over what is shown; a foot button keeps
-    /// its place on the line.
+    /// Whether it has nothing to do over what is shown; a button keeps its
+    /// place on its line.
     inert: bool,
 }
 
@@ -718,6 +748,8 @@ pub struct Opening<'a> {
     pub tabs: &'a [TabRow<'a>],
     /// The tab on screen, by index.
     pub shown_tab: Option<usize>,
+    /// Whether the shown tab has pages to go back to and forward to.
+    pub history: (bool, bool),
 }
 
 /// An open tab as Quick Tabs lists it.
@@ -783,6 +815,7 @@ impl Opening<'static> {
             input_map: None,
             tabs: &[],
             shown_tab: None,
+            history: (false, false),
         }
     }
 }
@@ -794,6 +827,8 @@ pub struct Drawers {
     drawer: Drawer,
     /// Every section's rows, one section after another.
     rows: Vec<Row>,
+    /// How many rows the crown holds.
+    crown: usize,
     /// How many rows the head holds.
     head: usize,
     /// How many rows the tail holds.
@@ -839,6 +874,7 @@ impl Drawers {
             saved: false,
             drawer: Drawer::QuickAccess,
             rows: Vec::new(),
+            crown: 0,
             head: 0,
             tail: 0,
             foot: 0,
@@ -894,6 +930,12 @@ impl Drawers {
             }
         }
         self.lay_out(drawer, over, opening.launched, listings);
+        let (back, forward) = opening.history;
+        for (entry, step) in [(Entry::Back, back), (Entry::Forward, forward)] {
+            if let Some(at) = self.position(entry) {
+                self.rows[at].inert |= !step;
+            }
+        }
         self.global = site.map(|site| site.global.clone());
         self.set_overrides(site.map_or(0, |site| site.overrides));
         let launched = site.filter(|_| opening.launched).map(|site| site.name);
@@ -929,9 +971,15 @@ impl Drawers {
     /// on the section last shown there; no values yet.
     fn lay_out(&mut self, drawer: Drawer, over: Over, launched: bool, listings: Vec<Listing>) {
         let applies = |entry: &&Entry| entry.applies(over, launched);
+        let button = |&entry: &Entry| Row {
+            inert: !entry.applies(over, launched),
+            ..Row::new(entry)
+        };
+        let mut rows: Vec<Row> = drawer.crown().iter().map(button).collect();
+        let crown = rows.len();
         let head = drawer.head().iter().filter(applies);
-        let mut rows: Vec<Row> = head.map(|&entry| Row::new(entry)).collect();
-        let head = rows.len();
+        rows.extend(head.map(|&entry| Row::new(entry)));
+        let head = rows.len() - crown;
         let mut sections = Vec::new();
         for (section, groups) in listings {
             let start = rows.len();
@@ -948,10 +996,7 @@ impl Drawers {
         let entries = drawer.tail().iter().filter(applies).filter(room);
         rows.extend(entries.map(|&entry| Row::new(entry)));
         let foot = rows.len();
-        rows.extend(drawer.foot().iter().map(|&entry| Row {
-            inert: !entry.applies(over, launched),
-            ..Row::new(entry)
-        }));
+        rows.extend(drawer.foot().iter().map(button));
         if let Some(row) = rows.get_mut(foot) {
             row.rule_above = foot > 0;
         }
@@ -965,6 +1010,7 @@ impl Drawers {
         self.global = None;
         self.space_tabs.clear();
         self.nested = None;
+        self.crown = crown;
         self.head = head;
         self.tail = foot - tail;
         self.foot = rows.len() - foot;
@@ -1201,9 +1247,9 @@ impl Drawers {
         self.shown_space_tab().filter(|tab| tab.typeable)
     }
 
-    /// Whether the row at `index` has nothing for A to act on: a foot button
-    /// with nothing to do over what is shown, or the address row with no tab
-    /// to type into.
+    /// Whether the row at `index` has nothing for A to act on: a button with
+    /// nothing to do over what is shown, or the address row with no tab to
+    /// type into.
     pub fn muted(&self, index: usize) -> bool {
         let address = Entry::Run(Action::Address);
         self.rows
@@ -1325,14 +1371,14 @@ impl Drawers {
         self.drawer
     }
 
-    /// Move the highlight by `dy` lines down the head, the list, the tail and
-    /// the foot, past either end to the other: the drawers are short enough that
-    /// the far row is nearer the other way round. The foot's rows share a line,
-    /// entered on its last: the main action sits at the trailing edge.
-    /// The tail's rows share one too, entered on its first.
+    /// Move the highlight by `dy` lines down the drawer, past either end to the
+    /// other. A line of buttons is entered on its main one: the foot's last,
+    /// the tail's first, the crown's Back.
     pub fn move_sel(&mut self, dy: i32) {
-        let (tail, foot) = (self.tail(), self.foot());
-        let mut lines: Vec<usize> = self.head().chain(self.list()).collect();
+        let (crown, tail, foot) = (self.crown(), self.tail(), self.foot());
+        let back = crown.clone().find(|&at| self.rows[at].entry == Entry::Back);
+        let mut lines: Vec<usize> = back.or(crown.clone().next()).into_iter().collect();
+        lines.extend(self.head().chain(self.list()));
         if !tail.is_empty() {
             lines.push(tail.start);
         }
@@ -1343,6 +1389,7 @@ impl Drawers {
         let line = match self.selected {
             at if foot.contains(&at) => lines.len() - 1,
             at if tail.contains(&at) => place(tail.start),
+            at if crown.contains(&at) => 0,
             at => place(at),
         };
         if let Some(&to) = lines.get(crate::data::list::wrap(line, dy, lines.len())) {
@@ -1350,10 +1397,10 @@ impl Drawers {
         }
     }
 
-    /// The tail's or the foot's line the highlight is on, when it holds more
-    /// than one row.
+    /// The crown's, the tail's or the foot's line the highlight is on, when it
+    /// holds more than one row.
     fn shared_line(&self) -> Option<std::ops::Range<usize>> {
-        [self.tail(), self.foot()]
+        [self.crown(), self.tail(), self.foot()]
             .into_iter()
             .find(|line| line.contains(&self.selected) && line.len() > 1)
     }
@@ -1364,8 +1411,9 @@ impl Drawers {
         self.shared_line().is_some()
     }
 
-    /// Move the highlight `dx` rows along the tail's or the foot's line, past
-    /// either end to the other; returns whether it was on such a line.
+    /// Move the highlight `dx` rows along the crown's, the tail's or the foot's
+    /// line, past either end to the other; returns whether it was on such a
+    /// line.
     pub fn move_across(&mut self, dx: i32) -> bool {
         let Some(line) = self.shared_line() else {
             return false;
@@ -1376,7 +1424,7 @@ impl Drawers {
     }
 
     /// The rows the list shows: the shown section's, else all of them; never
-    /// the head's nor the foot's.
+    /// the crown's, the head's nor the foot's.
     pub fn list(&self) -> std::ops::Range<usize> {
         self.list_of(self.section)
     }
@@ -1387,7 +1435,7 @@ impl Drawers {
         let start = |at: usize| self.sections.get(at).map(|&(_, start)| start);
         match start(at) {
             Some(from) => from..start(at + 1).unwrap_or(end),
-            None => self.head..end,
+            None => self.head().end..end,
         }
     }
 
@@ -1462,8 +1510,8 @@ impl Drawers {
     /// Highlight row `index`, showing its section.
     pub fn select(&mut self, index: usize) {
         if index < self.rows.len() && index != self.selected {
-            // The head, the tail and the foot show with every section.
-            let pinned = [self.head(), self.tail(), self.foot()];
+            // The crown, the head, the tail and the foot show with every section.
+            let pinned = [self.crown(), self.head(), self.tail(), self.foot()];
             let section = match pinned.iter().any(|rows| rows.contains(&index)) {
                 true => None,
                 false => self.sections.iter().rposition(|&(_, from)| from <= index),
@@ -1476,9 +1524,14 @@ impl Drawers {
         }
     }
 
+    /// The crown's rows, which stay put over the head.
+    pub fn crown(&self) -> std::ops::Range<usize> {
+        0..self.crown
+    }
+
     /// The head's rows, which stay put over the list.
     pub fn head(&self) -> std::ops::Range<usize> {
-        0..self.head
+        self.crown..self.crown + self.head
     }
 
     /// The tail's rows, which stay put under the list, over the foot.
@@ -1637,7 +1690,7 @@ mod tests {
         panel.move_sel(2);
         assert_eq!(panel.row(), Entry::Reload);
         let mut panel = open(TabMode::Page);
-        assert_eq!(panel.row(), Entry::Back);
+        assert_eq!(panel.row(), Entry::Run(Action::Bookmark));
         panel.move_sel(-2);
         assert_eq!(panel.row(), Entry::Enter);
     }
@@ -1665,10 +1718,7 @@ mod tests {
         assert_eq!(
             shown(TabMode::Page),
             [
-                (
-                    AccessSection::Tab,
-                    rows(&["Back", "Forward", "Reload", "Bookmark", "Enter game mode"])
-                ),
+                (AccessSection::Tab, rows(&["Bookmark", "Enter game mode"])),
                 (
                     AccessSection::Page,
                     rows(&[
@@ -1760,6 +1810,9 @@ mod tests {
         assert!(game.contains(&Entry::Exit) && !game.contains(&Entry::Enter));
         assert!(browser.contains(&Entry::Enter) && !browser.contains(&Entry::Exit));
         assert!(!browser.contains(&Entry::Osk) && !game.contains(&Entry::Back));
+        // Over a page Quick Tabs' crown holds Back, Forward and Reload.
+        assert!(!browser.contains(&Entry::Back) && !browser.contains(&Entry::Reload));
+        assert!(game.contains(&Entry::Reload));
         let has = |rows: &[Entry], label| rows.iter().any(|row| row.label() == label);
         // Game Mode is set in it alone; the JS preset over a page too.
         assert!(has(&game, "Scaling") && !has(&browser, "Scaling"));
@@ -1770,7 +1823,8 @@ mod tests {
             matches!(row, Entry::Activity)
                 || matches!(row, Entry::Run(action) if *action != Action::Bookmark)
         }));
-        // Quick Tabs lists the tabs and the places to go, nothing else.
+        // Quick Tabs lists the tabs, the places to go and the shown tab's
+        // steps, nothing else.
         let quick_tabs = entries(Drawer::QuickTabs, Over::Tab(TabMode::Page), false);
         let tabs = |row: &Entry| {
             matches!(
@@ -1783,7 +1837,8 @@ mod tests {
                     | Entry::Run(Action::Address | Action::Home)
             )
         };
-        assert!(quick_tabs.iter().all(tabs));
+        let steps = |row: &Entry| matches!(row, Entry::Back | Entry::Forward | Entry::Reload);
+        assert!(quick_tabs.iter().all(|row| tabs(row) || steps(row)));
         assert!(!browser.iter().chain(&game).any(tabs));
         let bookmark = options_rows(true, false);
         assert!(bookmark.iter().all(|row| matches!(row, Entry::Options(_))));
@@ -1815,27 +1870,67 @@ mod tests {
         );
     }
 
-    /// Quick Tabs' foot holds Home, the tab count and History at fixed places;
-    /// over Home, Home stays in its place, muted, and A has nothing to name.
+    /// Quick Tabs' crown holds Home, Back, Forward and Reload, and its foot
+    /// Activity and the tab count, at fixed places; a button with nothing to
+    /// do stays in its place, muted, and A has nothing to name.
     #[test]
-    fn the_foot_keeps_its_places() {
-        let foot = |over| {
+    fn the_crown_and_the_foot_keep_their_places() {
+        let lines = |over, history| {
             let mut panel = Drawers::new();
             panel.open(
-                &Opening::bare(Drawer::QuickTabs, over),
+                &Opening {
+                    history,
+                    ..Opening::bare(Drawer::QuickTabs, over)
+                },
                 &AppConfig::default(),
             );
-            let muted: Vec<bool> = panel.foot().map(|at| panel.muted(at)).collect();
-            let rows: Vec<Entry> = panel.foot().map(|at| panel.rows()[at].entry).collect();
-            (rows, muted)
+            let line = |rows: std::ops::Range<usize>| -> Vec<(Entry, bool)> {
+                rows.map(|at| (panel.rows()[at].entry, panel.muted(at)))
+                    .collect()
+            };
+            (line(panel.crown()), line(panel.foot()))
         };
-        let places = vec![Entry::Run(Action::Home), Entry::AllTabs, Entry::Activity];
-        let page = foot(Over::Tab(TabMode::Page));
-        assert_eq!(page, (places.clone(), vec![false, false, false]));
-        assert_eq!(foot(Over::Home), (places, vec![true, false, false]));
-        let presses = [Press::Home, Press::AllTabs, Press::Activity];
+        let crown = |muted: [bool; 4]| {
+            let places = [
+                Entry::Run(Action::Home),
+                Entry::Back,
+                Entry::Forward,
+                Entry::Reload,
+            ];
+            places.into_iter().zip(muted).collect::<Vec<_>>()
+        };
+        let foot = vec![(Entry::Activity, false), (Entry::AllTabs, false)];
+        let page = Over::Tab(TabMode::Page);
+        assert_eq!(lines(page, (true, true)), (crown([false; 4]), foot.clone()));
+        assert_eq!(
+            lines(page, (true, false)),
+            (crown([false, false, true, false]), foot.clone())
+        );
+        // Home is a page of the tab's history.
+        assert_eq!(
+            lines(Over::Home, (true, false)),
+            (crown([true, false, true, false]), foot)
+        );
+        let presses = [
+            Press::Home,
+            Press::Back,
+            Press::Forward,
+            Press::Reload,
+            Press::AllTabs,
+            Press::Activity,
+        ];
         let verbs: Vec<&str> = presses.iter().map(|press| press.verb()).collect();
-        assert_eq!(verbs, ["home", "all tabs", "activity"]);
+        assert_eq!(
+            verbs,
+            [
+                "home",
+                "go back",
+                "go forward",
+                "reload",
+                "all tabs",
+                "activity"
+            ]
+        );
     }
 
     #[test]
@@ -2217,7 +2312,7 @@ mod tests {
         assert!(stepper("Zoom"));
         assert!(!stepper("Ad blocker"));
         assert!(!stepper("Reader view"));
-        assert!(!stepper("Reload"));
+        assert!(!stepper("Bookmark"));
     }
 
     /// [`crate::event::bindings::REQUIRED`] counts on Quick Access to reach
@@ -2241,7 +2336,7 @@ mod tests {
         assert!(entries_of(&panel).contains(&Entry::Settings));
     }
 
-    /// Quick Tabs keeps its address as its head, over the tabs, and a rule
+    /// Quick Tabs keeps its crown and its address over the tabs, and a rule
     /// parts its foot from them.
     #[test]
     fn a_rule_parts_quick_tabs() {
@@ -2258,8 +2353,12 @@ mod tests {
                 .position(|row| *row == entry)
                 .expect("a page's Quick Tabs row")
         };
-        assert_eq!(rules_of(&panel), [at(Entry::Run(Action::Home))]);
-        assert_eq!(panel.head(), 0..at(Entry::Tab(0)));
+        assert_eq!(rules_of(&panel), [at(Entry::Activity)]);
+        assert_eq!(panel.crown(), 0..at(Entry::Run(Action::Address)));
+        assert_eq!(
+            panel.head(),
+            at(Entry::Run(Action::Address))..at(Entry::Tab(0))
+        );
     }
 
     /// Quick Tabs pins its address row over every tab, in the order they were
@@ -2298,8 +2397,9 @@ mod tests {
             &AppConfig::default(),
         );
         assert_eq!(listed(&panel), (0..titles.len()).collect::<Vec<_>>());
-        let parts = (panel.head().len(), panel.tail().len(), panel.foot().len());
-        assert_eq!(parts, (1, 2, 3));
+        let parts = (panel.crown().len(), panel.head().len());
+        assert_eq!(parts, (4, 1));
+        assert_eq!((panel.tail().len(), panel.foot().len()), (2, 2));
         assert_eq!(panel.rows()[panel.tail().start].entry, Entry::NewTab);
         assert!(!panel.scrolls(entries_of(&panel).len() - 1));
         assert_eq!(panel.row(), Entry::Tab(shown));
@@ -2309,21 +2409,31 @@ mod tests {
             (Press::Show, Some("close"))
         );
         assert_eq!(panel.space_tab(), Some(shown));
-        panel.select(0);
+        let at = panel.head().start;
+        panel.select(at);
         assert_eq!(panel.row(), address);
-        assert_eq!(panel.label(0), "https://example.com/a");
+        assert_eq!(panel.label(at), "https://example.com/a");
         assert_eq!((panel.press(), panel.x_verb()), (Press::Type, None));
+        // Up enters the crown on Back; it does not scroll, and Left/Right cross it.
+        panel.move_sel(-1);
+        assert_eq!(
+            (panel.row(), panel.press().verb()),
+            (Entry::Back, "go back")
+        );
+        assert!(!panel.scrolls(panel.selected()));
+        assert!(panel.move_across(-1));
+        assert_eq!(panel.row(), Entry::Run(Action::Home));
         // Up wraps to the foot, entered on its last, then the tail's New tab
         // over it; neither scrolls, and Left/Right cross both lines.
         panel.move_sel(-1);
         assert_eq!(
             (panel.row(), panel.press().verb()),
-            (Entry::Activity, "activity")
+            (Entry::AllTabs, "all tabs")
         );
         assert!(panel.move_across(-1));
         assert_eq!(
             (panel.row(), panel.press().verb()),
-            (Entry::AllTabs, "all tabs")
+            (Entry::Activity, "activity")
         );
         panel.move_sel(-1);
         assert_eq!(
@@ -2336,12 +2446,15 @@ mod tests {
             (panel.row(), panel.press().verb()),
             (Entry::NewSpace, "new space")
         );
+        // Down wraps past the foot to the crown, then the address.
         panel.move_sel(2);
+        assert_eq!(panel.row(), Entry::Back);
+        panel.move_sel(1);
         assert_eq!(panel.row(), address);
         assert!(!panel.move_across(1));
         panel.open(&quick_tabs(Over::Home, &home), &AppConfig::default());
-        assert_eq!(panel.label(0), address.label());
-        assert!(!panel.muted(0));
+        assert_eq!(panel.label(at), address.label());
+        assert!(!panel.muted(at));
     }
 
     /// Quick Tabs' address row and check mark follow the shown space: its tab
@@ -2379,12 +2492,13 @@ mod tests {
         let mut panel = Drawers::new();
         panel.open(&opening, &AppConfig::default());
         let address = |panel: &Drawers| {
-            let label = panel.label(0).to_string();
+            let at = panel.head().start;
+            let label = panel.label(at).to_string();
             (
                 panel.space_tab(),
                 panel.address_tab(),
                 label,
-                panel.muted(0),
+                panel.muted(at),
             )
         };
         let shows = |tab: usize, label: &str| (Some(tab), Some(tab), label.to_string(), false);
@@ -2498,7 +2612,7 @@ mod tests {
         assert_eq!((panel.row(), panel.press()), (Entry::Tab(0), Press::Show));
         // Y holds a tab to move it; elsewhere it does nothing.
         assert_eq!(panel.y_verb(), Some("move"));
-        panel.select(0);
+        panel.select(panel.head().start);
         assert_eq!(
             (panel.row(), panel.y_verb()),
             (Entry::Run(Action::Address), None)
@@ -2514,7 +2628,7 @@ mod tests {
             panel.press()
         };
         let mut panel = open(TabMode::Page);
-        assert_eq!(press_on(&mut panel, "Reload"), Press::Select);
+        assert_eq!(press_on(&mut panel, "Bookmark"), Press::Select);
         assert_eq!(press_on(&mut panel, "Ad blocker"), Press::Toggle);
         assert_eq!(press_on(&mut panel, "Reader view"), Press::Toggle);
         assert_eq!(press_on(&mut panel, "User agent"), Press::Next);
@@ -2545,7 +2659,7 @@ mod tests {
         assert_eq!(press_on(&mut panel, "JS preset"), Press::Next);
         assert!(panel.pending(panel.selected()));
         assert_eq!(press_on(&mut panel, "Input map"), Press::Open);
-        assert_eq!(press_on(&mut panel, "Reload"), Press::Select);
+        assert_eq!(press_on(&mut panel, "Reload"), Press::Reload);
     }
 
     /// Opening fills the rows whose values it names.

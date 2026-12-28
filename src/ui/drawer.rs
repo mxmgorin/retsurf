@@ -137,7 +137,14 @@ pub(in crate::ui) fn add_drawer(
                         foreground_color: true,
                         ..egui::style::ScrollStyle::thin()
                     };
-                    let (head, tail, foot) = (panel.head(), panel.tail(), panel.foot());
+                    let (crown, head) = (panel.crown(), panel.head());
+                    let (tail, foot) = (panel.tail(), panel.foot());
+                    // The crown's rows share one line, with the row gap under it.
+                    let crown_h = match panel.rows().get(crown.start).filter(|_| !crown.is_empty())
+                    {
+                        None => 0.0,
+                        Some(row) => runs_h(std::slice::from_ref(row)) + ROW_GAP,
+                    };
                     // The foot's rows share one line, with the row gap over it.
                     let foot_h = match panel.rows().get(foot.start).filter(|_| !foot.is_empty()) {
                         None => 0.0,
@@ -153,7 +160,7 @@ pub(in crate::ui) fn add_drawer(
                         None => 0.0,
                         Some(row) => runs_h(std::slice::from_ref(row)) + ROW_GAP,
                     };
-                    let list_h = head_h + runs_h(list) + tail_h + foot_h;
+                    let list_h = crown_h + head_h + runs_h(list) + tail_h + foot_h;
                     // Last frame's height: the footer is laid out after the list.
                     let footer_h = match button_hints {
                         true => ui
@@ -173,6 +180,9 @@ pub(in crate::ui) fn add_drawer(
                         true => width - ui.spacing().scroll.allocated_width(),
                         false => width,
                     };
+                    if !crown.is_empty() {
+                        add_action_line(ui, row_w, crown, panel, view, commands, false);
+                    }
                     if !head.is_empty() {
                         add_rows(ui, row_w, head, panel, view, commands);
                         ui.add_space(ROW_GAP);
@@ -510,7 +520,7 @@ fn add_footer(ui: &mut egui::Ui, width: f32, panel: &Drawers, face: FaceLabels) 
     }
     match panel.shown_section() {
         Some(DrawerSection::Access(_)) => hints.push((&keys::SHOULDERS, "section")),
-        // Left/Right cross the tail's or the foot's line instead.
+        // Left/Right cross the crown's, the tail's or the foot's line instead.
         Some(DrawerSection::Space(_)) if panel.shows_bar() => {
             let caps: &[&str] = match panel.on_shared_line() {
                 true => &keys::SHOULDERS,

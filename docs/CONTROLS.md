@@ -82,8 +82,11 @@ it to a gesture you never press.
 | A on New space | click it | new tab in a new space, up to nine |
 | Left / Right on New tab or New space | | the other one |
 | A on Home | click it | Home |
-| A on the tab count | click it | the Tabs screen |
+| A on Back / Forward | click it | previous / next page |
+| A on Reload | click it | reload the page |
+| Left / Right on Home, Back, Forward or Reload | | the next one along |
 | A on Activity | click it | the Activity screen |
+| A on the tab count | click it | the Tabs screen |
 
 ## Tabs and Activity
 
