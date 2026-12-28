@@ -92,9 +92,8 @@ pub(in crate::ui) fn add_drawer(
         },
         theme::Shadows::Soft => STRIP_SHADOW,
     };
-    let fill = theme::palette().panel;
     let frame = theme::card_frame()
-        .fill(fill.gamma_multiply(theme::style().drawer_opacity))
+        .fill(drawer_fill())
         .stroke(egui::Stroke::NONE)
         .shadow(shadow)
         .corner_radius(0.0);
@@ -139,11 +138,11 @@ pub(in crate::ui) fn add_drawer(
                     };
                     let (crown, head) = (panel.crown(), panel.head());
                     let (tail, foot) = (panel.tail(), panel.foot());
-                    // The crown's rows share one line, with the row gap under it.
+                    // The crown's rows share one line, a row gap's air under it as under the head.
                     let crown_h = match panel.rows().get(crown.start).filter(|_| !crown.is_empty())
                     {
                         None => 0.0,
-                        Some(row) => runs_h(std::slice::from_ref(row)) + ROW_GAP,
+                        Some(row) => runs_h(std::slice::from_ref(row)) + 2.0 * ROW_GAP,
                     };
                     // The foot's rows share one line, with an action gap over it.
                     let foot_h = match panel.rows().get(foot.start).filter(|_| !foot.is_empty()) {
@@ -181,7 +180,8 @@ pub(in crate::ui) fn add_drawer(
                         false => width,
                     };
                     if !crown.is_empty() {
-                        add_action_line(ui, row_w, crown, panel, view, commands, false);
+                        add_crown(ui, row_w, crown, panel, view, commands);
+                        ui.add_space(ROW_GAP);
                     }
                     if !head.is_empty() {
                         add_rows(ui, row_w, head, panel, view, commands);
@@ -400,30 +400,114 @@ fn add_action_line(
 ) {
     let first = range.start;
     panel::action_bar(ui, width, range.len(), |ui, i, share| {
-        let index = first + i;
+        add_line_action(ui, share, first + i, panel, view, commands, labelled);
+    });
+}
+
+/// The row at `index` as an action `width` wide on a line of them: `labelled`
+/// with its name beside its glyph, else its glyph alone, named on hover.
+fn add_line_action(
+    ui: &mut egui::Ui,
+    width: f32,
+    index: usize,
+    panel: &Drawers,
+    view: &DrawerView,
+    commands: &mut Vec<AppCommand>,
+    labelled: bool,
+) {
+    let entry = panel.rows()[index].entry;
+    let selected = index == panel.selected();
+    let icon = match entry {
+        Entry::AllTabs => ActionIcon::Mark(Mark::Tabs(view.tabs.len())),
+        _ => ActionIcon::Glyph(glyph(entry)),
+    };
+    let tone = match panel.muted(index) {
+        true => Tone::Muted,
+        false => tone(entry),
+    };
+    let label = match labelled {
+        true => panel.label(index),
+        false => "",
+    };
+    let resp = panel::add_action(ui, width, selected, icon, label, tone);
+    let resp = match labelled {
+        true => resp,
+        false => resp.on_hover_text(panel.label(index)),
+    };
+    if resp.clicked() {
+        commands.push(AppCommand::Drawer(DrawerAction::Click(index)));
+    }
+}
+
+/// A crown button's width where the line has room: wider than tall, a thumb's
+/// target on a line of glyphs.
+const CROWN_BUTTON_W: f32 = 1.5 * ROW_H;
+
+/// Whether `left` and `right` share one plate on the crown.
+fn paired(left: Entry, right: Entry) -> bool {
+    matches!((left, right), (Entry::Back, Entry::Forward))
+}
+
+/// The rows in `range` as glyph buttons, each named on hover, in groups spread
+/// to the line's ends: a pair shares one plate, the others have one each.
+fn add_crown(
+    ui: &mut egui::Ui,
+    width: f32,
+    range: std::ops::Range<usize>,
+    panel: &Drawers,
+    view: &DrawerView,
+    commands: &mut Vec<AppCommand>,
+) {
+    let count = range.len();
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    for index in range {
         let entry = panel.rows()[index].entry;
-        let selected = index == panel.selected();
-        let icon = match entry {
-            Entry::AllTabs => ActionIcon::Mark(Mark::Tabs(view.tabs.len())),
-            _ => ActionIcon::Glyph(glyph(entry)),
-        };
-        let tone = match panel.muted(index) {
-            true => Tone::Muted,
-            false => tone(entry),
-        };
-        let label = match labelled {
-            true => panel.label(index),
-            false => "",
-        };
-        let resp = panel::add_action(ui, share, selected, icon, label, tone);
-        let resp = match labelled {
-            true => resp,
-            false => resp.on_hover_text(panel.label(index)),
-        };
-        if resp.clicked() {
-            commands.push(AppCommand::Drawer(DrawerAction::Click(index)));
+        match groups.last_mut() {
+            Some(group) if paired(panel.rows()[group[group.len() - 1]].entry, entry) => {
+                group.push(index)
+            }
+            _ => groups.push(vec![index]),
+        }
+    }
+    let gaps = count.saturating_sub(1) as f32 * ROW_GAP;
+    let button_w = CROWN_BUTTON_W.min((width - gaps) / count.max(1) as f32);
+    let group_w = |len: usize| len as f32 * button_w + len.saturating_sub(1) as f32 * ROW_GAP;
+    let filled: f32 = groups.iter().map(|group| group_w(group.len())).sum();
+    let spread = (width - filled) / groups.len().saturating_sub(1).max(1) as f32;
+    let radius = theme::corner(ROW_RADIUS);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        for (at, group) in groups.iter().enumerate() {
+            if at > 0 {
+                ui.add_space(spread.max(ROW_GAP));
+            }
+            let plate = ui.painter().add(egui::Shape::Noop);
+            let top_left = ui.cursor().min;
+            let mut lit = None;
+            for (i, &index) in group.iter().enumerate() {
+                if i > 0 {
+                    ui.add_space(ROW_GAP);
+                }
+                if index == panel.selected() {
+                    let at = egui::pos2(ui.cursor().left(), top_left.y);
+                    lit = Some(egui::Rect::from_min_size(at, egui::vec2(button_w, ROW_H)));
+                }
+                add_line_action(ui, button_w, index, panel, view, commands, false);
+            }
+            let rect = egui::Rect::from_min_size(top_left, egui::vec2(group_w(group.len()), ROW_H));
+            let mut shapes = vec![egui::Shape::rect_filled(rect, radius, palette().button)];
+            // The selection shows over the drawer's own fill, as on every other button.
+            shapes.extend(lit.map(|lit| egui::Shape::rect_filled(lit, radius, drawer_fill())));
+            ui.painter().set(plate, egui::Shape::Vec(shapes));
         }
     });
+}
+
+/// The drawer's fill, as translucent as the style sets it.
+fn drawer_fill() -> egui::Color32 {
+    palette()
+        .panel
+        .gamma_multiply(theme::style().drawer_opacity)
 }
 
 /// A tab row's close action in the room the row keeps at its trailing end: a
