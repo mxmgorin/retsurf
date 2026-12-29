@@ -153,7 +153,7 @@ fn add_update(
     update: &UpdateState,
     commands: &mut Vec<AppCommand>,
 ) -> usize {
-    heading(ui, "Updates");
+    panel::head(ui, "Updates");
 
     // Row 0: the primary action (check / install / download / quit-to-apply / retry).
     let (label, value) = update_row_text(update);
@@ -197,17 +197,6 @@ fn add_update(
     }
 
     update_row_count(update)
-}
-
-/// A titled block on the About section: the space above it and its accent title.
-fn heading(ui: &mut egui::Ui, title: &str) {
-    ui.add_space(10.0);
-    ui.label(
-        egui::RichText::new(title)
-            .color(palette().heading)
-            .strong()
-            .size(text_size(13.0)),
-    );
 }
 
 /// What the About section draws besides its compiled-in facts.
@@ -275,7 +264,7 @@ fn add_about(
         // links below can offset past it.
         let update_rows = add_update(ui, full_w, sel, view.update, commands);
 
-        heading(ui, "Data folder");
+        panel::head(ui, "Data folder");
         let folder = crate::overlay::settings::data_folder();
         ui.add(
             egui::Label::new(
@@ -306,12 +295,12 @@ fn add_about(
             }
         };
 
-        heading(ui, "Project");
+        panel::head(ui, "Project");
         for (i, link) in info.links.iter().enumerate() {
             link_row(ui, i, link);
         }
 
-        heading(ui, "Legal");
+        panel::head(ui, "Legal");
         for line in info.legal {
             ui.label(egui::RichText::new(line).color(dim).size(text_size(13.0)));
         }
@@ -376,13 +365,7 @@ fn add_controls(
             // A group is a label; every other row goes through one click path.
             let (label, value) = match row {
                 Row::Group(name) => {
-                    ui.add_space(6.0);
-                    ui.label(
-                        egui::RichText::new(*name)
-                            .color(palette().heading)
-                            .strong()
-                            .size(text_size(13.0)),
-                    );
+                    panel::head(ui, name);
                     continue;
                 }
                 Row::Command {
@@ -456,12 +439,7 @@ fn add_engines(
         EngineTitle::Engine(name) => name,
         EngineTitle::Confirm(name) => format!("Delete {name}?"),
     };
-    ui.label(
-        egui::RichText::new(title)
-            .color(palette().heading)
-            .strong()
-            .size(text_size(13.0)),
-    );
+    panel::head(ui, &title);
     let sel = settings.selected();
     let full_w = screen.width() - SIDES;
     section_scroll(ui, screen, foot).show(ui, |ui| {
@@ -670,13 +648,7 @@ pub(super) fn add_settings(
             for (i, field) in rows {
                 if multi_cat && field.cat != last_cat && !field.cat.is_empty() {
                     last_cat = field.cat;
-                    ui.add_space(6.0);
-                    ui.label(
-                        egui::RichText::new(field.cat)
-                            .color(palette().heading)
-                            .strong()
-                            .size(text_size(13.0)),
-                    );
+                    panel::head(ui, field.cat);
                 }
 
                 let selected = i == settings.selected();

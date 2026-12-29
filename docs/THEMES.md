@@ -181,7 +181,7 @@ too faint are reported.
 | `cap` | Button names on dialog buttons, notices and intro cards |
 | `ink` | Text on Home |
 | `frame` | Box-line frames |
-| `heading` | Group headings in Settings |
+| `heading` | Group heads in Settings, Activity and the Game Mode lists |
 | `on_accent` | Text on the accent: hint codes, the selection bar |
 | `warn` | Warnings and actions that delete |
 | `scrim` | Shade behind dialogs |

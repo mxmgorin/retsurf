@@ -32,8 +32,6 @@ pub(super) const SIDES: f32 = PAD_X * 2.0;
 /// A section button's height.
 pub(super) const SECTION_H: f32 = 28.0;
 
-/// Group headings sit under the rows they name, in size as in weight.
-const HEADING_FONT: f32 = ROW_FONT - 3.0;
 
 /// The full-screen panel shell. `constrain(false)`: the frame fills the screen
 /// exactly, so an egui "fit" shift would cancel the left padding. The close
@@ -710,12 +708,7 @@ pub(super) fn grouped_row_list(
     }
     let width = screen.width() - SIDES;
     panel(ctx, id, screen, |ui| {
-        ui.label(
-            egui::RichText::new(title)
-                .color(palette().heading)
-                .size(text_size(ROW_FONT))
-                .strong(),
-        );
+        head(ui, title);
         ui.add_space(ROW_GAP * 3.0);
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         section_scroll(ui, screen, 0.0).show(ui, |ui| {
@@ -724,7 +717,7 @@ pub(super) fn grouped_row_list(
                 let is_selected = index == selected;
                 let resp = match item {
                     ListItem::Heading(text) => {
-                        heading(ui, &text);
+                        head(ui, &text);
                         continue;
                     }
                     ListItem::Divider => {
@@ -777,12 +770,12 @@ fn toned_row(
     )
 }
 
-/// A head over the rows that follow it, muted, cut to the list and set off
-/// from the rows above.
+/// A head over the rows that follow it, in small capitals in the heading
+/// colour, cut to the list and set off from the rows above.
 pub(super) fn head(ui: &mut egui::Ui, head: &str) {
     ui.add_space(HEAD_LEAD);
     let text = egui::RichText::new(head.to_uppercase())
-        .color(palette().dim)
+        .color(palette().heading)
         .font(head_font());
     ui.add(egui::Label::new(text).truncate());
 }
@@ -808,22 +801,6 @@ pub(super) fn divider(ui: &mut egui::Ui, width: f32) {
 const DIVIDER_LINE: f32 = 1.0;
 /// The height a [`divider`] takes, the space around its line included.
 pub(super) const DIVIDER_H: f32 = ROW_GAP + DIVIDER_LINE + ROW_GAP;
-
-/// A heading over the rows that follow it: dim and small, and indented to the
-/// text of a row rather than to the panel's edge.
-fn heading(ui: &mut egui::Ui, text: &str) {
-    ui.add_space(ROW_GAP * 2.0);
-    let indent = ui.spacing().button_padding.x;
-    ui.horizontal(|ui| {
-        ui.add_space(indent);
-        ui.label(
-            egui::RichText::new(text)
-                .color(palette().dim)
-                .size(text_size(HEADING_FONT))
-                .strong(),
-        );
-    });
-}
 
 /// The room a [`section_bar`] has, and how its segments sit in it.
 #[derive(Clone, Copy)]

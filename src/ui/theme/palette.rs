@@ -377,7 +377,7 @@ const ROLES: &[Role] = &[
         CONTROL_CONTRAST,
     ),
     read_over("frame", Rule::Same("accent"), "panel", CONTROL_CONTRAST),
-    role("heading", Rule::Same("accent")),
+    role("heading", Rule::Same("dim")),
     read_over(
         "on_accent",
         Rule::Derive(|r, _| {
