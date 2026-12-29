@@ -6,8 +6,8 @@
 use crate::app::command::{AppCommand, GameInputMapsAction};
 use crate::overlay::game::input_maps::{InputMaps, MapAction, NEW_MAP_LABEL, NameFor};
 use crate::ui::OskCaret;
+use crate::ui::list_rows::NewRow;
 use crate::ui::panel::{self, Field, ListItem, Tone};
-use egui_phosphor::bold;
 use egui_sdl2::egui;
 
 /// What a map's name field shows while empty.
@@ -67,32 +67,38 @@ fn remove_label(screens: &InputMaps) -> &'static str {
         .map_or("Remove", MapAction::label)
 }
 
-/// [`rows`] dressed for the list: the row that makes a map reads as a verb and
-/// stands apart from the maps, and a removal reads as one that destroys.
+/// [`rows`] dressed for the list: the row that makes a map pinned under the
+/// maps, and a removal reading as one that destroys.
 fn items(screens: &InputMaps, caret: Option<OskCaret>) -> Vec<ListItem> {
     let removal = remove_label(screens);
     let list = screens.open_row().is_none() && !screens.confirming();
-    let mut items = vec![];
-    for (index, (label, value)) in rows(screens).into_iter().enumerate() {
-        let tone = match () {
-            _ if list && index == 0 => Tone::Action,
-            _ if !list && label == removal => Tone::Danger,
-            _ => Tone::Plain,
-        };
-        items.push(match value {
-            Value::Shown(value) => ListItem::Toned(label, value, tone),
-            Value::Typed(text) => ListItem::Field(Field {
-                icon: (list && index == 0).then_some(bold::PLUS),
-                text,
-                hint: NAME_HINT,
-                caret,
-            }),
-        });
-        if list && index == 0 {
-            items.push(ListItem::Divider);
-        }
-    }
-    items
+    let rows = rows(screens);
+    let new = rows.len().checked_sub(1).filter(|_| list);
+    (rows.into_iter().enumerate())
+        .map(
+            |(index, (label, value))| match (value, Some(index) == new) {
+                (Value::Shown(_), true) => ListItem::New(NewRow::Plate(label)),
+                (Value::Typed(text), true) => ListItem::New(NewRow::Field {
+                    text,
+                    hint: NAME_HINT.to_string(),
+                    caret,
+                }),
+                (Value::Shown(value), false) => {
+                    let tone = match label == removal {
+                        true => Tone::Danger,
+                        false => Tone::Plain,
+                    };
+                    ListItem::Toned(label, value, tone)
+                }
+                (Value::Typed(text), false) => ListItem::Field(Field {
+                    icon: None,
+                    text,
+                    hint: NAME_HINT,
+                    caret,
+                }),
+            },
+        )
+        .collect()
 }
 
 /// The rows of whichever screen is up.
@@ -116,18 +122,16 @@ fn rows(screens: &InputMaps) -> Vec<(String, Value)> {
         })
     };
     if screens.open_row().is_none() {
-        let new = (
-            format!("{}  {NEW_MAP_LABEL}", bold::PLUS),
-            typed(Some(NameFor::New)),
-        );
-        return std::iter::once(new)
-            .chain(screens.rows().iter().map(|row| {
+        let new = (NEW_MAP_LABEL.to_string(), typed(Some(NameFor::New)));
+        return (screens.rows().iter())
+            .map(|row| {
                 let value = match row.in_use {
                     true => "in use",
                     false => "",
                 };
                 (row.name.clone(), Value::Shown(value.to_string()))
-            }))
+            })
+            .chain(std::iter::once(new))
             .collect();
     }
     screens

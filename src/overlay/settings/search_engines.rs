@@ -77,10 +77,6 @@ const URL_START: &str = "https://";
 const CONFIRM_ROWS: usize = 2;
 const CANCEL_ROW: usize = 1;
 
-/// The list shows the New row first, so the engines start one row below
-/// their index in the config.
-const ENGINES_START: usize = 1;
-
 /// Where the screen stands. Lives while the screen is up.
 #[derive(Default)]
 pub(super) struct Engines {
@@ -133,7 +129,8 @@ impl Engines {
         match (self.confirm, self.open) {
             (Some(_), _) => CONFIRM_ROWS,
             (None, Some(i)) => actions(browser, i).len(),
-            (None, None) => ENGINES_START + browser.search_engines.len(),
+            // The New row after the engines.
+            (None, None) => browser.search_engines.len() + 1,
         }
     }
 
@@ -152,7 +149,7 @@ impl Engines {
 
     /// Show engine `i`'s screen, highlighting it on the list behind.
     fn open(&mut self, i: usize) {
-        self.selected = i + ENGINES_START;
+        self.selected = i;
         self.open = Some(i);
         self.at = 0;
     }
@@ -181,6 +178,8 @@ impl Engines {
                 self.confirm = None;
                 if at != CANCEL_ROW && browser.remove_search_engine(i) {
                     self.open = None;
+                    // The highlight stays among the engines.
+                    self.selected = i.min(browser.search_engines.len().saturating_sub(1));
                 }
             }
             (None, Some(i)) => match actions(browser, i).get(self.at) {
@@ -196,10 +195,9 @@ impl Engines {
                 Some(EngineAction::Delete) => self.confirm = Some(CANCEL_ROW),
                 None => {}
             },
-            (None, None) => match self.selected.checked_sub(ENGINES_START) {
-                None => self.typing = Some((Typing::NewName, String::new())),
-                Some(i) if i < browser.search_engines.len() => self.open(i),
-                Some(_) => {}
+            (None, None) => match self.selected < browser.search_engines.len() {
+                true => self.open(self.selected),
+                false => self.typing = Some((Typing::NewName, String::new())),
             },
             (Some(_), None) => self.confirm = None,
         }
@@ -250,8 +248,8 @@ impl Engines {
                     in_use,
                 }
             });
-            let rows = std::iter::once(EngineRow::New { url_for, typed })
-                .chain(engines)
+            let rows = engines
+                .chain(std::iter::once(EngineRow::New { url_for, typed }))
                 .collect();
             return Some((EngineTitle::List, rows));
         };
@@ -377,19 +375,23 @@ mod tests {
     }
 
     #[test]
-    fn the_list_leads_with_the_row_that_adds_and_marks_the_engine_in_use() {
+    fn the_list_ends_with_the_row_that_adds_and_marks_the_engine_in_use() {
         let settings = opened();
         let (title, rows) = screen(&settings);
         assert_eq!(title, EngineTitle::List);
-        assert!(matches!(rows[0], EngineRow::New { url_for: None, .. }));
-        assert!(matches!(&rows[1], EngineRow::Engine { in_use: true, .. }));
-        assert!(matches!(&rows[2], EngineRow::Engine { in_use: false, .. }));
-        assert_eq!(rows.len(), 1 + browser(&settings).search_engines.len());
+        assert!(matches!(&rows[0], EngineRow::Engine { in_use: true, .. }));
+        assert!(matches!(&rows[1], EngineRow::Engine { in_use: false, .. }));
+        assert!(matches!(
+            rows.last(),
+            Some(EngineRow::New { url_for: None, .. })
+        ));
+        assert_eq!(rows.len(), browser(&settings).search_engines.len() + 1);
     }
 
     #[test]
     fn a_new_engine_takes_a_name_then_a_url_and_opens() {
         let mut settings = opened();
+        settings.move_sel(-1, 0);
         assert!(settings.engines_activate(), "the New row asks for a name");
         assert!(settings.engine_typing());
         assert!(settings.engine_text("Kagi"), "and then for the URL");
@@ -410,6 +412,7 @@ mod tests {
     fn a_blank_name_adds_nothing() {
         let mut settings = opened();
         let count = browser(&settings).search_engines.len();
+        settings.move_sel(-1, 0);
         settings.engines_activate();
         assert!(!settings.engine_text(""));
         assert!(!settings.engine_typing());
@@ -419,7 +422,7 @@ mod tests {
     #[test]
     fn using_an_engine_takes_its_use_row_away() {
         let mut settings = opened();
-        settings.move_sel(2, 0);
+        settings.move_sel(1, 0);
         settings.engines_activate();
         assert_eq!(
             screen(&settings).0,
@@ -437,7 +440,7 @@ mod tests {
     #[test]
     fn a_deletion_is_asked_about_from_cancel() {
         let mut settings = opened();
-        settings.move_sel(2, 0);
+        settings.move_sel(1, 0);
         settings.engines_activate();
         settings.move_sel(3, 0);
         settings.engines_activate();
@@ -469,7 +472,6 @@ mod tests {
         let mut settings = opened();
         let draft = settings.draft_mut().expect("open");
         draft.config.browser.search_engines.truncate(1);
-        settings.move_sel(1, 0);
         settings.engines_activate();
         let (_, rows) = screen(&settings);
         assert!(
@@ -481,7 +483,7 @@ mod tests {
     #[test]
     fn back_pops_one_level_at_a_time() {
         let mut settings = opened();
-        settings.move_sel(2, 0);
+        settings.move_sel(1, 0);
         settings.engines_activate();
         settings.move_sel(3, 0);
         settings.engines_activate();
@@ -496,7 +498,6 @@ mod tests {
     #[test]
     fn a_dismissed_keyboard_commits_nothing() {
         let mut settings = opened();
-        settings.move_sel(1, 0);
         settings.engines_activate();
         settings.engines_activate();
         if let Some(text) = settings.engine_text_mut() {

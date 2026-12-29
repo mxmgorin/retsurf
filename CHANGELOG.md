@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dialogs, the intro and the update and unloaded-tab cards: the buttons share the card's width, Cancel and Back on the left, and name their pad buttons as outlines; page dialogs name them too and are as wide as the other cards
 - Button hints, the shoulders at section bars and the pad buttons on dialogs show only on a device with a pad: a controller, or a handheld's own buttons
 - Group heads in Settings, Activity and the Game Mode lists share one look: small capitals in the `heading` color, dim by default
+- Settings > Search engines and Game Mode's input maps: New engine and New map are buttons pinned under the list, as New tab is on the Tabs screen
 - Engine on Servo `main` as of 2026-12-28
 
 ### Removed

@@ -4,6 +4,7 @@
 
 use super::OskCaret;
 use super::keys;
+use super::list_rows::{NewRow, Pinned, add_list, add_new_row};
 use super::panel::{self, ROW_GAP, ROW_RADIUS, SIDES, Tone, center_selected, section_scroll};
 use super::svg::SvgTexture;
 use super::theme::{self, palette, text_size};
@@ -215,6 +216,8 @@ pub(super) struct SettingsView<'a> {
     pub button_hints: bool,
     /// The keyboard's selection in a row it types into, while it does.
     pub caret: Option<OskCaret>,
+    /// Where the keyboard's keys begin while it types into a row.
+    pub keys_top: Option<f32>,
 }
 
 /// The app icon heading the About section, rasterized on first use.
@@ -442,42 +445,37 @@ fn add_engines(
     panel::head(ui, &title);
     let sel = settings.selected();
     let full_w = screen.width() - SIDES;
-    section_scroll(ui, screen, foot).show(ui, |ui| {
+    let pinned = (rows.iter())
+        .any(|row| matches!(row, EngineRow::New { .. }))
+        .then_some(Pinned::Below);
+    let mut new = None;
+    add_list(ui, screen, foot, pinned, |ui| {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         for (i, row) in rows.into_iter().enumerate() {
-            let new = matches!(row, EngineRow::New { .. });
             let focused = i == sel;
-            let field = match &row {
-                EngineRow::New {
-                    url_for,
-                    typed: Some(text),
-                } => Some((Some(bold::PLUS), text, field_hint(url_for.is_some()))),
-                EngineRow::Typed(action, text) => {
-                    Some((None, text, field_hint(*action == EngineAction::Url)))
-                }
-                _ => None,
-            };
-            if let Some((icon, text, hint)) = field {
-                let resp = panel::field_row(ui, full_w, icon, text, &hint, caret);
+            if let EngineRow::Typed(action, text) = &row {
+                let hint = field_hint(*action == EngineAction::Url);
+                let resp = panel::field_row(ui, full_w, None, text, &hint, caret);
                 if focused {
                     center_selected(&resp);
-                }
-                if new {
-                    panel::divider(ui, full_w);
                 }
                 continue;
             }
             let (label, value, tone) = match row {
-                EngineRow::New { url_for, .. } => {
-                    let label = match url_for {
-                        Some(name) => format!("URL of {name}"),
-                        None => "New engine".to_string(),
+                EngineRow::New { url_for, typed } => {
+                    let row = match typed {
+                        Some(text) => NewRow::Field {
+                            text,
+                            hint: field_hint(url_for.is_some()),
+                            caret,
+                        },
+                        None => NewRow::Plate(match url_for {
+                            Some(name) => format!("URL of {name}"),
+                            None => "New engine".to_string(),
+                        }),
                     };
-                    (
-                        format!("{}  {label}", bold::PLUS),
-                        String::new(),
-                        Tone::Action,
-                    )
+                    new = Some((i, row));
+                    continue;
                 }
                 EngineRow::Engine { name, in_use } => {
                     let value = if in_use { "in use" } else { "" };
@@ -504,11 +502,14 @@ fn add_engines(
                 commands.push(AppCommand::Settings(SettingsAction::Select(i)));
                 commands.push(AppCommand::Settings(SettingsAction::Activate));
             }
-            if new {
-                panel::divider(ui, full_w);
-            }
         }
     });
+    if let Some((i, row)) = new
+        && add_new_row(ui, full_w, row, i == sel).clicked()
+    {
+        commands.push(AppCommand::Settings(SettingsAction::Select(i)));
+        commands.push(AppCommand::Settings(SettingsAction::Activate));
+    }
 }
 
 /// What a search engine's name field shows while empty, or its URL's.
@@ -550,6 +551,7 @@ pub(super) fn add_settings(
         face,
         button_hints,
         caret,
+        keys_top,
     } = view;
     let screen = ctx.content_rect();
     let dim = palette().dim;
@@ -602,6 +604,8 @@ pub(super) fn add_settings(
             true => panel::footer_room(ui, PANEL_ID),
             false => 0.0,
         };
+        // The list ends above the keys, so a row pinned under it stays in view.
+        let foot = keys_top.map_or(foot, |top| foot.max(screen.bottom() - top));
         let footer = |ui: &mut egui::Ui| {
             if shows_footer {
                 panel::footer(ui, screen, PANEL_ID, &line);

@@ -1184,6 +1184,7 @@ impl AppUi {
                         face,
                         button_hints: pad_hints,
                         caret: row_caret,
+                        keys_top: row_caret.map(|_| ctx.content_rect().bottom() - self.osk_height),
                     };
                     settings::add_settings(ctx, &self.settings, view, commands);
                 }

@@ -1,8 +1,9 @@
 //! The rows of the full-screen lists: two-line rows with an icon and trailing
 //! actions, and the list that scrolls under a row pinned beside it.
 
+use super::OskCaret;
 use super::favicon::PageIcons;
-use super::panel::{self, ROW_GAP, ROW_H, ROW_RADIUS, section_scroll, unframed_unless};
+use super::panel::{self, ROW_GAP, ROW_H, ROW_RADIUS, Tone, section_scroll, unframed_unless};
 use super::theme::{self, ROW_FONT, palette, text_size};
 use super::toolbar::{ICON, SLOT};
 use crate::app::command::{AppCommand, HubAction};
@@ -279,6 +280,41 @@ pub(super) fn add_list(
     });
     if let Some(side) = pinned {
         paint_fade(ui, out.inner_rect, side);
+    }
+}
+
+/// What a row that makes an item leads with.
+pub(super) const NEW_ICON: &str = bold::PLUS;
+
+/// The row that makes an item, pinned under its list.
+pub(super) enum NewRow {
+    /// Its verb, on a plate.
+    Plate(String),
+    /// The field the verb opened: the text so far, what shows while it is
+    /// empty, and the keyboard's caret.
+    Field {
+        text: String,
+        hint: String,
+        caret: Option<OskCaret>,
+    },
+}
+
+/// `row` `width` wide under a list [`add_list`] pinned it below, on the
+/// selection when `selected`.
+pub(super) fn add_new_row(
+    ui: &mut egui::Ui,
+    width: f32,
+    row: NewRow,
+    selected: bool,
+) -> egui::Response {
+    match row {
+        NewRow::Plate(label) => {
+            let icon = panel::ActionIcon::Glyph(NEW_ICON);
+            panel::add_action(ui, width, selected, icon, &label, Tone::Plain)
+        }
+        NewRow::Field { text, hint, caret } => {
+            panel::field_row(ui, width, Some(NEW_ICON), &text, &hint, caret)
+        }
     }
 }
 

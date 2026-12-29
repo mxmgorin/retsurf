@@ -97,10 +97,6 @@ pub enum Press {
 const CONFIRM_ROWS: usize = 2;
 const CANCEL_ROW: usize = 1;
 
-/// The list shows [`NEW_MAP_LABEL`] first, so the maps start one row below
-/// their index in `rows`.
-const MAPS_START: usize = 1;
-
 pub struct InputMaps {
     visible: bool,
     rows: Vec<MapRow>,
@@ -142,14 +138,14 @@ impl InputMaps {
         self.selected = self.selected.min(self.last_row());
     }
 
-    /// The last index the list offers — the New row when there are no maps.
+    /// The last index the list offers: the New row, after the maps.
     fn last_row(&self) -> usize {
         self.rows.len()
     }
 
     /// Which map the list's highlight is on, or `None` on the New row.
     fn selected_map(&self) -> Option<usize> {
-        self.selected.checked_sub(MAPS_START)
+        (self.selected < self.rows.len()).then_some(self.selected)
     }
 
     /// Show one map's own screen, if it is still there — after a deletion
@@ -160,7 +156,7 @@ impl InputMaps {
             return false;
         };
         self.visible = true;
-        self.selected = index + MAPS_START;
+        self.selected = index;
         self.open = Some(index);
         self.at = 0;
         self.confirm = None;
@@ -191,8 +187,13 @@ impl InputMaps {
 
     /// Adopt a fresh snapshot of the maps (after anything changed one).
     pub fn set_rows(&mut self, rows: Vec<MapRow>) {
+        let on_new = !self.rows.is_empty() && self.selected_map().is_none();
         self.rows = rows;
-        self.selected = self.selected.min(self.last_row());
+        // A highlight on the New row stays there; one on a map stays among the maps.
+        self.selected = match on_new {
+            true => self.last_row(),
+            false => self.selected.min(self.rows.len().saturating_sub(1)),
+        };
         self.open = self.open.filter(|at| *at < self.rows.len());
         self.at = self.at.min(self.actions().len().saturating_sub(1));
     }
@@ -405,24 +406,23 @@ mod tests {
         assert!(!NEW_MAP_LABEL.ends_with('.'));
     }
 
-    /// The list leads with the row that makes a map, so it is what a press
-    /// takes before the highlight has moved — and with no maps at all, the
+    /// The list ends with the row that makes a map — with no maps at all, the
     /// only thing there is to press.
     #[test]
-    fn the_list_leads_with_the_row_that_makes_a_map() {
+    fn the_list_ends_with_the_row_that_makes_a_map() {
         let mut screens = InputMaps::new();
         screens.set_rows(rows());
         screens.open();
+        assert_eq!(screens.press(), Some(Press::Open));
+        screens.open_selected();
+        assert_eq!(screens.open_row().map(|row| row.id.as_str()), Some("keys"));
+        screens.back();
+        screens.move_sel(99);
         assert_eq!(screens.press(), Some(Press::New));
         // It is a row of its own: pressing it opens no map's screen.
         screens.open_selected();
         assert!(screens.open_row().is_none());
-        screens.move_sel(1);
-        assert_eq!(screens.press(), Some(Press::Open));
-        screens.open_selected();
-        assert_eq!(screens.open_row().map(|row| row.id.as_str()), Some("keys"));
 
-        screens.back();
         screens.set_rows(Vec::new());
         assert_eq!(screens.press(), Some(Press::New));
     }
@@ -464,8 +464,9 @@ mod tests {
         screens.move_sel(-1);
         assert_eq!(screens.selected(), 0);
         screens.move_sel(99);
-        // The New row sits above the maps, so the last index is their count.
+        // The New row sits under the maps, so the last index is their count.
         assert_eq!(screens.selected(), rows().len());
+        screens.move_sel(-1);
         screens.open_selected();
         screens.move_sel(99);
         assert_eq!(screens.press(), Some(Press::Take(MapAction::Delete)));
@@ -494,7 +495,6 @@ mod tests {
             fixed: true,
         }]);
         screens.open();
-        screens.move_sel(1);
         assert_eq!(screens.press(), Some(Press::UseSelected));
         assert_eq!(
             screens.selected_row().map(|row| row.id.as_str()),

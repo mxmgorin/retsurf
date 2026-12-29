@@ -3,6 +3,7 @@
 
 use super::OskCaret;
 use super::keys::{BUTTON_HINT_FONT, CAP_GAP, HintLine, SHOULDERS, cap_size, paint_ring_cap};
+use super::list_rows::{NewRow, Pinned, add_list, add_new_row};
 use super::mark::{self, Mark};
 use super::theme::{
     ICON_SIZE, ROW_FONT, Switch, corner, frame_box, icon_fill, ink, mark_divider, mix, muted_ink,
@@ -31,7 +32,6 @@ pub(super) const SIDES: f32 = PAD_X * 2.0;
 
 /// A section button's height.
 pub(super) const SECTION_H: f32 = 28.0;
-
 
 /// The full-screen panel shell. `constrain(false)`: the frame fills the screen
 /// exactly, so an egui "fit" shift would cancel the left padding. The close
@@ -671,6 +671,8 @@ pub(super) enum ListItem {
     Toned(String, String, Tone),
     /// A row being typed into, drawn as a [`field_row`].
     Field(Field),
+    /// The row that makes an item, pinned under the list; last when there.
+    New(NewRow),
     /// A hairline between the rows above and below.
     Divider,
 }
@@ -690,7 +692,7 @@ pub(super) fn grouped_row_list(
     ctx: &egui::Context,
     id: &str,
     title: &str,
-    items: Vec<ListItem>,
+    mut items: Vec<ListItem>,
     selected: usize,
     bottom: f32,
     mut on_click: impl FnMut(usize),
@@ -707,12 +709,17 @@ pub(super) fn grouped_row_list(
         });
     }
     let width = screen.width() - SIDES;
+    let new = match items.pop_if(|item| matches!(item, ListItem::New(_))) {
+        Some(ListItem::New(row)) => Some(row),
+        _ => None,
+    };
     panel(ctx, id, screen, |ui| {
         head(ui, title);
         ui.add_space(ROW_GAP * 3.0);
         ui.spacing_mut().item_spacing.y = ROW_GAP;
-        section_scroll(ui, screen, 0.0).show(ui, |ui| {
-            let mut index = 0;
+        let pinned = new.as_ref().map(|_| Pinned::Below);
+        let mut index = 0;
+        add_list(ui, screen, 0.0, pinned, |ui| {
             for item in items {
                 let is_selected = index == selected;
                 let resp = match item {
@@ -739,6 +746,7 @@ pub(super) fn grouped_row_list(
                         } = field;
                         field_row(ui, width, icon, &text, hint, caret)
                     }
+                    ListItem::New(row) => add_new_row(ui, width, row, is_selected),
                 };
                 if is_selected {
                     center_selected(&resp);
@@ -749,6 +757,11 @@ pub(super) fn grouped_row_list(
                 index += 1;
             }
         });
+        if let Some(row) = new
+            && add_new_row(ui, width, row, index == selected).clicked()
+        {
+            on_click(index);
+        }
     })
 }
 
