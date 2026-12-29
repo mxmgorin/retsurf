@@ -397,8 +397,8 @@ pub struct AppUi {
     pub unloaded: UnloadedCard,
     /// `[home]`, and the banner it may draw, rasterized on first use.
     home_config: HomeConfig,
-    /// Whether Home's footer names pad buttons.
-    home_pad: bool,
+    /// Whether the device has a pad: a controller, or buttons wired to keys.
+    has_pad: bool,
     banner: svg::SvgTexture,
     /// The About section's icon, rasterized on first use.
     about_icon: svg::SvgTexture,
@@ -515,7 +515,7 @@ impl AppUi {
             theme_overrides: theme_overrides(interface),
             theme_problems: Vec::new(),
             home_config: home_config.clone(),
-            home_pad: false,
+            has_pad: false,
             banner: home::banner(),
             about_icon: settings::about_icon(),
             hints: Hints::new(link_hints.codes),
@@ -737,22 +737,26 @@ impl AppUi {
         self.home.set_search(search_field(home.search));
     }
 
-    /// Whether Home names pad buttons: its footer, the sort's.
-    pub fn set_home_pad(&mut self, pad: bool) {
-        self.home_pad = pad;
+    /// Mirror whether the device has a pad; returns whether it changed.
+    pub fn set_has_pad(&mut self, pad: bool) -> bool {
+        let changed = pad != self.has_pad;
+        self.has_pad = pad;
+        changed
     }
 
-    /// Home's footer for its focus: what A, X and Y do there; nothing without a
-    /// pad.
+    /// Whether pad buttons are named in the hints, at the section bars and on
+    /// the cards' buttons: with button hints on, on a device with a pad.
+    fn pad_hints(&self) -> bool {
+        self.button_hints && self.has_pad
+    }
+
+    /// Home's footer for its focus: what A, X and Y do there.
     fn home_footer(&self, list: &HomeList, face: FaceLabels) -> Vec<home::FooterHint> {
         let hint = |caps: &[&'static str], label: &'static str| home::FooterHint {
             caps: caps.to_vec(),
             label,
         };
         let mut out = Vec::new();
-        if !self.home_pad {
-            return out;
-        }
         match self.home.tile().and_then(|tile| list.visible.get(tile)) {
             Some(&at) => {
                 let open = match self.hub.bookmarks.all()[at].launch {
@@ -942,6 +946,7 @@ impl AppUi {
         // Read before the state borrow below, which holds the tab list.
         let game_geometry = shaded.then(|| browser.game_geometry()).flatten();
         let face = self.pad_layout.labels();
+        let pad_hints = self.pad_hints();
         // Android's system bars stay hidden: the toolbar is the only chrome.
         #[cfg(target_os = "android")]
         window.hold_system_fullscreen();
@@ -1113,7 +1118,7 @@ impl AppUi {
 
                 // A backdrop over the blank web view, below the foreground overlays.
                 if let Some(list) = &home_list {
-                    let footer = match self.button_hints {
+                    let footer = match pad_hints {
                         true => self.home_footer(list, face),
                         false => Vec::new(),
                     };
@@ -1129,7 +1134,7 @@ impl AppUi {
                     let filter_row = home::FilterRow {
                         filters: &list.filters,
                         filter: &list.filter,
-                        shoulders: self.button_hints && self.home_pad,
+                        shoulders: pad_hints,
                     };
                     let home_caret = caret_for(OskField::Home);
                     let tiles = home::Tiles {
@@ -1177,7 +1182,7 @@ impl AppUi {
                         about,
                         input_map_name: &self.input_map_name,
                         face,
-                        button_hints: self.button_hints,
+                        button_hints: pad_hints,
                         caret: row_caret,
                     };
                     settings::add_settings(ctx, &self.settings, view, commands);
@@ -1217,7 +1222,7 @@ impl AppUi {
                         &mut self.prompt,
                         caret_for(OskField::Prompt),
                         osk_lift,
-                        self.button_hints.then_some(face),
+                        pad_hints.then_some(face),
                         commands,
                     );
                 }
@@ -1230,7 +1235,7 @@ impl AppUi {
 
                 if self.intro.visible() {
                     drop_egui_focus(ctx);
-                    intro::add_intro(ctx, &self.intro, self.pad_layout, commands);
+                    intro::add_intro(ctx, &self.intro, self.pad_layout, pad_hints, commands);
                 }
 
                 self.transients_built.cursor = false;
@@ -1244,7 +1249,7 @@ impl AppUi {
                         space_style: self.space_style,
                         downloads: self.download_chip.shown(),
                         face,
-                        button_hints: self.button_hints,
+                        button_hints: pad_hints,
                     };
                     hub::add_hub(ctx, &mut self.hub, &view, commands);
                 }
@@ -1256,7 +1261,7 @@ impl AppUi {
                             tabs: &tab_infos,
                             icons: &self.page_icons,
                             face,
-                            button_hints: self.button_hints,
+                            button_hints: pad_hints,
                             space_style: self.space_style,
                             caret: row_caret,
                             keys_top: row_caret
@@ -1318,7 +1323,7 @@ impl AppUi {
                 // After the drawer and the keyboard, so it stays above what asked.
                 if self.confirm.visible() {
                     drop_egui_focus(ctx);
-                    let caps = self.button_hints.then_some(face);
+                    let caps = pad_hints.then_some(face);
                     confirm::add_confirm(ctx, &self.confirm, caps, commands);
                 }
 

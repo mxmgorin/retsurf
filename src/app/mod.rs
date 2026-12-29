@@ -286,6 +286,7 @@ impl App {
         // Set before `wait` handles input, so the UI's focus precedence and
         // the router both see `Focus::Home` this frame.
         let home_changed = self.sync_home();
+        let pad_changed = self.ui.set_has_pad(self.event_handler.has_pad());
         self.sync_site(commands);
         self.sync_game_mode(commands);
         if self.site_reader() && self.browser.reader_due() {
@@ -327,7 +328,7 @@ impl App {
 
         // egui sizes a fresh overlay invisibly on its first pass, so a change
         // needs a follow-up frame; requested after `update` rebuilt the wait.
-        if prompt_changed || home_changed {
+        if prompt_changed || home_changed || pad_changed {
             self.ui.request_repaint();
         }
 
@@ -348,9 +349,6 @@ impl App {
     /// returns whether either changed.
     fn sync_home(&mut self) -> bool {
         let changed = self.ui.set_home_active(self.browser.on_home_page());
-        if changed {
-            self.ui.set_home_pad(self.event_handler.has_pad());
-        }
         let unloaded = self.ui.unloaded.sync(self.browser.unloaded());
         changed || unloaded
     }

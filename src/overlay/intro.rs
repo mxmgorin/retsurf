@@ -154,8 +154,6 @@ pub struct Intro {
     missed: bool,
     /// What the Controls card names, read when the intro opened.
     pub shortcuts: Vec<(Gesture, Action)>,
-    /// Whether the device has a pad, whose buttons the cards then name.
-    pub pad: bool,
     /// The ids of the cards seen, ones no longer offered included.
     seen: Vec<String>,
     /// Whether no card had been seen when it opened.
@@ -169,13 +167,11 @@ impl Intro {
         &mut self,
         mut steps: Vec<Step>,
         seen: Vec<String>,
-        pad: bool,
         shortcuts: Vec<(Gesture, Action)>,
     ) {
         steps.retain(|step| !seen.iter().any(|id| id == step.id()));
         *self = Self {
             steps,
-            pad,
             shortcuts,
             first_start: seen.is_empty(),
             seen,
@@ -313,7 +309,7 @@ mod tests {
     fn seen_before(steps: Vec<Step>, seen: &[&str]) -> Intro {
         let mut intro = Intro::default();
         let seen = seen.iter().map(|id| id.to_string()).collect();
-        intro.open(steps, seen, true, vec![]);
+        intro.open(steps, seen, vec![]);
         intro
     }
 

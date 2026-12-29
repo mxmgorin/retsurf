@@ -13,9 +13,7 @@ impl App {
         let pad = self.event_handler.has_pad();
         let shortcuts = shortcuts(pad);
         let steps = intro::steps(self.event_handler.has_controller(), !shortcuts.is_empty());
-        self.ui
-            .intro
-            .open(steps, intro::load_seen(), pad, shortcuts);
+        self.ui.intro.open(steps, intro::load_seen(), shortcuts);
         self.refresh_intro();
     }
 

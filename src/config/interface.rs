@@ -36,8 +36,9 @@ pub struct InterfaceConfig {
     /// over the page on either edge: a strip that came and went would resize the
     /// web view, reflowing the page mid-scroll.
     pub toolbar_autohide: bool,
-    /// Name what the buttons do at the foot of the Hub, the settings, the
-    /// Home and the edge drawers, and the shoulders beside the section bars.
+    /// On a device with a pad, name what its buttons do at the foot of the Hub,
+    /// the settings, the Home and the edge drawers, the shoulders beside the
+    /// section bars and the buttons on cards.
     pub button_hints: bool,
     /// How the tabs screen shows the open tabs: rows, or cards with a picture of each
     /// page, kept from when it was last on screen.

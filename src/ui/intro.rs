@@ -26,11 +26,13 @@ const PAD_SPREAD: f32 = 1.1;
 /// The space a card's body keeps above and below it.
 const BODY_GAP: f32 = 8.0;
 
-/// Draw the intro's card; `layout` is the pad it names buttons for.
+/// Draw the intro's card; `layout` is the pad it names buttons for, on the
+/// card's own buttons only where `named`.
 pub(super) fn add_intro(
     ctx: &egui::Context,
     intro: &Intro,
     layout: PadLayout,
+    named: bool,
     commands: &mut Vec<AppCommand>,
 ) {
     let Some(step) = intro.step() else {
@@ -51,7 +53,7 @@ pub(super) fn add_intro(
             ui.label(egui::RichText::new("All of these are in Settings too.").color(palette().dim));
         }
         ui.add_space(BODY_GAP);
-        add_buttons(ui, intro, step, face, width, commands);
+        add_buttons(ui, intro, step, named.then_some(face), width, commands);
     });
 }
 
@@ -252,20 +254,19 @@ fn pad_cap(pad: Pad, face: FaceLabels) -> String {
     .to_string()
 }
 
-/// Skip, Back and Next across `width`, each with its pad button on a device
-/// with a pad. The Pad card has no Skip: its face buttons answer it.
+/// Skip, Back and Next across `width`, each with its pad button where `face`
+/// names them. The Pad card has no Skip: its face buttons answer it.
 fn add_buttons(
     ui: &mut egui::Ui,
     intro: &Intro,
     step: Step,
-    face: FaceLabels,
+    face: Option<FaceLabels>,
     width: f32,
     commands: &mut Vec<AppCommand>,
 ) {
     let mut buttons = Vec::new();
     let mut actions = Vec::new();
     let mut add = |cap, label, lit, action| {
-        let cap = intro.pad.then_some(cap);
         let tone = Tone::Plain;
         buttons.push(CardButton {
             cap,
@@ -276,16 +277,16 @@ fn add_buttons(
         actions.push(action);
     };
     if step != Step::Pad {
-        add(face.x, "Skip", false, IntroAction::Skip);
+        add(face.map(|f| f.x), "Skip", false, IntroAction::Skip);
     }
     if !intro.first() {
-        add(face.b, "Back", false, IntroAction::Back);
+        add(face.map(|f| f.b), "Back", false, IntroAction::Back);
     }
     let next = match intro.last() {
         true => "Done",
         false => "Next",
     };
-    add(face.a, next, true, IntroAction::Next);
+    add(face.map(|f| f.a), next, true, IntroAction::Next);
     if let Some(at) = modal::add_buttons(ui, width, &buttons) {
         commands.push(AppCommand::Intro(actions.swap_remove(at)));
     }

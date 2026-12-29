@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - With button hints on, L1 and R1 show at the ends of section bars, the space bar and Home's filters, in place of the section, space and filter hints
 - Tabs, Activity and Settings: the close button is drawn as a button, with no outline
 - Dialogs, the intro and the update and unloaded-tab cards: the buttons share the card's width, Cancel and Back on the left, and name their pad buttons as outlines; page dialogs name them too and are as wide as the other cards
+- Button hints, the shoulders at section bars and the pad buttons on dialogs show only on a device with a pad: a controller, or a handheld's own buttons
 - Engine on Servo `main` as of 2026-12-28
 
 ### Removed
