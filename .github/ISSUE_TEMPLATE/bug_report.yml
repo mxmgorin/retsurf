@@ -61,7 +61,7 @@ body:
     attributes:
       label: retsurf version
       description: Shown in Settings > About.
-      placeholder: e.g. 0.14.0, or nightly from 2026-12-22
+      placeholder: e.g. 0.15.0, or nightly from 2026-12-29
     validations:
       required: true
 

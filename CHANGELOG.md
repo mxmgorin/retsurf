@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-29
+
 ### Added
 
 - `shift+backspace` opens Quick Access, in Game Mode too; an existing `bindings.toml` gains it with Settings > Controls > Restore keyboard defaults, or bind it there
@@ -1267,6 +1269,7 @@ use (Knulli, muOS, ROCKNIX), with desktop and Android builds.
 - Deferred history writes (dirty flag with flush on close, throttle, and shutdown).
 - Color-only FBO with in-place readback flip and NEAREST composite.
 
+[0.15.0]: https://github.com/mxmgorin/retsurf/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/mxmgorin/retsurf/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/mxmgorin/retsurf/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/mxmgorin/retsurf/compare/v0.11.0...v0.12.0
