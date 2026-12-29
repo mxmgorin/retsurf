@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Restored tabs load when first shown
 - Memory guard: the hidden tabs unload first and load again when shown; the tab on screen unloads only when no hidden tab holds a page
 - Sand: buttons, switch tracks and on-screen keyboard keys are a shade darker
+- DOS: buttons are black
 - Quick Tabs, Quick Access, Tabs and Activity: the buttons under the lists show as buttons, evenly spaced, with no rule over them
 - Button hints draw each button as an outline
 - Quick Tabs, Quick Access, Tabs, Activity and Settings: the button hints keep to one line, with B at its left end and A at its right, and a hint with no room is left out; no rule runs over the hints
